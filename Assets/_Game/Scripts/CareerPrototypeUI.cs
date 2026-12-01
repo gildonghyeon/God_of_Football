@@ -98,6 +98,7 @@ namespace MyFootballCareer
             font = customFont != null ? customFont : Resources.Load<Font>("Fonts/Galmuri11");
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             settings = config; trainingSettings = training;
+            SetupMobile();
             stage = new TrainingStageView();
             matchView = new MatchReplayView(font);
             matchView.SceneArt = stage;   // 내 골 장면은 훈련장 그림(내 외형 포함)을 같이 씁니다.
@@ -189,6 +190,7 @@ namespace MyFootballCareer
             if (matchView != null) matchView.Tick(Time.unscaledDeltaTime);
             TickGoalPreview(Time.unscaledDeltaTime);
             if (upgradeFx != null) upgradeFx.Tick(Time.unscaledDeltaTime);
+            TickMobile();
             if (title != null) title.Tick(Time.unscaledDeltaTime);
             if (ceremony != null) ceremony.Tick(Time.unscaledDeltaTime);
             if (attendCards != null) attendCards.Tick(Time.unscaledDeltaTime);

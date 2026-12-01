@@ -17,6 +17,7 @@ namespace MyFootballCareer
         {
             CloseDialog();
             Clear();
+            place = Where.Menu;
             Label("나의 축구 커리어", 34, 70).color = PixelTheme.Accent;
             Label("플레이할 모드를 고르세요", 22, 44).color = PixelTheme.TextDim;
             currentParent = Section(content, "", true);
@@ -50,6 +51,7 @@ namespace MyFootballCareer
             lastClubView = v;
             CloseDialog();
             Clear();
+            place = Where.Club;
             Label("나만의 팀 모드", 30, 54).color = PixelTheme.Accent;
             ShowClubBar();   // 아래쪽 탭: 팀 / 설정 (선수 키우기 탭과 같은 자리·모양)
             if (clubTab == 1)
@@ -185,6 +187,7 @@ namespace MyFootballCareer
                 settingsAccountButton = PixelButton("", () => { if (OnSettingsAccount != null) OnSettingsAccount(); }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
                 RefreshSettingsAccount();
             }
+            BuildTestSection(page);
             currentParent = Section(page, "초기화", true);
             if (clubMode)   // 나만의 팀만 초기화 (선수 키우기는 그대로)
             {

@@ -51,6 +51,7 @@ namespace MyFootballCareer
             Vector2 keep = content != null ? content.anchoredPosition : Vector2.zero;
             CloseDialog();
             Clear();
+            place = Where.ClubTeam;
             Label(v.name + " (팀관리/전술)", 30, 54).color = PixelTheme.Accent;
             currentParent = Section(content, "", true);
             if (v.summary != null) SquadDialog.Summary(Parent, font, v.summary);   // 리그·팀 전력·요구 평점·1군 평균·평균 나이, 유니폼

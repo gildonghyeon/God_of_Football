@@ -321,6 +321,7 @@ namespace MyFootballCareer
             if (!saves.TrySave(candidate, out string message)) { ui.SetStatus(message); return; }
             current = candidate;
             StartPlayer(message, false);
+            if (candidate.legends.Count == 0) ui.ShowFirstGuide();   // 처음 시작하는 사람에게 한 번
         }
 
         // 노력 포인트로 능력치 강화에 도전합니다. 확률로 성공·실패하고 결과 창을 보여줍니다.

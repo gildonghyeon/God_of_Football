@@ -13,12 +13,16 @@ namespace MyFootballCareer
 {
     // PC용 구글 로그인: 브라우저에서 구글 계정을 고르면, 이 컴퓨터 안(127.0.0.1)에서만 열린 주소로 확인 코드를 받아 구글에 바로 물어봅니다.
     // 구글에 요청하는 것은 '누구인지'(openid)뿐입니다. 이메일·이름·비밀번호는 게임이 받지 않습니다.
-    // 구글 앱 정보는 공개 저장소에 올리지 않는 Assets/Resources/google-oauth.local.json (구글 클라우드에서 받은 '데스크톱 앱' 파일)에서 읽습니다.
+    // 구글 앱 정보는 공개 저장소에 올리지 않는 프로젝트의 Local/google-oauth.local.json (구글 클라우드에서 받은 '데스크톱 앱' 파일)에서 읽습니다.
+    // PC로 빌드하면 게임 데이터 폴더에 함께 복사되고(TestBuild), 휴대폰 앱에는 들어가지 않습니다.
     public static class GoogleLogin
     {
         const string AuthUrl = "https://accounts.google.com/o/oauth2/v2/auth";
         const string TokenUrl = "https://oauth2.googleapis.com/token";
-        const string ConfigName = "google-oauth.local";
+        static string ConfigPath
+        {
+            get { return Application.isEditor ? Path.Combine(Application.dataPath, "..", "Local", "google-oauth.local.json") : Path.Combine(Application.dataPath, "google-oauth.json"); }
+        }
 
         [Serializable] class Config { public Client installed; }
         [Serializable] class Client { public string client_id, client_secret; }
@@ -27,9 +31,8 @@ namespace MyFootballCareer
         // 로그인해서 구글이 서명한 신분 확인 글(id token)을 받음
         public static async Task<string> SignInAsync(CancellationToken cancel)
         {
-            var asset = Resources.Load<TextAsset>(ConfigName);
             Client client = null;
-            if (asset != null) { try { var c = JsonUtility.FromJson<Config>(asset.text); client = c != null ? c.installed : null; } catch (ArgumentException) { } }
+            if (File.Exists(ConfigPath)) { try { var c = JsonUtility.FromJson<Config>(File.ReadAllText(ConfigPath)); client = c != null ? c.installed : null; } catch (ArgumentException) { } }
             if (client == null || string.IsNullOrEmpty(client.client_id)) throw new CloudException(CloudErrorKind.Setup, "구글 로그인 설정이 아직 끝나지 않았습니다.");
 
             string verifier = RandomText(48), state = RandomText(24);

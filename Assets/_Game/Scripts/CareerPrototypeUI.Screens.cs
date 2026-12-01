@@ -17,6 +17,7 @@ namespace MyFootballCareer
         {
             CloseDialog();
             Clear();
+            place = Where.Title;
             title.Show(safeRoot.parent, safeRoot, view, onStart);
             var bottom = NewRect("Account", title.Hud);
             bottom.anchorMin = new Vector2(.28f, 0f); bottom.anchorMax = new Vector2(.72f, 0f); bottom.pivot = new Vector2(.5f, 0f);
@@ -29,6 +30,7 @@ namespace MyFootballCareer
         public void ShowCreation(bool retireMode = false)
         {
             Clear();
+            place = retireMode ? Where.RetireCreation : Where.Creation;
             Label(retireMode ? "새 커리어" : "나의 축구 커리어", 33, 64).color = PixelTheme.Accent;
             Label(retireMode ? "새로 키울 선수를 만드세요" : "첫 선수를 만들어 보세요", 22, 44);
             newHair = 0; newSkin = 0; newKit = CreationKit; newBoots = 0; previewGloves = position == Position.Goalkeeper;
@@ -174,6 +176,7 @@ namespace MyFootballCareer
         public void ShowPlayer(PlayerData p, string message)
         {
             Clear();
+            place = Where.Career;
             SetChrome(true);
             status = stripText;
 
