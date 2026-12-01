@@ -175,8 +175,9 @@ namespace MyFootballCareer
             if (OnAccount != null)
             {
                 currentParent = Section(page, "계정", true);
-                Label("로그인하면 저장을 클라우드에도 올려, 다른 기기에서 이어서 할 수 있습니다.", 20, 56).color = PixelTheme.TextDim;
-                AccountButton(Parent);
+                signInLabel = "구글 계정으로 로그인"; settingsAccountText = Label("", 20, 60); settingsAccountText.color = PixelTheme.TextDim;
+                settingsAccountButton = PixelButton("", () => { if (OnSettingsAccount != null) OnSettingsAccount(); }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+                RefreshSettingsAccount();
             }
             currentParent = Section(page, "초기화", true);
             if (clubMode)   // 나만의 팀만 초기화 (선수 키우기는 그대로)

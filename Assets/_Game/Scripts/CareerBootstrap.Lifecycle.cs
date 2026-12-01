@@ -28,7 +28,7 @@ namespace MyFootballCareer
             if (GameClock.Tick(current, Time.unscaledDeltaTime, trainingSettings.offlineCapHours)) saves.TrySave(current, out _);   // 잘못돼 있던 시계를 다시 맞춤
 
             autoSaveTimer += Time.unscaledDeltaTime;
-            if (autoSaveTimer >= 30f) { autoSaveTimer = 0f; saves.TrySave(current, out _); }
+            if (autoSaveTimer >= 30f) { autoSaveTimer = 0f; timedSave = true; saves.TrySave(current, out _); timedSave = false; }
 
             refreshTimer += Time.unscaledDeltaTime;
             if (refreshTimer >= 0.2f) { refreshTimer = 0f; ui.RefreshTraining(current.player, training); RefreshRebirthUI(); RefreshFriendlyUI(); RefreshDailyUI(); }

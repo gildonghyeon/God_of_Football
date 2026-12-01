@@ -16,18 +16,27 @@ namespace MyFootballCareer
             cloud = new CloudSync(backend, new CloudLocal(saves, clubSaves));
             cloud.Changed += CloudChanged;
             cloud.Imported += CloudImported;
-            CareerSaveSystem.Saved += cloud.MarkDirty;
-            ui.OnAccount = OpenAccount;
+            CareerSaveSystem.Saved += CloudSaved;
+            ui.OnAccount = ShowCloudChoice; ui.OnSettingsAccount = SettingsAccount; ui.SettingsAccountText = SettingsAccountText;
+            ui.NeedsChoice = () => cloud != null && cloud.Phase == CloudPhase.NeedChoice;
+            ui.IsSignedIn = () => cloud != null && cloud.Connected;
             _ = cloud.Start();
         }
 
         void CloseCloud()
         {
             if (cloud == null) return;
-            CareerSaveSystem.Saved -= cloud.MarkDirty;
+            CareerSaveSystem.Saved -= CloudSaved;
             if (cloud.Phase == CloudPhase.SigningIn) cloud.CancelSignIn();
             cloud.Close();
             cloud = null;
+        }
+
+        bool timedSave;   // 30초 자동 저장처럼 행동이 아닌 저장 (바로 올리지 않고 5분마다 묶어서)
+        void CloudSaved()
+        {
+            cloud.MarkDirty();
+            if (!timedSave) cloud.RequestSoon();   // 행동할 때마다 올림
         }
 
         void CloudSoon() { if (cloud != null) cloud.RequestSoon(); }
@@ -49,6 +58,7 @@ namespace MyFootballCareer
             if (accountChanged)
             {
                 accountChanged = false;
+                ui.RefreshSettingsAccount();
                 if (ui.AccountOpen)
                 {
                     if (cloud.Phase == CloudPhase.NeedChoice && CanChoose) ShowCloudChoice(); else OpenAccount();
@@ -79,10 +89,38 @@ namespace MyFootballCareer
                         else v.message = "이 기기와 클라우드의 저장이 다릅니다. 모드 선택 화면으로 나가면 고를 수 있습니다.";
                     }
                     else if (cloud.Phase != CloudPhase.Busy) v.upload = UploadNow;
-                    v.signOut = () => ui.ShowConfirm("로그아웃할까요?", "이 기기의 저장은 그대로 남습니다.\n다시 로그인할 때까지 클라우드에 올리지 않습니다.", 120f, "로그아웃", () => { cloud.SignOut(); OpenAccount(); });
+                    v.signOut = () => ConfirmSignOut(OpenAccount);
                     break;
             }
             ui.ShowAccount(v);
+        }
+
+        void ConfirmSignOut(Action after)
+        {
+            ui.ShowConfirm("로그아웃할까요?", "이 기기의 저장은 그대로 남습니다.\n다시 로그인할 때까지 클라우드에 올리지 않습니다.", 120f, "로그아웃", () =>
+            {
+                if (cloud == null) return;
+                cloud.SignOut();
+                ui.RefreshSettingsAccount();
+                if (after != null) after();
+            });
+        }
+
+        // 시작 화면과 설정 탭: 로그인했으면 로그아웃, 아니면 바로 로그인 (진행은 창으로 보여 줌)
+        void SettingsAccount()
+        {
+            if (cloud == null) return;
+            if (cloud.Connected) { ConfirmSignOut(() => ui.SetStatus(cloud.Message)); return; }
+            if (cloud.Phase == CloudPhase.SignedOut) _ = cloud.SignIn();
+            OpenAccount();
+        }
+
+        string SettingsAccountText()
+        {
+            if (cloud == null || !cloud.Connected) return "로그인하면 행동할 때마다 클라우드에도 저장되어, 다른 기기에서 이어서 할 수 있습니다.";
+            if (cloud.Phase == CloudPhase.NeedChoice) return "이 기기와 클라우드의 저장이 다릅니다. 모드 선택 화면으로 나가면 고를 수 있습니다.";
+            if (cloud.Phase == CloudPhase.Failed) return cloud.Message;
+            return "로그인됨 · 행동할 때마다 클라우드에 저장합니다." + (cloud.LastSynced != null ? "\n마지막 저장 " + cloud.LastSynced.Value.ToString("M월 d일 HH:mm") : "");
         }
 
         void UploadNow()

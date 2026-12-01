@@ -101,7 +101,7 @@ namespace MyFootballCareer
     // 저장 맞추기. 규칙: 클라우드가 '마지막으로 맞췄을 때 그대로'일 때만 자동으로 올림. 다른 기기가 바꿨거나 기준이 없으면 덮어쓰지 않고 고르게 함
     public class CloudSync
     {
-        const float Interval = 300f, MinGap = 20f;
+        const float Interval = 300f, MinGap = 5f, FailGap = 60f;   // 행동이 이어지면 5초에 한 번으로 묶음. 실패한 뒤에는 1분 간격
         readonly ICloudBackend backend;
         readonly ICloudLocal local;
 
@@ -113,6 +113,7 @@ namespace MyFootballCareer
 
         int gen, baseGen;        // 로그아웃·취소 / 기준 기록 지움: 그 전에 시작한 일의 결과는 버림
         bool busy, dirty;
+        bool verified;           // 이번 로그인에서 클라우드와 맞춰 봤음: 바로 올려도 됨 (그사이 바뀌었으면 writeLock이 막음)
         float clock, lastRun = -MinGap, due = float.MaxValue;
 
         public CloudSync(ICloudBackend backend, ICloudLocal local) { this.backend = backend; this.local = local; Phase = CloudPhase.SignedOut; Message = ""; }
@@ -149,17 +150,17 @@ namespace MyFootballCareer
         // 게임 화면이 사라질 때: 뒤늦게 끝난 일이 화면을 건드리지 않게
         public void Close() { Drop(); Changed = null; Imported = null; }
 
-        void Drop() { gen++; busy = false; Choice = null; due = float.MaxValue; LastSynced = null; }
+        void Drop() { gen++; busy = false; verified = false; Choice = null; due = float.MaxValue; LastSynced = null; }
 
         // 저장을 초기화하거나 백업으로 되돌렸을 때: 다음에는 자동으로 올리지 않고 물어봄
         public void ForgetBase() { baseGen++; dirty = true; local.SaveBase(null); }
 
         public void MarkDirty() { dirty = true; }
 
-        // 중요한 순간(시즌 종료·이적·은퇴·나가기): 5분을 기다리지 않고 곧 확인
+        // 행동을 저장했을 때: 5분을 기다리지 않고 곧 올림
         public void RequestSoon()
         {
-            if (Connected && Phase != CloudPhase.NeedChoice) due = Math.Min(due, Math.Max(clock, lastRun + MinGap));
+            if (Connected && Phase != CloudPhase.NeedChoice) due = Math.Min(due, Math.Max(clock, lastRun + (Phase == CloudPhase.Failed ? FailGap : MinGap)));
         }
 
         public void Tick(float seconds)
@@ -191,20 +192,31 @@ namespace MyFootballCareer
         void Fail(Exception e)
         {
             var c = e as CloudException;
-            dirty = true;   // 다음에 다시 시도
+            dirty = true; verified = false;   // 다음에 다시 시도
             bool login = Phase == CloudPhase.SigningIn || (c != null && (c.Kind == CloudErrorKind.Auth || c.Kind == CloudErrorKind.Setup));
             Set(login ? CloudPhase.SignedOut : CloudPhase.Failed, c != null ? c.Message : "클라우드 저장을 하지 못했습니다: " + e.Message);
         }
 
         void Set(CloudPhase phase, string message) { Phase = phase; Message = message; if (Changed != null) Changed(); }
 
-        void Done(string message) { LastSynced = DateTime.Now; Set(CloudPhase.Ready, message); }
+        void Done(string message) { LastSynced = DateTime.Now; verified = true; Set(CloudPhase.Ready, message); }
 
         static CloudException Broken() { return new CloudException(CloudErrorKind.Other, "이 기기의 저장을 열 수 없어 클라우드에 올리지 않았습니다."); }
 
         async Task SyncCore(int g, bool retry)
         {
             await backend.EnsureAsync(); if (g != gen) return;
+            if (verified && retry)   // 이미 맞춰 본 뒤의 저장: 서버에 다시 묻지 않고 바로 올림
+            {
+                var quick = local.Read();
+                if (quick.broken) throw Broken();
+                var q = local.LoadBase();
+                if (q != null && q.playerId == backend.PlayerId && !quick.Empty && !(q.hadClub && quick.club == null) && quick.Hash != q.hash)
+                {
+                    await Upload(g, quick, q.writeLock, true);
+                    return;
+                }
+            }
             var meta = await backend.MetaAsync(); if (g != gen) return;
             var snap = local.Read();
             if (snap.broken) throw Broken();
@@ -233,7 +245,7 @@ namespace MyFootballCareer
             Ask(new CloudChoice { device = snap, cloud = cloud, writeLock = meta.writeLock });
         }
 
-        void Ask(CloudChoice c) { Choice = c; Set(CloudPhase.NeedChoice, "이 기기와 클라우드의 저장이 다릅니다. 하나를 골라 주세요."); }
+        void Ask(CloudChoice c) { Choice = c; verified = false; Set(CloudPhase.NeedChoice, "이 기기와 클라우드의 저장이 다릅니다. 하나를 골라 주세요."); }
 
         void SaveBase(CloudSnapshot s, string writeLock)
         {
@@ -243,8 +255,10 @@ namespace MyFootballCareer
         async Task Upload(int g, CloudSnapshot snap, string writeLock, bool retry)
         {
             int bg = baseGen;
-            byte[] data = snap.Pack(backend.PlayerId);
+            string player = backend.PlayerId;
             dirty = false;
+            byte[] data = await Task.Run(() => snap.Pack(player)); if (g != gen) return;   // 압축·잠금은 다른 스레드에서 (화면이 끊기지 않게)
+            if (bg != baseGen) { dirty = true; throw new CloudException(CloudErrorKind.Other, "저장이 바뀌어 다시 확인합니다."); }   // 그사이 초기화함: 다음에 물어봄
             bool conflict = false;
             try { await backend.SaveAsync(data, writeLock); }
             catch (CloudException e) when (e.Kind == CloudErrorKind.Conflict && retry) { conflict = true; }

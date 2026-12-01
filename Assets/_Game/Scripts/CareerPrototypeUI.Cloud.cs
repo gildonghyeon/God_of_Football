@@ -21,9 +21,27 @@ namespace MyFootballCareer
         public bool DialogOpen { get { return overlay != null; } }
         public bool AccountOpen { get { return overlay != null && overlay == accountOverlay; } }
 
+        public Action OnSettingsAccount;               // 시작 화면과 설정 탭의 버튼 (로그인했으면 로그아웃, 아니면 로그인)
+        public Func<string> SettingsAccountText;
+        public Func<bool> IsSignedIn;
+        public Func<bool> NeedsChoice;
+        Text settingsAccountText; Button settingsAccountButton, chooseButton; string signInLabel = "로그인";
+
+        // 시작 화면과 설정 탭의 로그인/로그아웃 버튼을 지금 상태로
+        public void RefreshSettingsAccount()
+        {
+            if (settingsAccountText != null && SettingsAccountText != null) settingsAccountText.text = SettingsAccountText();
+            if (settingsAccountButton != null && IsSignedIn != null) settingsAccountButton.GetComponentInChildren<Text>(true).text = IsSignedIn() ? "로그아웃" : signInLabel;
+            if (chooseButton != null) chooseButton.gameObject.SetActive(NeedsChoice != null && NeedsChoice());
+        }
+
         void AccountButton(Transform parent)
         {
-            if (OnAccount != null) PixelButton("계정 · 클라우드 저장", () => { if (OnAccount != null) OnAccount(); }, parent, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            if (OnAccount == null) return;
+            settingsAccountText = null; signInLabel = "로그인";
+            chooseButton = PixelButton("저장 고르기", () => { if (OnAccount != null) OnAccount(); }, parent, 68f);   // 이 기기와 클라우드가 다를 때만 보임
+            settingsAccountButton = PixelButton("", () => { if (OnSettingsAccount != null) OnSettingsAccount(); }, parent, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            RefreshSettingsAccount();
         }
 
         void CloudLine(Transform parent, string text, int size, float height, Color color)
