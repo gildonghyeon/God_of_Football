@@ -25,3 +25,7 @@ Thumbs.db
 # 저장 파일의 열쇠 (공개 금지)
 SaveSecret.Local.cs
 SaveSecret.Local.cs.meta
+
+# 구글 로그인 앱 정보 (공개 금지)
+google-oauth.local.json
+google-oauth.local.json.meta

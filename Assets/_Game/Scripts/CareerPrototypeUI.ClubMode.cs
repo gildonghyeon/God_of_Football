@@ -35,6 +35,7 @@ namespace MyFootballCareer
                 locked.GetComponentInChildren<Text>().fontSize = 22;
             }
             currentParent = null;
+            AccountButton(content);
             status = Label("", 20, 50); status.color = PixelTheme.TextDim;
         }
 
@@ -171,6 +172,12 @@ namespace MyFootballCareer
             currentParent = Section(page, "저장", true);
             Label("진행 상황은 자동으로 저장됩니다.\n(행동할 때마다, 30초마다, 앱을 닫거나 내릴 때)", 20, 64).color = PixelTheme.TextDim;
             Label("오프라인 보상은 최대 " + trainingSettings.offlineCapHours.ToString("0.#") + "시간까지 인정됩니다.", 20, 30).color = PixelTheme.TextDim;
+            if (OnAccount != null)
+            {
+                currentParent = Section(page, "계정", true);
+                Label("로그인하면 저장을 클라우드에도 올려, 다른 기기에서 이어서 할 수 있습니다.", 20, 56).color = PixelTheme.TextDim;
+                AccountButton(Parent);
+            }
             currentParent = Section(page, "초기화", true);
             if (clubMode)   // 나만의 팀만 초기화 (선수 키우기는 그대로)
             {

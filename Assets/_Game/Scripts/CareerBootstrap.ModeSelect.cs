@@ -9,7 +9,8 @@ namespace MyFootballCareer
         void ShowModeSelect()
         {
             if (blocked || current == null) return;
-            inMenu = true; inClub = false; retiring = false;
+            inMenu = true; inClub = false; retiring = false; choicePrompted = false;
+            CloudOnMenu();
             var p = current.player;
             var team = matchSettings.FindTeam(current.teamId);
             var v = new ModeSelectView

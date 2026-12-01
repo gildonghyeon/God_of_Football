@@ -95,6 +95,7 @@ namespace MyFootballCareer
             baseTeams = matchSettings.teams != null ? (TeamDefinition[])matchSettings.teams.Clone() : new TeamDefinition[0];
             clubMs = Instantiate(matchSettings);
             clubSaves = new CareerSaveSystem("football-club-v1.json");
+            StartCloud();
             LoadClub();
 #if UNITY_EDITOR
             Debug.Log("Save folder: " + Application.persistentDataPath);
@@ -108,7 +109,8 @@ namespace MyFootballCareer
         {
             training = null;
             blocked = !saves.TryLoad(out current, out string message);
-            retiring = false;
+            if (!blocked && current != null && !System.IO.File.Exists(saves.FilePath)) ForgetCloudBase();   // 백업에서 불러옴
+            retiring = false; inMenu = false;
             if (blocked) { ui.ShowError(message, saves.HasValidBackup()); return; }
             if (!string.IsNullOrEmpty(extraMessage))
                 message = string.IsNullOrEmpty(message) ? extraMessage : extraMessage + " " + message;
@@ -121,6 +123,7 @@ namespace MyFootballCareer
         void RestoreBackup()
         {
             if (!saves.TryRestoreBackup(out string message)) { ui.ShowError(message, saves.HasValidBackup()); return; }
+            ForgetCloudBase();
             LoadAndShow(message);
         }
 
@@ -134,6 +137,7 @@ namespace MyFootballCareer
         {
             if (!saves.ArchiveSave(out string message)) { ui.ShowError(message, saves.HasValidBackup()); return; }
             blocked = false; current = null; training = null; retiring = false;
+            ForgetCloudBase();
             ArchiveClub();
             ui.ShowCreation();
         }
@@ -157,6 +161,7 @@ namespace MyFootballCareer
         void DoResetClub()
         {
             if (blocked || current == null) return;
+            ForgetCloudBase();
             ArchiveClub();
             current.hasClub = false; current.myClub = new MyClubData();
             saves.TrySave(current, out _);
@@ -170,6 +175,7 @@ namespace MyFootballCareer
             if (blocked || current == null) return;
             saves.TrySave(current, out _);
             if (!saves.ArchiveSave(out string message)) { ui.SetStatus(message); return; }
+            ForgetCloudBase();
             carryLegends = current.legends; carryRetireCount = current.retireCount;   // 은퇴한 선수들(나만의 팀과 연결)은 새 선수에게 그대로
             current = null; training = null; retiring = false;
             ui.ShowCreation();

@@ -33,6 +33,7 @@ namespace MyFootballCareer
             {
                 // 파일이 바뀌었거나 손상됨: 멀쩡한 백업이 있으면 되돌리고, 없으면 창단할 때 덮어쓰지 않고 옆으로 옮김
                 if (!clubSaves.HasValidBackup() || !clubSaves.TryRestoreBackup(out _) || !clubSaves.TryLoad(out loaded, out _)) { clubBroken = true; return; }
+                ForgetCloudBase();
             }
             if (loaded == null || !loaded.teamMode) return;
             club = loaded;
@@ -139,6 +140,7 @@ namespace MyFootballCareer
         {
             SeasonSystem.EnsureSeasonEnd(club, clubMs);
             clubSaves.TrySave(club, out _);
+            CloudSoon();
             var sum = SeasonSystem.Summarize(club, clubMs);
             int teams = club.season.teamIds.Count, div = club.season.division, next = club.season.nextDivision;
             int move = next > 0 && div > 0 ? (next < div ? 1 : next > div ? -1 : 0) : 0;

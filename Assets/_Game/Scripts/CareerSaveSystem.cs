@@ -349,6 +349,79 @@ namespace MyFootballCareer
             catch (Exception e) { message = "이전 저장을 옮기지 못했습니다: " + e.Message; return false; }
         }
 
+        // ---------- 클라우드 저장 ----------
+        public static event Action Saved;   // 저장에 성공할 때마다
+
+        // 이 기기 저장의 내용 (클라우드에 올릴 때). 파일이 없으면 null로 성공, 있는데 열지 못하면 실패
+        public bool TryReadPlain(out string json, out SaveData data)
+        {
+            json = null; data = null;
+            try
+            {
+                string path = File.Exists(FilePath) ? FilePath : FilePath + ".bak";
+                if (!File.Exists(path)) return true;
+                string text = ReadText(path);
+                data = Parse(text, out _);
+                if (!Valid(data)) { data = null; return false; }
+                json = text;
+                return true;
+            }
+            catch { data = null; return false; }
+        }
+
+        // 내용이 올바른 저장인지 (클라우드에서 받은 것을 쓰기 전에)
+        public static bool TryParsePlain(string json, out SaveData data)
+        {
+            data = null;
+            try { data = Parse(json, out _); if (Valid(data)) return true; } catch { }
+            data = null;
+            return false;
+        }
+
+        // 저장의 잠긴 사본을 옆에 둠 (고르지 않은 클라우드 저장 등. 게임은 읽지 않음)
+        public void WriteCopy(string json, string suffix)
+        {
+            Directory.CreateDirectory(Root);
+            File.WriteAllText(FilePath + suffix, SaveVault.Seal(json, fileName), new UTF8Encoding(false));
+        }
+
+        // 클라우드 저장으로 바꾸기: 둘 다 올바른지 먼저 확인하고, 이 기기 저장은 .archived- 이름으로 옮긴 뒤 새 파일을 놓음. 중간에 실패하면 되돌림
+        public static bool TryImport(CareerSaveSystem career, string careerJson, CareerSaveSystem club, string clubJson, out string message)
+        {
+            if (!TryParsePlain(careerJson, out var a) || a.teamMode) { message = "클라우드의 선수 키우기 저장이 올바르지 않습니다."; return false; }
+            if (clubJson != null && (!TryParsePlain(clubJson, out var b) || !b.teamMode)) { message = "클라우드의 나만의 팀 저장이 올바르지 않습니다."; return false; }
+            string suffix = ".archived-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
+            var moved = new List<string>(); var placed = new List<string>(); var incoming = new List<string>();
+            try
+            {
+                foreach (var (s, json) in new[] { (career, careerJson), (club, clubJson) })
+                {
+                    if (json == null) continue;
+                    s.WriteCopy(json, ".incoming");
+                    if (s.ReadText(s.FilePath + ".incoming") != json) throw new IOException("받은 저장을 쓰지 못했습니다.");
+                    incoming.Add(s.FilePath);
+                }
+                foreach (var s in new[] { career, club })
+                    foreach (string path in new[] { s.FilePath, s.FilePath + ".bak", s.FilePath + ".tmp" })
+                        if (File.Exists(path)) { File.Move(path, path + suffix); moved.Add(path); }
+                foreach (string path in incoming) { File.Move(path + ".incoming", path); placed.Add(path); }
+                message = "클라우드 저장을 불러왔습니다.";
+                return true;
+            }
+            catch (Exception e)
+            {
+                message = "클라우드 저장으로 바꾸지 못했습니다: " + e.Message;
+                try
+                {
+                    foreach (string path in placed) File.Delete(path);
+                    foreach (string path in moved) File.Move(path + suffix, path);
+                    foreach (var s in new[] { career, club }) if (File.Exists(s.FilePath + ".incoming")) File.Delete(s.FilePath + ".incoming");
+                }
+                catch (Exception undo) { message += " (되돌리기 실패: " + undo.Message + ")"; }
+                return false;
+            }
+        }
+
         public bool TrySave(SaveData data, out string message)
         {
             try
@@ -367,6 +440,7 @@ namespace MyFootballCareer
                 if (File.Exists(FilePath)) File.Replace(temp, FilePath, FilePath + ".bak");
                 else File.Move(temp, FilePath);
                 message = "저장했습니다.";
+                if (Saved != null) Saved();
                 return true;
             }
             catch (Exception e) { message = "저장 실패: " + e.Message; return false; }

@@ -73,6 +73,7 @@ namespace MyFootballCareer
             traitHelp = Label("", 20, 76); traitHelp.color = PixelTheme.TextDim;
             refreshTrait();
             PixelButton("선수 만들기", () => onCreate(nameInput.text, position, trait, newHair, newSkin, newKit, newBoots), content, 88f);
+            if (!retireMode) AccountButton(content);   // 새 기기에서 클라우드 저장을 불러올 수 있게
             if (retireMode) PixelButton("◀ 뒤로", () => { if (OnCancelCreation != null) OnCancelCreation(); }, content, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             status = Label("버튼을 눌러 포지션과 특성을 고르세요.", 22, 100);
             status.color = PixelTheme.TextDim;

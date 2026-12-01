@@ -20,6 +20,7 @@ namespace MyFootballCareer
         void Update()
         {
             if (HandleTamper()) return;
+            TickCloud();
             if (blocked || training == null || current == null || retiring || inClub || inMenu) return;   // 은퇴 후 새 선수 만들기·나만의 팀 화면에서는 멈춤
 
             if (Application.isFocused && !ui.IsMatchPlaying) training.Tick(Time.unscaledDeltaTime);   // 경기 영상 중에는 훈련 중지
@@ -49,14 +50,16 @@ namespace MyFootballCareer
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) { QuietSave(); return; }
+            if (paused) { QuietSave(); CloudSoon(); if (cloud != null) cloud.Tick(0f); return; }   // 앱을 내릴 때: 시간이 되면 올림 (끝나지 못하면 돌아왔을 때)
             GameClock.Sync();
+            CloudSoon();
             ApplyOfflineOnResume();
         }
         void OnApplicationFocus(bool focus) { if (!focus) QuietSave(); }
         void OnApplicationQuit() { QuietSave(); }
         void OnDestroy()
         {
+            CloseCloud();
             if (temporarySettings && settings != null) Destroy(settings);
             if (temporaryTraining && trainingSettings != null) Destroy(trainingSettings);
             if ((temporaryMatch || clonedMatch) && matchSettings != null) Destroy(matchSettings);

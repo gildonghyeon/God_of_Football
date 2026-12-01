@@ -75,6 +75,7 @@ namespace MyFootballCareer
             {
                 if (SeasonSystem.SetPending(current, teamId) == null) return;
                 saves.TrySave(current, out string message);
+                CloudSoon();
                 RefreshSeasonUI();
                 ui.SetStatus(offer.teamName + " 이적 확정. 다음 시즌부터 뜁니다. " + message);
             });
@@ -136,6 +137,7 @@ namespace MyFootballCareer
             {
                 RefreshSeasonUI();
                 System.Action afterResult = null;
+                if (SeasonSystem.IsComplete(current)) CloudSoon();
                 if (SeasonSystem.IsComplete(current))   // 마지막 경기라면 결과 팝업을 닫은 뒤 시즌 결산을 보여줍니다.
                     afterResult = ShowSeasonEndWithTrophies;
                 ui.ShowMatchResult("경기 결과", SeasonSystem.ResultData(record, current, matchSettings, null), afterResult);
