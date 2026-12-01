@@ -23,8 +23,14 @@ namespace MyFootballCareer
         public string playerName;
         public Position position;
         public Trait trait;
-        public float shooting, passing, dribbling, defending, stamina;
-        public float goalkeeping;                   // GK 능력 (모든 선수가 강화할 수 있음. 골키퍼 평점에만 크게 반영)
+        // 능력치 (메모리에서 바로 고치지 못하게 가려 둠. 저장할 때는 SaveData.secure로 옮겨 씀)
+        GuardedFloat gShooting, gPassing, gDribbling, gDefending, gStamina, gGoalkeeping;
+        public float shooting { get { return gShooting.Value; } set { gShooting.Value = value; } }
+        public float passing { get { return gPassing.Value; } set { gPassing.Value = value; } }
+        public float dribbling { get { return gDribbling.Value; } set { gDribbling.Value = value; } }
+        public float defending { get { return gDefending.Value; } set { gDefending.Value = value; } }
+        public float stamina { get { return gStamina.Value; } set { gStamina.Value = value; } }
+        public float goalkeeping { get { return gGoalkeeping.Value; } set { gGoalkeeping.Value = value; } }   // GK 능력 (모든 선수가 강화할 수 있음. 골키퍼 평점에만 크게 반영)
         public int hairColor, skinTone, kitColor;   // 외형: PlayerLook의 머리색·피부색·유니폼 번호 (0이 원래 모습)
         public int bootColor;                       // 축구화 색 (PlayerLook.BootNames, 0이 원래 검정)
         public int number;                          // 등번호 1~99 (0이면 아직 없음: 포지션에 맞는 번호로 정함)
@@ -56,14 +62,69 @@ namespace MyFootballCareer
         }
     }
 
+    // 가려 둔 값의 저장용 모습. 파일에 쓰는 순간에만 채우고 바로 지움
+    [Serializable] public class SecureValues
+    {
+        public long money;
+        public float effortPoints, rebirthBonusPercent;
+        public int effortRateLevel, weeklyWage, rebirthCount;
+        public float[] attributes = new float[0];   // AttributeKind 순서
+    }
+
+    // v20까지의 저장에서 같은 값을 읽기 위한 모습
+    [Serializable] public class LegacyValues
+    {
+        [Serializable] public class LegacyPlayer { public float shooting, passing, dribbling, defending, stamina, goalkeeping; }
+        public long money;
+        public float effortPoints, rebirthBonusPercent;
+        public int effortRateLevel, weeklyWage, rebirthCount;
+        public LegacyPlayer player;
+    }
+
     [Serializable] public class SaveData
     {
-        public int version = 20;
+        public int version = 21;
+        public SecureValues secure = new SecureValues();
+        public long clockMark;              // 지금까지 본 가장 늦은 시각 (GameClock: 시계를 되돌려 보상을 다시 받지 못하게)
+        public float clockBehindSeconds;    // 시계가 과거인 채로 플레이한 시간
+        GuardedLong gMoney; GuardedFloat gEffort, gBonus; GuardedInt gRate, gWage, gRebirth;
+
+        // 파일에 쓰기 직전: 가려 둔 값을 secure로
+        public void PackSecure()
+        {
+            secure = new SecureValues { money = money, effortPoints = effortPoints, rebirthBonusPercent = rebirthBonusPercent,
+                                        effortRateLevel = effortRateLevel, weeklyWage = weeklyWage, rebirthCount = rebirthCount };
+            if (player != null) secure.attributes = new[] { player.shooting, player.passing, player.dribbling, player.defending, player.stamina, player.goalkeeping };
+        }
+        // 파일에서 읽은 직후: secure의 값을 가려 둔 곳으로
+        public void UnpackSecure()
+        {
+            if (secure == null) secure = new SecureValues();
+            money = secure.money; effortPoints = secure.effortPoints; rebirthBonusPercent = secure.rebirthBonusPercent;
+            effortRateLevel = secure.effortRateLevel; weeklyWage = secure.weeklyWage; rebirthCount = secure.rebirthCount;
+            var a = secure.attributes;
+            if (player != null && a != null && a.Length >= 6)
+            { player.shooting = a[0]; player.passing = a[1]; player.dribbling = a[2]; player.defending = a[3]; player.stamina = a[4]; player.goalkeeping = a[5]; }
+            ClearSecure();
+        }
+        public void ClearSecure() { secure = new SecureValues(); }
+        public void UnpackLegacy(LegacyValues v)
+        {
+            if (v == null) return;
+            money = v.money; effortPoints = v.effortPoints; rebirthBonusPercent = v.rebirthBonusPercent;
+            effortRateLevel = v.effortRateLevel; weeklyWage = v.weeklyWage; rebirthCount = v.rebirthCount;
+            if (player != null && v.player != null)
+            {
+                player.shooting = v.player.shooting; player.passing = v.player.passing; player.dribbling = v.player.dribbling;
+                player.defending = v.player.defending; player.stamina = v.player.stamina; player.goalkeeping = v.player.goalkeeping;
+            }
+            ClearSecure();
+        }
         public PlayerData player;
         public string trainingId = "";      // v11 이전의 훈련 선택 (지금은 쓰지 않음)
         public float trainingCarrySeconds;  // v12의 지급 대기 시간 (지금은 쓰지 않음: 포인트는 1초마다 계속 늘어남)
-        public float effortPoints;          // 가진 노력 포인트
-        public int effortRateLevel;         // 노력 포인트 증가량 업그레이드 레벨
+        public float effortPoints { get { return gEffort.Value; } set { gEffort.Value = value; } }          // 가진 노력 포인트
+        public int effortRateLevel { get { return gRate.Value; } set { gRate.Value = value; } }              // 노력 포인트 증가량 업그레이드 레벨
         public long lastWinBonusTicks;      // v14의 승리 보너스 시각 (지금은 쓰지 않음)
         public int friendlyCount;           // 다음 친선 경기 보상까지 치른 친선 경기 수
         public int friendliesPlayed;        // 지금까지 치른 친선 경기 수
@@ -79,13 +140,13 @@ namespace MyFootballCareer
         public string pendingTeamId = "";                                // 다음 시즌에 합류하기로 한 팀
         public bool transferDecided;                                     // 이번 제안에 대한 선택(이적 또는 잔류)을 확정했는지. 확정하면 바꿀 수 없음
         public List<TransferRecord> transfers = new List<TransferRecord>();
-        public int rebirthCount;
-        public float rebirthBonusPercent;                                   // 영구 보너스: 훈련 성장 속도 증가율(%)
+        public int rebirthCount { get { return gRebirth.Value; } set { gRebirth.Value = value; } }
+        public float rebirthBonusPercent { get { return gBonus.Value; } set { gBonus.Value = value; } }   // 영구 보너스: 훈련 성장 속도 증가율(%)
         public List<CareerSummary> careers = new List<CareerSummary>();    // 환생 전에 마친 커리어 기록
         public List<TeamDivision> league = new List<TeamDivision>();       // 지금 각 팀이 속한 부 (승강제로 바뀜)
         public int leagueSeason;                                           // 승강을 마지막으로 반영한 시즌 번호
-        public long money;                                                 // 가진 돈
-        public int weeklyWage;                                             // 지금 계약의 주급 (경기 한 번에 1주치)
+        public long money { get { return gMoney.Value; } set { gMoney.Value = value; } }                   // 가진 돈
+        public int weeklyWage { get { return gWage.Value; } set { gWage.Value = value; } }                                             // 지금 계약의 주급 (경기 한 번에 1주치)
         public List<int> facilityLevels = new List<int>();                 // 시설 레벨 (FacilityKind 순서)
         public List<int> failStacks = new List<int>();                     // 능력치별 연속 실패 횟수 (강화 천장, AttributeKind 순서)
         public List<TrophyRecord> trophies = new List<TrophyRecord>();     // 받은 트로피 (환생해도 남음)

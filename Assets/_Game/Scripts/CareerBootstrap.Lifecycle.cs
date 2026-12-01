@@ -5,11 +5,26 @@ namespace MyFootballCareer
     // 게임 흐름: 매 프레임 갱신, 저장, 앱 일시정지·종료
     public partial class CareerBootstrap
     {
+        // 메모리 변조를 발견하면: 저장하지 않고 마지막 저장을 다시 읽음 (경기 영상 중이면 끝난 뒤에)
+        bool HandleTamper()
+        {
+            if (!GuardState.Tripped) return false;
+            if (saves == null || ui == null || ui.IsMatchPlaying) return true;
+            current = null; training = null; club = null; retiring = false; inClub = false; inMenu = false;
+            GuardState.Clear();
+            LoadClub();
+            LoadAndShow("비정상적인 값 변경이 감지되어 마지막 저장으로 되돌렸습니다.");
+            return true;
+        }
+
         void Update()
         {
+            if (HandleTamper()) return;
             if (blocked || training == null || current == null || retiring || inClub || inMenu) return;   // 은퇴 후 새 선수 만들기·나만의 팀 화면에서는 멈춤
 
             if (Application.isFocused && !ui.IsMatchPlaying) training.Tick(Time.unscaledDeltaTime);   // 경기 영상 중에는 훈련 중지
+
+            if (GameClock.Tick(current, Time.unscaledDeltaTime, trainingSettings.offlineCapHours)) saves.TrySave(current, out _);   // 잘못돼 있던 시계를 다시 맞춤
 
             autoSaveTimer += Time.unscaledDeltaTime;
             if (autoSaveTimer >= 30f) { autoSaveTimer = 0f; saves.TrySave(current, out _); }
@@ -34,8 +49,9 @@ namespace MyFootballCareer
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) QuietSave();
-            else ApplyOfflineOnResume();
+            if (paused) { QuietSave(); return; }
+            GameClock.Sync();
+            ApplyOfflineOnResume();
         }
         void OnApplicationFocus(bool focus) { if (!focus) QuietSave(); }
         void OnApplicationQuit() { QuietSave(); }

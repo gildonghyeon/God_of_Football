@@ -23,12 +23,13 @@ namespace MyFootballCareer
             var result = new OfflineResult();
             if (save == null || save.player == null) return result;
 
+            result.ClockRewound = GameClock.Behind(save);   // 기기 시계가 기록보다 과거: 게임 속 시간이 멈춰 있어 보상이 없음
             long last = save.lastSeenUtcTicks;
             save.lastSeenUtcTicks = nowTicks;   // 기준 시각을 먼저 갱신해 같은 시간이 두 번 지급되지 않게 합니다.
             if (last <= 0) return result;
 
             double away = (nowTicks - last) / (double)TimeSpan.TicksPerSecond;
-            if (away < 0) { result.ClockRewound = true; return result; }
+            if (away < 0) { save.lastSeenUtcTicks = last; result.ClockRewound = true; return result; }   // 기준 시각을 과거로 옮기지 않음
             result.AwaySeconds = (float)away;
             if (away < Mathf.Max(0f, training.minOfflineSeconds)) return result;
 

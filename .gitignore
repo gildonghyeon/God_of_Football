@@ -21,3 +21,7 @@
 # 운영체제 파일
 .DS_Store
 Thumbs.db
+
+# 저장 파일의 열쇠 (공개 금지)
+SaveSecret.Local.cs
+SaveSecret.Local.cs.meta

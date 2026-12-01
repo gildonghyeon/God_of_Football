@@ -12,6 +12,8 @@ namespace MyFootballCareer
             if (club != null || !ClubSystem.CanFound(current)) { ui.SetStatus("은퇴 선수 " + ClubSystem.FoundLegends + "명이 있어야 창단할 수 있습니다."); return; }
             if (name.Length > 24) name = name.Substring(0, 24);
             club = ClubSystem.Found(current, clubMs, baseTeams, name, kit, formation, style);
+            if (clubBroken && !clubSaves.ArchiveSave(out string moved)) { club = null; current.hasClub = false; ui.SetStatus(moved); return; }
+            clubBroken = false;
             if (!clubSaves.TrySave(club, out string message)) { club = null; current.hasClub = false; ui.SetStatus(message); return; }
             saves.TrySave(current, out _);
             var team = clubMs.FindTeam(ClubSystem.ClubId);
@@ -23,10 +25,16 @@ namespace MyFootballCareer
             ui.ShowCards("창단 완료", (body, font) => PopupCards.ClubFounded(body, font, name, kitIndex, tactic, legends, team != null ? team.strength : 0f, division, false));
         }
 
+        bool clubBroken;   // 나만의 팀 저장을 열지 못함
         void LoadClub()
         {
-            club = null;
-            if (!clubSaves.TryLoad(out var loaded, out _) || loaded == null || !loaded.teamMode) return;
+            club = null; clubBroken = false;
+            if (!clubSaves.TryLoad(out var loaded, out _))
+            {
+                // 파일이 바뀌었거나 손상됨: 멀쩡한 백업이 있으면 되돌리고, 없으면 창단할 때 덮어쓰지 않고 옆으로 옮김
+                if (!clubSaves.HasValidBackup() || !clubSaves.TryRestoreBackup(out _) || !clubSaves.TryLoad(out loaded, out _)) { clubBroken = true; return; }
+            }
+            if (loaded == null || !loaded.teamMode) return;
             club = loaded;
             ClubSystem.ApplyRoster(club, clubMs, baseTeams);
             SeasonSystem.Prepare(club, clubMs);

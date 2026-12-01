@@ -8,7 +8,7 @@ namespace MyFootballCareer
     // Unknown versions and corrupt saves are never silently overwritten.
     public class CareerSaveSystem
     {
-        const int CurrentVersion = 20;
+        const int CurrentVersion = 21;
         readonly string fileName;
         public CareerSaveSystem(string fileName = "football-career-v1.json") { this.fileName = fileName; }   // 나만의 팀 모드는 다른 파일
         // 자동 점검(테스트)은 진짜 저장을 건드리지 않도록 다른 폴더를 씁니다. 평소에는 null
@@ -23,6 +23,7 @@ namespace MyFootballCareer
         [Serializable] class LegendImport { public List<RetiredPlayer> legends = new List<RetiredPlayer>(); }
         public List<RetiredPlayer> TakeLegendImport()
         {
+            if (!DeveloperFiles) return null;   // 출시판에서는 파일로 선수를 넣을 수 없음
             string path = Path.Combine(Root, "football-legends-import.json");
             try
             {
@@ -32,6 +33,29 @@ namespace MyFootballCareer
                 return data != null && data.legends != null && data.legends.Count > 0 ? data.legends : null;
             }
             catch (Exception e) { Debug.LogWarning("내가 키운 선수 가져오기 실패: " + e.Message); return null; }
+        }
+
+        // 잠기지 않은 예전 저장과 은퇴 선수 가져오기 파일은 Unity 에디터에서만 읽음 (출시판에서 고친 파일을 넣지 못하게)
+        static bool DeveloperFiles
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return true;
+#else
+                return false;
+#endif
+            }
+        }
+
+        string ReadText(string path)
+        {
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            if (SaveVault.IsSealed(text)) return SaveVault.Open(text, fileName);
+            if (!DeveloperFiles) throw new InvalidDataException("저장 파일이 바뀌었거나 손상되었습니다.");
+            string keep = path + ".plain-original";   // 잠그기 전 원본을 한 번 남겨 둠
+            if (!File.Exists(keep)) File.Copy(path, keep);
+            return text;
         }
 
         static bool Valid(SaveData data)
@@ -194,6 +218,13 @@ namespace MyFootballCareer
                 data.squads = new List<TeamSquad>(); data.squadSeason = 0; data.nextSquadPlayerId = 0;
                 upgraded = true;
             }
+            if (data.version == 20)
+            {
+                data.version = 21;   // 중요한 값을 secure로 옮기고 파일을 잠금. 시계 기록은 마지막 저장 시각부터 (값은 Parse에서 이미 옮김)
+                data.clockMark = data.lastSeenUtcTicks;
+                data.clockBehindSeconds = 0f;
+                upgraded = true;
+            }
             if (data.trainingId == null) data.trainingId = "";
             if (data.teamId == null) data.teamId = "";
             if (data.season == null) data.season = new SeasonData();
@@ -219,6 +250,8 @@ namespace MyFootballCareer
             if (float.IsNaN(data.effortPoints) || float.IsInfinity(data.effortPoints) || data.effortPoints < 0f) data.effortPoints = 0f;
             if (data.lastUpgraded < -1 || data.lastUpgraded > 4) data.lastUpgraded = -1;
             if (data.effortRateLevel < 0) data.effortRateLevel = 0;
+            if (data.clockMark < 0) data.clockMark = 0;
+            if (float.IsNaN(data.clockBehindSeconds) || data.clockBehindSeconds < 0f) data.clockBehindSeconds = 0f;
             if (data.season.teamIds == null) data.season.teamIds = new List<string>();
             if (data.season.fixtures == null) data.season.fixtures = new List<LeagueGame>();
             if (data.player != null)
@@ -239,6 +272,11 @@ namespace MyFootballCareer
             var data = JsonUtility.FromJson<SaveData>(json);
             if (data != null && data.version > CurrentVersion)
                 throw new InvalidDataException("지원하지 않는 저장 버전입니다. 원본 파일은 그대로 둡니다.");
+            if (data != null)
+            {
+                if (data.version >= 21) data.UnpackSecure();
+                else data.UnpackLegacy(JsonUtility.FromJson<LegacyValues>(json));
+            }
             upgraded = Migrate(data);
             return data;
         }
@@ -252,13 +290,13 @@ namespace MyFootballCareer
                 {
                     if (File.Exists(FilePath + ".bak"))
                     {
-                        data = Parse(File.ReadAllText(FilePath + ".bak"), out _);
+                        data = Parse(ReadText(FilePath + ".bak"), out _);
                         if (!Valid(data)) throw new InvalidDataException("백업 파일이 올바르지 않습니다.");
                         message = "백업을 불러왔습니다. 다음 자동 저장 때 기본 파일이 복구됩니다.";
                     }
                     return true;
                 }
-                data = Parse(File.ReadAllText(FilePath), out bool upgraded);
+                data = Parse(ReadText(FilePath), out bool upgraded);
                 if (!Valid(data)) throw new InvalidDataException("저장 파일이 올바르지 않습니다. 원본 파일은 그대로 둡니다.");
                 if (upgraded) message = "저장 파일을 최신 버전으로 바꿨습니다.";
                 return true;
@@ -272,7 +310,7 @@ namespace MyFootballCareer
             try
             {
                 string backup = FilePath + ".bak";
-                return File.Exists(backup) && Valid(Parse(File.ReadAllText(backup), out _));
+                return File.Exists(backup) && Valid(Parse(ReadText(backup), out _));
             }
             catch { return false; }
         }
@@ -316,10 +354,16 @@ namespace MyFootballCareer
             try
             {
                 if (!Valid(data)) throw new InvalidDataException("선수 정보가 올바르지 않습니다.");
-                Directory.CreateDirectory(Application.persistentDataPath);
-                data.lastSeenUtcTicks = DateTime.UtcNow.Ticks;
+                if (GuardState.Tripped) throw new InvalidDataException("비정상적인 값 변경이 감지되어 저장하지 않았습니다.");
+                Directory.CreateDirectory(Root);
+                GameClock.Mark(data);
                 string temp = FilePath + ".tmp";
-                File.WriteAllText(temp, JsonUtility.ToJson(data, true), new UTF8Encoding(false));
+                string json;
+                data.PackSecure();
+                try { json = JsonUtility.ToJson(data); }
+                finally { data.ClearSecure(); }
+                if (GuardState.Tripped) throw new InvalidDataException("비정상적인 값 변경이 감지되어 저장하지 않았습니다.");   // 값을 꺼내다 변조를 발견함
+                File.WriteAllText(temp, SaveVault.Seal(json, fileName), new UTF8Encoding(false));
                 if (File.Exists(FilePath)) File.Replace(temp, FilePath, FilePath + ".bak");
                 else File.Move(temp, FilePath);
                 message = "저장했습니다.";

@@ -146,7 +146,7 @@ namespace MyFootballCareer
         void PlayFriendly()
         {
             if (blocked || current == null || training == null || ui.IsMatchPlaying) return;
-            long now = System.DateTime.UtcNow.Ticks;
+            long now = GameClock.Now(current);
             float wait = training.FriendlyWait(now);
             if (wait > 0f) { ui.SetStatus("다음 친선 경기까지 " + IdleRewardSystem.FormatDuration(wait) + "."); return; }
 
@@ -181,7 +181,7 @@ namespace MyFootballCareer
         {
             if (current == null || training == null) return;
             int every = Mathf.Max(1, trainingSettings.friendlyRewardEvery);
-            float wait = training.FriendlyWait(System.DateTime.UtcNow.Ticks);
+            float wait = training.FriendlyWait(GameClock.Now(current));
             string reward = "노력 포인트 +" + SeasonSystem.Money(training.NextFriendlyReward);
             ui.SetFriendly((every <= 1 ? "친선 경기마다 " + reward
                                        : "친선 경기 " + current.friendlyCount + "/" + every + "   보상 " + reward)

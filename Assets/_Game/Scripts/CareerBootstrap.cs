@@ -55,6 +55,7 @@ namespace MyFootballCareer
                 Debug.LogWarning("Rebirth Settings is not assigned on GameRoot. Using temporary default values.");
             }
             if (!temporaryMatch) { matchSettings = Instantiate(matchSettings); clonedMatch = true; }   // 원본 설정 파일은 바꾸지 않음
+            GameClock.Sync();
             saves = new CareerSaveSystem();
             ui = gameObject.AddComponent<CareerPrototypeUI>();
             ui.Initialize(uiFont, settings, trainingSettings, Create, Save, UpgradeAttribute, PlayMatch, ChooseOffer, StayWithTeam, Rebirth);
@@ -95,7 +96,10 @@ namespace MyFootballCareer
             clubMs = Instantiate(matchSettings);
             clubSaves = new CareerSaveSystem("football-club-v1.json");
             LoadClub();
+#if UNITY_EDITOR
             Debug.Log("Save folder: " + Application.persistentDataPath);
+            if (!SaveVault.HasLocalSecret) Debug.LogWarning("SaveSecret.Local.cs가 없어 공개된 개발용 열쇠로 저장합니다. 이대로 출시하지 마세요.");
+#endif
             LoadAndShow(null);
         }
 
@@ -190,7 +194,7 @@ namespace MyFootballCareer
             OfflineResult offline = null;
             if (applyOffline)
             {
-                offline = IdleRewardSystem.Apply(current, settings, trainingSettings, System.DateTime.UtcNow.Ticks);
+                offline = IdleRewardSystem.Apply(current, settings, trainingSettings, GameClock.Now(current));
                 if (!saves.TrySave(current, out string saveMessage)) message = saveMessage;   // 보상과 새 기준 시각을 바로 저장
                 else if (offline.ClockRewound) message = "기기 시계가 뒤로 돌아가 오프라인 보상이 없습니다.";
             }
@@ -211,7 +215,7 @@ namespace MyFootballCareer
         void ApplyOfflineOnResume()
         {
             if (blocked || current == null || training == null || retiring || inClub || inMenu) return;
-            var offline = IdleRewardSystem.Apply(current, settings, trainingSettings, System.DateTime.UtcNow.Ticks);
+            var offline = IdleRewardSystem.Apply(current, settings, trainingSettings, GameClock.Now(current));
             saves.TrySave(current, out _);
             if (offline.ClockRewound) ui.SetStatus("기기 시계가 뒤로 돌아가 오프라인 보상이 없습니다.");
             ui.RefreshTraining(current.player, training);
@@ -305,7 +309,7 @@ namespace MyFootballCareer
                 ui.SetStatus("노력 포인트가 부족합니다: " + Ko.Attr(kind) + " 강화에 " + SeasonSystem.Money(r.Cost) + " 필요");
                 return;
             }
-            long nowTicks = System.DateTime.UtcNow.Ticks;
+            long nowTicks = GameClock.Now(current);
             DailySystem.Count(current, MissionKind.Upgrade, 1, nowTicks);
             if (r.Outcome != UpgradeOutcome.Fail) DailySystem.Count(current, MissionKind.UpgradeSuccess, 1, nowTicks);
             saves.TrySave(current, out _);
@@ -323,7 +327,7 @@ namespace MyFootballCareer
             if (cost < 0) { ui.SetStatus("노력 증가량이 최대 레벨입니다."); return; }
             if (!training.BuyRate()) { ui.SetStatus("노력 포인트가 부족합니다: " + SeasonSystem.Money(cost) + " 필요"); return; }
             SoundFx.Play(Sfx.Buy);
-            DailySystem.Count(current, MissionKind.Purchase, 1, System.DateTime.UtcNow.Ticks);
+            DailySystem.Count(current, MissionKind.Purchase, 1, GameClock.Now(current));
             saves.TrySave(current, out _);
             ui.SetStatus("노력 증가량 Lv " + current.effortRateLevel + ": 초당 " + training.PointsPerSecond.ToString("0.00"));
             ui.RefreshTraining(current.player, training);

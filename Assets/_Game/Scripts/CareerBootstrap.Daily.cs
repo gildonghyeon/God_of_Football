@@ -70,7 +70,7 @@ namespace MyFootballCareer
         // ---------- 일일 미션·출석 ----------
         void CountMatchMissions(MatchRecord record, bool league)
         {
-            long now = System.DateTime.UtcNow.Ticks;
+            long now = GameClock.Now(current);
             if (league)
             {
                 DailySystem.Count(current, MissionKind.LeagueMatch, 1, now);
@@ -83,7 +83,7 @@ namespace MyFootballCareer
         void RefreshDailyUI()
         {
             if (current == null || current.player == null) return;
-            long now = System.DateTime.UtcNow.Ticks;
+            long now = GameClock.Now(current);
             if (DailySystem.Ensure(current, now)) saves.TrySave(current, out _);   // 날짜가 바뀌어 새 미션
             int day = DailySystem.AttendDay(current);                 // 다음에 받을 날 (1~7)
             bool canAttend = DailySystem.CanAttend(current, now);
@@ -127,7 +127,7 @@ namespace MyFootballCareer
         void ClaimAttendance()
         {
             if (blocked || current == null) return;
-            string text = DailySystem.ClaimAttendance(current, trainingSettings, matchSettings, System.DateTime.UtcNow.Ticks);
+            string text = DailySystem.ClaimAttendance(current, trainingSettings, matchSettings, GameClock.Now(current));
             if (text == null) { ui.SetStatus("오늘 출석 보상은 이미 받았습니다."); return; }
             AfterDailyClaim(text, "출석");
         }
@@ -135,13 +135,13 @@ namespace MyFootballCareer
         void ClaimMission(int index)
         {
             if (blocked || current == null) return;
-            AfterDailyClaim(DailySystem.ClaimMission(current, index, trainingSettings, matchSettings, System.DateTime.UtcNow.Ticks), "미션 보상");
+            AfterDailyClaim(DailySystem.ClaimMission(current, index, trainingSettings, matchSettings, GameClock.Now(current)), "미션 보상");
         }
 
         void ClaimDailyBonus()
         {
             if (blocked || current == null) return;
-            AfterDailyClaim(DailySystem.ClaimBonus(current, trainingSettings, matchSettings, System.DateTime.UtcNow.Ticks), "미션 보너스");
+            AfterDailyClaim(DailySystem.ClaimBonus(current, trainingSettings, matchSettings, GameClock.Now(current)), "미션 보너스");
         }
 
         // 돈으로 시설 레벨을 올립니다.
@@ -153,7 +153,7 @@ namespace MyFootballCareer
             if (cost < 0) { ui.SetStatus(FacilitySystem.Name(kind) + " 최대 레벨입니다."); return; }
             if (!FacilitySystem.Buy(current, kind, trainingSettings)) { ui.SetStatus("돈이 부족합니다: " + SeasonSystem.Money(cost) + " 필요"); return; }
             SoundFx.Play(Sfx.Buy);
-            DailySystem.Count(current, MissionKind.Purchase, 1, System.DateTime.UtcNow.Ticks);
+            DailySystem.Count(current, MissionKind.Purchase, 1, GameClock.Now(current));
             saves.TrySave(current, out _);
             ui.SetStatus(FacilitySystem.Name(kind) + " Lv " + FacilitySystem.Level(current, kind) + ": " + FacilitySystem.Effect(current, kind, trainingSettings, matchSettings));
             RefreshMoneyUI();
