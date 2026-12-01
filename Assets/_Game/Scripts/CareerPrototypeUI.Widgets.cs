@@ -154,6 +154,7 @@ namespace MyFootballCareer
 
         void Clear()
         {
+            if (title != null) title.Close();
             foreach (Transform child in content) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
             content.anchoredPosition = Vector2.zero;
             status = null; currentParent = null;

@@ -12,6 +12,19 @@ namespace MyFootballCareer
     public partial class CareerPrototypeUI
     {
         // ---------- 화면 ----------
+        // 게임을 켜면 처음 나오는 화면. view는 내 선수와 함께 선 선수들의 모습
+        public void ShowTitle(TitleView view, Action onStart)
+        {
+            CloseDialog();
+            Clear();
+            title.Show(safeRoot.parent, safeRoot, view, onStart);
+            var bottom = NewRect("Account", title.Hud);
+            bottom.anchorMin = new Vector2(.28f, 0f); bottom.anchorMax = new Vector2(.72f, 0f); bottom.pivot = new Vector2(.5f, 0f);
+            bottom.anchoredPosition = new Vector2(0f, 36f); bottom.sizeDelta = new Vector2(0f, 64f);
+            ConfigureStack(bottom.gameObject, 0, 0, 0, 0, 0);
+            SignButton(bottom);
+        }
+
         // retireMode: 은퇴한 뒤 다음 선수를 만드는 화면 (돌아가기를 누르면 맨 처음 화면으로)
         public void ShowCreation(bool retireMode = false)
         {

@@ -82,6 +82,7 @@ namespace MyFootballCareer
         UpgradeEffects upgradeFx;  // 강화 결과 연출
         MatchPageView matchPage;   // 경기 탭의 카드와 표
         CareerPageView careerPage; // 커리어 탭의 카드와 표
+        TitleScreen title;         // 게임을 켜면 처음 나오는 화면
         TrophyCeremony ceremony;   // 시즌 끝 트로피 수여 연출
         Text offlineNumber;        // 오프라인 보상 창의 올라가는 숫자
         float offlineTarget, offlineT;
@@ -118,6 +119,7 @@ namespace MyFootballCareer
 
             safeRoot = NewRect("SafeArea", canvasGO.transform);
             FitSafeArea();
+            title = new TitleScreen(font);
             upgradeFx = new UpgradeEffects(font, safeRoot);
             ceremony = new TrophyCeremony(font, safeRoot);
             if (EventSystem.current == null)
@@ -187,6 +189,7 @@ namespace MyFootballCareer
             if (matchView != null) matchView.Tick(Time.unscaledDeltaTime);
             TickGoalPreview(Time.unscaledDeltaTime);
             if (upgradeFx != null) upgradeFx.Tick(Time.unscaledDeltaTime);
+            if (title != null) title.Tick(Time.unscaledDeltaTime);
             if (ceremony != null) ceremony.Tick(Time.unscaledDeltaTime);
             if (attendCards != null) attendCards.Tick(Time.unscaledDeltaTime);
             TickOfflineCount(Time.unscaledDeltaTime);

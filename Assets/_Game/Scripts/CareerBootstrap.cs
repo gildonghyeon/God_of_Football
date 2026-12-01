@@ -101,7 +101,26 @@ namespace MyFootballCareer
             Debug.Log("Save folder: " + Application.persistentDataPath);
             if (!SaveVault.HasLocalSecret) Debug.LogWarning("SaveSecret.Local.cs가 없어 공개된 개발용 열쇠로 저장합니다. 이대로 출시하지 마세요.");
 #endif
-            LoadAndShow(null);
+            ShowTitle();
+        }
+
+        bool inTitle;   // 게임을 켜면 나오는 화면을 보는 중
+        void ShowTitle()
+        {
+            inTitle = true;
+            var v = new TitleView();
+            string teamId = matchSettings.startTeamId;
+            if (saves.TryLoad(out var peek, out _) && peek != null && !peek.noActivePlayer)   // 내 선수 모습 (저장은 바꾸지 않음)
+            {
+                var p = peek.player;
+                teamId = peek.teamId;
+                v.hasPlayer = true; v.name = p.playerName;
+                v.hair = p.hairColor; v.skin = p.skinTone; v.boots = p.bootColor; v.gloves = p.position == Position.Goalkeeper;
+                v.kit = TeamKits.PlayerKit(teamId, p.position);
+            }
+            else v.kit = TeamKits.Home(teamId);
+            v.teamKit = TeamKits.Home(teamId); v.keeperKit = TeamKits.Keeper(teamId);
+            ui.ShowTitle(v, () => { if (inTitle) LoadAndShow(null); });
         }
 
         // 저장을 읽어 알맞은 화면(선수 생성, 플레이어, 오류)을 보여줍니다.
@@ -110,7 +129,7 @@ namespace MyFootballCareer
             training = null;
             blocked = !saves.TryLoad(out current, out string message);
             if (!blocked && current != null && !System.IO.File.Exists(saves.FilePath)) ForgetCloudBase();   // 백업에서 불러옴
-            retiring = false; inMenu = false;
+            retiring = false; inMenu = false; inTitle = false;
             if (blocked) { ui.ShowError(message, saves.HasValidBackup()); return; }
             if (!string.IsNullOrEmpty(extraMessage))
                 message = string.IsNullOrEmpty(message) ? extraMessage : extraMessage + " " + message;
@@ -184,7 +203,7 @@ namespace MyFootballCareer
 
         void StartPlayer(string message, bool applyOffline)
         {
-            retiring = false; inClub = false; inMenu = false;
+            retiring = false; inClub = false; inMenu = false; inTitle = false;
             if (current.player.number < 1 || current.player.number > 99) current.player.number = SquadSystem.DefaultNumber(current.player.position);   // 등번호가 없던 예전 저장
             if (ClubSystem.CleanCareer(current)) saves.TrySave(current, out _);   // 예전 버전에서 선수 키우기 리그에 들어갔던 나만의 팀 정리
             current.hasClub = club != null;

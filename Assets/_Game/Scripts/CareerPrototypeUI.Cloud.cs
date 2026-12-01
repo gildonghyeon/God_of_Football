@@ -38,8 +38,15 @@ namespace MyFootballCareer
         void AccountButton(Transform parent)
         {
             if (OnAccount == null) return;
-            settingsAccountText = null; signInLabel = "로그인";
             chooseButton = PixelButton("저장 고르기", () => { if (OnAccount != null) OnAccount(); }, parent, 68f);   // 이 기기와 클라우드가 다를 때만 보임
+            SignButton(parent);
+        }
+
+        // 로그인/로그아웃 버튼 (처음 화면, 시작 화면)
+        void SignButton(Transform parent)
+        {
+            if (OnAccount == null) return;
+            settingsAccountText = null; signInLabel = "로그인";
             settingsAccountButton = PixelButton("", () => { if (OnSettingsAccount != null) OnSettingsAccount(); }, parent, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             RefreshSettingsAccount();
         }

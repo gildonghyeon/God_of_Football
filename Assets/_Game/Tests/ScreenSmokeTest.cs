@@ -88,6 +88,10 @@ namespace MyFootballCareer.Tests
             var ui = boot.GetComponent<CareerPrototypeUI>();
             Assert.IsNotNull(ui, "CareerPrototypeUI 없음");
 
+            // 0) 게임을 켜면 나오는 화면 → 시작
+            yield return Frames(5);
+            Call(boot, "LoadAndShow", (object)null); yield return Frames(2);
+
             // 1) 포지션마다 선수 만들기 → 탭 5개 모두 열기 → 저장 초기화
             foreach (Position pos in Enum.GetValues(typeof(Position)))
             {

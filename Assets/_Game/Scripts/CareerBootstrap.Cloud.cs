@@ -49,7 +49,7 @@ namespace MyFootballCareer
         void ForgetCloudBase() { if (cloud != null) cloud.ForgetBase(); else new CloudLocal(saves, clubSaves).SaveBase(null); }
 
         // 저장을 바꿔도 되는 화면: 시작 화면, 첫 선수 만들기 화면
-        bool CanChoose { get { return !blocked && !retiring && !inClub && (inMenu || current == null); } }
+        bool CanChoose { get { return !blocked && !retiring && !inClub && !inTitle && (inMenu || current == null); } }
 
         void TickCloud()
         {
