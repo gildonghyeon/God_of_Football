@@ -1,0 +1,4 @@
+관중 소리 (murmur, goal_*, cheer_*, gasp_*.wav)
+원본: "CRWDReac-SOCCER_Millerntor Stadium Crowd Reaction Mood Waves 01" - itmightgetloud (Philipp Feit, Sound Of Sankt Pauli)
+https://freesound.org/people/itmightgetloud/sounds/829456/
+라이선스: CC0 1.0 (Creative Commons Zero). 2026-12-01 내려받은 공개 미리듣기 mp3에서 필요한 부분만 잘라 크기를 맞추고 22.05kHz 모노로 줄였습니다.

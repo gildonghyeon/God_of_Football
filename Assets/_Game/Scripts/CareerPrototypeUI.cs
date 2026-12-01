@@ -193,6 +193,12 @@ namespace MyFootballCareer
             if (ceremony != null) ceremony.Tick(Time.unscaledDeltaTime);
             if (attendCards != null) attendCards.Tick(Time.unscaledDeltaTime);
             TickOfflineCount(Time.unscaledDeltaTime);
+            // 배경음악: 처음 화면 / 그 밖의 화면 (시상식 동안은 작게). 경기 영상에서는 음악 없이 관중 소리
+            if (safeRoot != null)
+            {
+                Bgm.Want(title != null && title.Active ? BgmTrack.Title : IsMatchPlaying ? BgmTrack.None : BgmTrack.Menu, ceremony != null && ceremony.Active);
+                Crowd.Want(IsMatchPlaying, IsMatchPlaying ? matchView.CrowdMood : 0f);
+            }
             if (safeRoot != null && (Screen.safeArea != lastSafe || Screen.width != lastWidth || Screen.height != lastHeight)) FitSafeArea();
         }
 

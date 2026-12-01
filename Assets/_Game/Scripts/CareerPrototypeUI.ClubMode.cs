@@ -162,6 +162,12 @@ namespace MyFootballCareer
                 else if (OnExitToMenu != null) OnExitToMenu();
             }, Parent, 72f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             currentParent = Section(page, "소리", true);
+            Button musicButton = null;
+            musicButton = PixelButton(Bgm.Enabled ? "배경음악 켬" : "배경음악 끔", () =>
+            {
+                Bgm.Enabled = !Bgm.Enabled;
+                musicButton.GetComponentInChildren<Text>().text = Bgm.Enabled ? "배경음악 켬" : "배경음악 끔";
+            }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             Button soundButton = null;
             soundButton = PixelButton(SoundFx.Enabled ? "효과음 켬" : "효과음 끔", () =>
             {

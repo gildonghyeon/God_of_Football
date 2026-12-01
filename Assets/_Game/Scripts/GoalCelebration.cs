@@ -268,6 +268,7 @@ namespace MyFootballCareer
             {
                 goalShown = true;
                 SoundFx.Play(defenseMode ? Sfx.Tackle : Sfx.Goal);
+                Crowd.Cheer(defenseMode ? .75f : 1f);   // 관중 환호
                 if (!defenseMode) foreach (var c in confetti) c.gameObject.SetActive(true);
             }
             SetA(captionText, Mathf.Clamp01(1f - tg / .2f));

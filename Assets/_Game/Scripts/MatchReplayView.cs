@@ -143,10 +143,10 @@ namespace MyFootballCareer
             engine.GoalScored = OnGoal; engine.AssistMade = OnAssist; engine.ShotResolved = OnShot;
             engine.YouPassed = ok => { livePassAtt++; if (ok) livePassComp++; };   // 영상 속 내 패스를 그대로 셈
             teamShots = teamOnTarget = teamPassAtt = teamPassComp = teamTackleAtt = teamTackleWon = teamSaves = 0;
-            engine.TeamShot = (team, onTarget) => { if (team == 0) { teamShots++; if (onTarget) teamOnTarget++; } };
+            engine.TeamShot = (team, onTarget) => { Crowd.Cheer(onTarget ? .62f : .5f); if (team == 0) { teamShots++; if (onTarget) teamOnTarget++; } };
             engine.TeamPassed = (team, ok) => { if (team == 0) { teamPassAtt++; if (ok) teamPassComp++; } };
             engine.TeamTackled = (team, ok) => { if (team == 0) { teamTackleAtt++; if (ok) teamTackleWon++; } };
-            engine.KeeperSaved = team => { if (team == 0) teamSaves++; };
+            engine.KeeperSaved = team => { Crowd.Cheer(team == 0 ? .8f : .62f); if (team == 0) teamSaves++; };
             engine.TackleWon = OnTackle; engine.ShotTaken = OnShotTaken; engine.SetPieceCalled = OnSetPiece; engine.HalfTime = OnHalfTime;
             clock = 0f; goalsFor = 0; goalsAgainst = 0; bannerT = 0f; finishing = false; countedAssist = null; ourNote = 0; theirNote = 0;
             yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; waitT = 0f; lastStatsLine = "";
@@ -156,6 +156,7 @@ namespace MyFootballCareer
             Feed("0'", m.playerPlayed || TeamMode ? "킥오프" : "킥오프 (벤치 대기)", NeutralColor);
             SoundFx.Play(Sfx.Whistle);
             Active = true;
+            Crowd.Want(true, 0f); Crowd.Cheer(.45f);   // 킥오프 함성
             Tick(0f);
             return true;
         }
@@ -398,6 +399,23 @@ namespace MyFootballCareer
         }
 
         // ---------- 매 프레임 ----------
+        // 관중의 긴장감 (0~1): 공이 골문에 가까울수록, 세트피스·득점 장면일수록 커짐
+        public float CrowdMood
+        {
+            get
+            {
+                if (!Active || engine == null) return 0f;
+                if (celebration != null && celebration.Active) return .40f;   // 골·수비 장면: 숨죽이다가, 결정적인 순간에 환호(Cheer)
+                if (finishing) return .15f;
+                float toGoal = Mathf.Min(engine.ballY, MatchReplayEngine.L - engine.ballY);
+                float near = Mathf.Clamp01((30f - toGoal) / 30f);
+                float mood = .05f + .30f * near * near;
+                if (engine.SetPieceFocus) mood = Mathf.Max(mood, .34f);
+                if (engine.Celebrating) mood = Mathf.Max(mood, .40f);
+                return mood;
+            }
+        }
+
         public void Tick(float deltaSeconds)
         {
             if (!Active) return;
@@ -462,6 +480,7 @@ namespace MyFootballCareer
                 SnapStats();
                 ShowEvent("경기 종료", ownName + "  " + goalsFor + " - " + goalsAgainst + "  " + oppName, NeutralColor, 1.3f);
                 SoundFx.Play(Sfx.FullTime);
+                Crowd.Cheer(goalsFor > goalsAgainst ? .9f : .5f);
                 Feed("90'", "경기 종료", NeutralColor);
             }
         }
@@ -597,6 +616,8 @@ namespace MyFootballCareer
         {
             var note = NextNote(ev.type == ReplayEventType.GoalOurs);
             if (ev.type == ReplayEventType.GoalOurs) goalsFor++; else goalsAgainst++;
+            if (ev.type != ReplayEventType.GoalOurs) Crowd.Cheer(.5f);              // 실점: 원정 응원석의 작은 함성
+            else if (!ev.youScore && !(ev.youAssist && youSlot >= 0)) Crowd.Cheer(1f);   // 우리 골 (내 골·도움 장면은 장면 속에서)
             bool assistScene = ev.type == ReplayEventType.GoalOurs && !ev.youScore && ev.youAssist && youSlot >= 0;
             if (!ev.youScore && !assistScene) SoundFx.Play(ev.type == ReplayEventType.GoalOurs ? Sfx.Goal : Sfx.Conceded);   // 내 골·도움은 장면 속 공이 들어갈 때
             scoreText.text = goalsFor + " - " + goalsAgainst;
@@ -645,6 +666,7 @@ namespace MyFootballCareer
             if (ev.setPiece != SetPiece.Penalty) return;
             bool ours = ev.type == ReplayEventType.GoalOurs;
             SoundFx.Play(Sfx.Whistle, 0.7f);
+            Crowd.Cheer(.65f);
             ShowEvent("페널티킥!", Minute() + "  " + (ours ? ownName : oppName), ours ? OurGoalColor : TheirGoalColor, 1.0f);
         }
 
@@ -683,6 +705,7 @@ namespace MyFootballCareer
                 return;
             }
             SoundFx.Play(Sfx.Tackle, 0.8f);
+            Crowd.Cheer(.55f);
             ShowEvent("태클!", Minute() + "  공을 빼앗았다", TackleColor, 0.9f);
         }
 
@@ -710,6 +733,7 @@ namespace MyFootballCareer
                 return;
             }
             SoundFx.Play(Sfx.Tackle, 0.8f);
+            Crowd.Cheer(.8f);
             ShowEvent("선방!", Minute() + "  " + feed, TackleColor, 0.9f);
         }
 
