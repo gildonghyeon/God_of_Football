@@ -57,7 +57,7 @@ namespace MyFootballCareer.EditorTools
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;   // 세로 고정
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;   // 오래된 32비트 휴대폰도
             PlayerSettings.Android.useCustomKeystore = false;   // 테스트용 서명 (이 컴퓨터의 기본 열쇠)
             var back = Texture("icon_back.png"); var front = Texture("icon_front.png"); var full = Texture("app_icon.png");
             foreach (var kind in PlayerSettings.GetSupportedIconKinds(android))

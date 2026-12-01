@@ -28,6 +28,21 @@ if ($p.ExitCode -ne 0 -or $null -eq $apk) {
     exit 1
 }
 
+# 부품마다 32비트/64비트가 폴더와 맞는지 확인 (섞이면 어떤 휴대폰에서는 켜지지 않음)
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [System.IO.Compression.ZipFile]::OpenRead($apk.FullName)
+$wrong = @()
+foreach ($e in $zip.Entries) {
+    if ($e.FullName -notlike 'lib/*.so') { continue }
+    $stream = $e.Open(); $head = New-Object byte[] 20; $got = 0
+    while ($got -lt 20) { $n = $stream.Read($head, $got, 20 - $got); if ($n -le 0) { break }; $got += $n }
+    $stream.Dispose()
+    $want = if ($e.FullName -like 'lib/arm64-v8a/*') { 183 } else { 40 }
+    if ([BitConverter]::ToUInt16($head, 18) -ne $want) { $wrong += $e.FullName }
+}
+$zip.Dispose()
+if ($wrong.Count -gt 0) { Write-Host '부품의 종류가 맞지 않아 멈춥니다:'; $wrong; exit 1 }
+
 Write-Host '3/3 완성된 APK를 옮기는 중...'
 $final = Join-Path $source 'Builds\Android'
 New-Item -ItemType Directory -Force $final | Out-Null
