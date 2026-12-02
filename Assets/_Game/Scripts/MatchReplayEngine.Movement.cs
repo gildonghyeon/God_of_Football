@@ -272,6 +272,8 @@ namespace MyFootballCareer
             {
                 offsidePass = true; offX = r.x; offY = r.y; offLine = line; offTeam = r.team;
                 offAhead = (Dp(r.team, r.y) - line) * L;   // 몇 m 앞섰는지 (판정 글자에 보여 줌)
+                for (int k = 0; k < 22; k++) { offSnapX[k] = dots[k].x; offSnapY[k] = dots[k].y; }   // 패스 순간의 모든 선수 자리 (판정 때 되감아 보여 줌)
+                offSnapBX = ballX; offSnapBY = ballY;
                 offDefX = -1f; offDefY = 0f;   // 라인을 만든 수비 (뒤에서 두 번째 선수. 공·중앙선이 라인이면 없음)
                 float a = -1f, b = -1f; int ai = -1, bi = -1;
                 for (int s = 0; s < 11; s++)

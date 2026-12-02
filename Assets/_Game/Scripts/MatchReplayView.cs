@@ -39,7 +39,7 @@ namespace MyFootballCareer
         public bool TeamMode;                // 나만의 팀 모드: 내 선수 없이 팀 경기 (벤치 안내 없음)
         float paceNow = 1f;                  // 지금 화면 속도 (부드럽게 바뀜)
         public string[] OwnNames, OppNames;   // 두 팀 주전 11명의 이름 (자리 순서). 경기 MVP 이름에 씀
-        RectTransform offLineRect, offMarkRect, offDefRect; int offShown; float offStart = -99f;   // 오프사이드 판정 때 잠깐 보여 주는 선
+        RectTransform offLineRect, offMarkRect, offDefRect; int offShown;   // 오프사이드 판정 때 잠깐 보여 주는 선
         public string[] OwnLabels;           // 우리 팀 선수 11명의 이름표 (포메이션 자리 순서, 포지션 색 글자 포함). 없으면 표시 안 함
         readonly RectTransform[] ownLabelRects = new RectTransform[11];
         readonly List<UnityEngine.Object> kitObjects = new List<UnityEngine.Object>();   // 유니폼 점 그림 (영상을 닫을 때 지움)
@@ -129,7 +129,7 @@ namespace MyFootballCareer
             // 결과를 계산한 그 경기를 같은 입력으로 다시 재생 (화면 속 플레이가 곧 결과)
             engine = MatchReplayEngine.CreateLive(m.liveInputs);
             youSlot = m.liveInputs.youSlot;
-            simAcc = 0f; havePrev = false;
+            simAcc = 0f; havePrev = false; holdT = 0f;
             paceNow = 1f;
             engine.GoalScored = OnGoal; engine.ShotResolved = OnShot;
             engine.YouPassed = ok => { livePassAtt++; if (ok) livePassComp++; };   // 영상 속 내 패스를 그대로 셈
@@ -143,6 +143,11 @@ namespace MyFootballCareer
             {
                 SoundFx.Play(full ? Sfx.FullTime : Sfx.Whistle);
                 if (full) Crowd.Cheer(goalsFor > goalsAgainst ? .9f : .5f);
+                else   // 전반 종료: 휘슬과 함께 안내 (선수들이 서서히 멈추는 동안)
+                {
+                    Feed(Minute(), "전반 종료", NeutralColor);
+                    ShowEvent("전반 종료", "", NeutralColor, 1.2f, ScoreLine());
+                }
             };
             clock = 0f; goalsFor = 0; goalsAgainst = 0; bannerT = 0f; finishing = false; countedAssist = null; ourNote = 0; theirNote = 0;
             yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; lastStatsLine = "";
@@ -299,7 +304,7 @@ namespace MyFootballCareer
             offDefRect = NewRect("OffsideDefender", pitchRect);   // 패스 순간 라인을 만든 수비 자리 (흰 표시)
             var odi = offDefRect.gameObject.AddComponent<Image>(); odi.color = new Color(1f, 1f, 1f, .7f); odi.raycastTarget = false;
             offLineRect.gameObject.SetActive(false); offMarkRect.gameObject.SetActive(false); offDefRect.gameObject.SetActive(false);
-            offShown = 0; offStart = -99f;
+            offShown = 0; offPanelT = 0f;
             youLabel = NewRect("YouLabel", pitchRect);
             var youText = TextNode("나", youLabel, 18, TextAnchor.MiddleCenter, PixelTheme.Accent);
             Anchored(youText.rectTransform, 0, 0, 1, 1);
@@ -343,6 +348,7 @@ namespace MyFootballCareer
             eventScore = Fit(TextNode("", eventCard, 22, TextAnchor.MiddleCenter, PixelTheme.Accent), 14);
             Anchored(eventScore.rectTransform, .06f, .04f, .94f, .27f);
             eventCard.gameObject.SetActive(false);
+            BuildOffsidePanel(rootRect);
 
             // 아래쪽: 내 선수 기록, 진행 기록, 건너뛰기 (경기장 가장자리 위에 반투명 띠를 깔아 글자가 잘 보이게 함)
             var bottomBand = NewRect("BottomBand", rootRect);
@@ -469,6 +475,8 @@ namespace MyFootballCareer
                 celebration.Tick(dt);
                 return;
             }
+            if (holdT > 0f) { holdT -= dt; TickOffsidePanel(dt); Render(); return; }   // '후반 시작' 안내·오프사이드 판독 창이 닫힐 때까지 경기는 멈춤
+            TickOffsidePanel(dt);
             if (finishing)
             {
                 finishT -= dt;
@@ -496,6 +504,13 @@ namespace MyFootballCareer
                 engine.Tick();
                 simAcc -= MatchReplayEngine.FixedDt;
                 if (celebration != null && celebration.Active) break;   // 골·도움·선방 장면이 시작되면 경기를 바로 멈춤
+                if (engine.OffsideShown != offShown)   // 오프사이드 판정: 패스 순간 장면을 잠깐 보여 줌 (VAR처럼)
+                {
+                    offShown = engine.OffsideShown;
+                    holdT = Mathf.Max(holdT, OffsideReplay); offPanelT = OffsideReplay;
+                    ShowOffsidePanel();
+                }
+                if (holdT > 0f) { simAcc = 0f; SnapPrev(); break; }               // '후반 시작' 안내 동안 멈춤
             }
             clock = engine.Clock;
             if (engine.CallId != lastCallId)
@@ -541,24 +556,15 @@ namespace MyFootballCareer
             for (int i = 0; i < 22; i++)
             {
                 var d = engine.dots[i];
-                PlaceMeters(dotRects[i], Mathf.Lerp(prevX[i], d.x, a), Mathf.Lerp(prevY[i], d.y, a), 0f, 30f);   // 내 선수도 같은 크기 (금색 테두리와 "나" 표시로 구분)
-            }
-            for (int i = 0; i < 11; i++)   // 이름표는 선수 점 바로 아래
-            {
-                if (ownLabelRects[i] == null) continue;
-                var d = engine.dots[i];
-                PlacePx(ownLabelRects[i], MeterX(Mathf.Lerp(prevX[i], d.x, a)), MeterY(Mathf.Lerp(prevY[i], d.y, a)) + 22f, 110f, 18f);
+                float x = Mathf.Lerp(prevX[i], d.x, a), y = Mathf.Lerp(prevY[i], d.y, a);
+                PlaceMeters(dotRects[i], x, y, 0f, 30f);   // 내 선수도 같은 크기 (금색 테두리와 "나" 표시로 구분)
+                if (i < 11 && ownLabelRects[i] != null) PlacePx(ownLabelRects[i], MeterX(x), MeterY(y) + 22f, 110f, 18f);   // 이름표는 선수 점 바로 아래
+                if (i == youSlot && youSlot >= 0) PlacePx(youLabel, MeterX(x), MeterY(y) - 24f, 52f, 20f);
             }
             PlaceMeters(ballRect, Mathf.Lerp(prevBX, engine.ballX, a), Mathf.Lerp(prevBY, engine.ballY, a), Mathf.Lerp(prevBZ, engine.ballZ, a), 20f);
-            if (youSlot >= 0)
-            {
-                var d = engine.dots[youSlot];
-                PlacePx(youLabel, MeterX(Mathf.Lerp(prevX[youSlot], d.x, a)), MeterY(Mathf.Lerp(prevY[youSlot], d.y, a)) - 24f, 52f, 20f);
-            }
             if (offLineRect != null)
             {
-                if (engine.OffsideShown != offShown) { offShown = engine.OffsideShown; offStart = Time.realtimeSinceStartup; }
-                bool showOff = Time.realtimeSinceStartup - offStart < 2.4f;
+                bool showOff = false;   // 오프사이드 장면은 따로 띄우는 판독 창에서 보여 줌
                 offLineRect.gameObject.SetActive(showOff); offMarkRect.gameObject.SetActive(showOff);
                 offDefRect.gameObject.SetActive(showOff && engine.OffsideDefX >= 0f);
                 if (showOff)
@@ -726,12 +732,121 @@ namespace MyFootballCareer
         }
 
         // 득점 장면의 페널티킥 선언 (코너킥·프리킥은 경기장 위 판정 글자만)
+        // 진영을 바꾼 순간: 휘슬과 함께 '후반 시작' 안내가 잠깐 뜨고, 안내가 닫힌 뒤 경기가 이어짐 (그동안 화면에서만 멈춤)
         void OnHalfTime()
         {
-            float ha = engine != null ? engine.HalfAddedMinutes : 0f;
-            Feed(ha > 0.01f ? "45+" + Mathf.Max(1, Mathf.CeilToInt(ha)) + "'" : "45'", "전반 종료 · 진영 교체", NeutralColor);
-            ShowEvent("하프타임", "진영 교체", NeutralColor, 2f, ScoreLine());
+            SoundFx.Play(Sfx.Whistle);
+            Feed("45'", "후반 시작", NeutralColor);
+            ShowEvent("후반 시작", "", NeutralColor, HalfHold, ScoreLine());
+            holdT = HalfHold;
         }
+        const float HalfHold = 1f;
+        const float OffsideReplay = 3f;   // 오프사이드 판독 창을 보여 주는 시간 (실제 초). 화면을 누르면 바로 닫힘. 창이 닫힌 뒤 프리킥
+
+        // ---------- 오프사이드 판독 창 ----------
+        // 경기 화면은 그대로 두고, 가운데에 큰 창을 띄워 패스 순간 장면(라인 근처를 확대)을 보여 줌
+        RectTransform offPanel, offField, offLine2, offBall2, offRecvRing, offDefRing, offTap;
+        CanvasGroup offGroup; Text offInfo;
+        readonly RectTransform[] offDots = new RectTransform[22];
+        float offPanelT;
+
+        void BuildOffsidePanel(RectTransform parent)
+        {
+            offPanel = NewRect("OffsidePanel", parent);
+            offPanel.anchorMin = new Vector2(.06f, .28f); offPanel.anchorMax = new Vector2(.94f, .72f);
+            offPanel.offsetMin = offPanel.offsetMax = Vector2.zero;
+            offGroup = offPanel.gameObject.AddComponent<CanvasGroup>(); offGroup.blocksRaycasts = false; offGroup.interactable = false;
+            offPanel.gameObject.AddComponent<Image>().color = new Color(1f, .85f, .2f, .95f);   // 노란 테두리
+            var inner = NewRect("Inner", offPanel); Anchored(inner, 0, 0, 1, 1); inner.offsetMin = new Vector2(4, 4); inner.offsetMax = new Vector2(-4, -4);
+            inner.gameObject.AddComponent<Image>().color = new Color(.03f, .05f, .09f, .96f);
+            var title = TextNode("오프사이드", inner, 34, TextAnchor.MiddleCenter, Color.white);
+            Anchored(title.rectTransform, 0f, .86f, 1f, 1f);
+            title.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
+            offInfo = Fit(TextNode("", inner, 20, TextAnchor.MiddleCenter, PixelTheme.Accent), 12);
+            Anchored(offInfo.rectTransform, .03f, .77f, .97f, .87f);
+            offField = NewRect("Field", inner); Anchored(offField, .04f, .04f, .96f, .76f);
+            offField.gameObject.AddComponent<Image>().color = new Color(.16f, .45f, .22f, 1f);
+            offField.gameObject.AddComponent<RectMask2D>();
+            offLine2 = NewRect("Line", offField);
+            offLine2.gameObject.AddComponent<Image>().color = new Color(1f, .85f, .2f, .95f);
+            offRecvRing = NewRect("ReceiverRing", offField); var rr = offRecvRing.gameObject.AddComponent<Image>(); rr.sprite = RingSprite(); rr.color = new Color(1f, .85f, .2f, 1f);
+            offDefRing = NewRect("DefenderRing", offField); var dr = offDefRing.gameObject.AddComponent<Image>(); dr.sprite = RingSprite(); dr.color = Color.white;
+            for (int i = 0; i < 22; i++)
+            {
+                offDots[i] = NewRect("Dot" + i, offField);
+                var img = offDots[i].gameObject.AddComponent<Image>(); img.raycastTarget = false;
+                img.sprite = dotRects[i] != null ? dotRects[i].GetComponent<Image>().sprite : null;
+                offDots[i].sizeDelta = new Vector2(30f, 30f);
+            }
+            offBall2 = NewRect("Ball", offField); var bi = offBall2.gameObject.AddComponent<Image>(); bi.sprite = ballSprite; offBall2.sizeDelta = new Vector2(18f, 18f);
+            foreach (var g in offPanel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            offPanel.gameObject.SetActive(false);
+            // 화면 어디를 눌러도 판독 창을 넘김 (골 장면처럼)
+            offTap = NewRect("OffsideTap", parent); Anchored(offTap, 0, 0, 1, 1);
+            var tapImg = offTap.gameObject.AddComponent<Image>(); tapImg.color = new Color(0f, 0f, 0f, 0f);
+            offTap.gameObject.AddComponent<Button>().onClick.AddListener(SkipOffsidePanel);
+            offTap.gameObject.SetActive(false);
+        }
+
+        // 패스 순간 장면: 오프사이드 라인 주변 가로 44m × 세로 32m를 확대 (화면과 같은 방향)
+        void ShowOffsidePanel()
+        {
+            if (offPanel == null) return;
+            var e = engine;
+            float cx = Mathf.Clamp(e.OffsideX, 22f, MatchReplayEngine.W - 22f), cy = Mathf.Clamp(e.OffsideLineY, 14f, MatchReplayEngine.L - 14f);
+            float x0 = cx - 22f, x1 = cx + 22f, y0 = cy - 16f, y1 = cy + 16f;
+            bool flip = Flip;
+            System.Func<float, float, Vector2> at = (mx, my) =>
+            {
+                float u = (mx - x0) / (x1 - x0), v = (my - y0) / (y1 - y0);
+                if (flip) { u = 1f - u; v = 1f - v; }
+                return new Vector2(u, 1f - v);   // 엔진 y=0이 화면 위쪽
+            };
+            for (int i = 0; i < 22; i++)
+            {
+                var p = at(e.OffsideSnapX[i], e.OffsideSnapY[i]);
+                bool inside = p.x > -.05f && p.x < 1.05f && p.y > -.05f && p.y < 1.05f;
+                offDots[i].gameObject.SetActive(inside);
+                offDots[i].anchorMin = offDots[i].anchorMax = p; offDots[i].anchoredPosition = Vector2.zero;
+            }
+            var b = at(e.OffsideSnapBX, e.OffsideSnapBY);
+            offBall2.anchorMin = offBall2.anchorMax = b; offBall2.anchoredPosition = Vector2.zero;
+            var l = at(cx, e.OffsideLineY);
+            offLine2.anchorMin = new Vector2(0f, l.y); offLine2.anchorMax = new Vector2(1f, l.y); offLine2.sizeDelta = new Vector2(0f, 4f); offLine2.anchoredPosition = Vector2.zero;
+            var r = at(e.OffsideX, e.OffsideY);
+            offRecvRing.anchorMin = offRecvRing.anchorMax = r; offRecvRing.sizeDelta = new Vector2(46f, 46f); offRecvRing.anchoredPosition = Vector2.zero;
+            offDefRing.gameObject.SetActive(e.OffsideDefX >= 0f);
+            var d = at(e.OffsideDefX, e.OffsideDefY);
+            offDefRing.anchorMin = offDefRing.anchorMax = d; offDefRing.sizeDelta = new Vector2(46f, 46f); offDefRing.anchoredPosition = Vector2.zero;
+            offLine2.SetAsLastSibling(); offRecvRing.SetAsLastSibling(); offDefRing.SetAsLastSibling();
+            string team = e.OffsideTeam == 0 ? ownName : oppName;
+            offInfo.text = team + "  ·  " + Mathf.Max(0.1f, e.OffsideAhead).ToString("0.0") + "m 앞섬";
+            offPanel.gameObject.SetActive(true);
+            offPanel.SetAsLastSibling();
+            offTap.gameObject.SetActive(true); offTap.SetAsLastSibling();
+            TickOffsidePanel(0f);
+        }
+
+        // 눌러서 넘김: 곧바로 사라지며 경기(프리킥)가 이어짐. 뜬 직후 0.3초는 잘못 누른 것으로 보고 무시
+        void SkipOffsidePanel()
+        {
+            if (offPanel == null || !offPanel.gameObject.activeSelf || OffsideReplay - offPanelT < 0.3f) return;
+            float left = Mathf.Min(offPanelT, 0.25f);
+            holdT = Mathf.Min(holdT, left); offPanelT = left;
+        }
+
+        void TickOffsidePanel(float dt)
+        {
+            if (offPanel == null || !offPanel.gameObject.activeSelf) return;
+            offPanelT -= dt;
+            if (offPanelT <= 0f) { offPanel.gameObject.SetActive(false); offTap.gameObject.SetActive(false); return; }
+            float e = OffsideReplay - offPanelT;
+            float k = Mathf.Clamp01(e / 0.15f) * Mathf.Clamp01(offPanelT / 0.25f);
+            offGroup.alpha = k;
+            float s = 0.9f + 0.1f * Mathf.Clamp01(e / 0.15f);
+            offPanel.localScale = new Vector3(s, s, 1f);
+        }
+        float holdT;   // 화면에서 경기를 잠깐 멈춰 둔 남은 시간 (실제 초)
 
         void OnSetPiece(ReplayEvent ev)
         {

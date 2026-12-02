@@ -96,6 +96,8 @@ namespace MyFootballCareer
         public float OffsideLineY, OffsideX, OffsideY; public int OffsideShown;
         public float OffsideDefX = -1f, OffsideDefY;   // 패스 순간 라인을 만든 수비의 자리 (없으면 x가 -1)
         float offDefX = -1f, offDefY, offAhead;
+        readonly float[] offSnapX = new float[22], offSnapY = new float[22]; float offSnapBX, offSnapBY;
+        public readonly float[] OffsideSnapX = new float[22], OffsideSnapY = new float[22]; public float OffsideSnapBX, OffsideSnapBY, OffsideAhead; public int OffsideTeam;   // 판정된 오프사이드의 패스 순간 장면
         float offLine; int offTeam;
         Restart execKind;   // 지금 차고 있는 재개 종류 (프리킥 패스는 오프사이드가 있음)
         public ReplayStats stats = new ReplayStats();
@@ -233,12 +235,12 @@ namespace MyFootballCareer
         {
             SecondHalf = true;
             Kickoff(1);
-            rT = 6f;   // 하프타임 안내를 볼 시간
+            rT = 0.6f;   // 화면은 '후반 시작' 안내가 닫힌 뒤 이어서 보여 주므로, 곧바로 킥오프
+            secondHalfKick = true;
             // 쉬는 시간 뒤 선수들은 바뀐 진영의 킥오프 자리에 서서 나옵니다.
             rStage = 2; ballX = rX; ballY = rY; ballZ = 0f;
             RestartTargets();
             foreach (var d in dots) { d.x = d.tx; d.y = d.ty; d.ax = d.tx; d.ay = d.ty; d.vx = 0f; d.vy = 0f; }
-            Call("후반 시작");
             if (HalfTime != null) HalfTime();
         }
     }

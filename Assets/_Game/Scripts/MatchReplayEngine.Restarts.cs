@@ -336,6 +336,7 @@ namespace MyFootballCareer
         void ExecuteRestart()
         {
             var kind = restart; restart = Restart.None; execKind = kind; goalKickoff = false;
+            if (kind == Restart.Kickoff && secondHalfKick) { secondHalfKick = false; if (SecondHalfStart != null) SecondHalfStart(); }
             if (kind == Restart.Corner || kind == Restart.FreeKick || kind == Restart.Penalty) setPieceT = 0f;   // 세트피스 뒤 두 번째 공까지는 휘슬을 미룸
             for (int i = 0; i < 22; i++) rUse[i] = false;
             int team = rTeam;

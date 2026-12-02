@@ -71,6 +71,8 @@ namespace MyFootballCareer
         // ---------- 휘슬 뒤 멈춤 ----------
         // 휘슬이 울리면 선수들은 하던 동작을 서서히 늦추며 멈추고(공도 굴러가다 멈춤), 그 뒤 하프타임·경기 종료
         public Action<bool> Whistle;            // 휘슬이 울림 (true면 경기 종료)
+        public Action SecondHalfStart;          // 후반 킥오프를 참
+        bool secondHalfKick;                    // 다음 킥오프가 후반 시작
         const float CoastTime = 2.4f;           // 멈추는 데 걸리는 시간 (경기 속 초: 1배속 약 1초)
         int coastKind;                          // 0 없음, 1 전반 종료, 2 경기 종료
         float coastT, coastBVX, coastBVY;

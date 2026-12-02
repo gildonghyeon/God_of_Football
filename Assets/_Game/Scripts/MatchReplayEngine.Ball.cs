@@ -377,7 +377,8 @@ namespace MyFootballCareer
                 if (script == null)   // 오프사이드: 받는 선수가 있던 자리에서 상대 프리킥
                 {
                     OffsideCount++; offsideCall = true;
-                    OffsideLineY = DepthY(offTeam, offLine); OffsideX = offX; OffsideY = offY; OffsideDefX = offDefX; OffsideDefY = offDefY; OffsideShown++;   // 화면: 패스 순간의 오프사이드 라인
+                    OffsideLineY = DepthY(offTeam, offLine); OffsideX = offX; OffsideY = offY; OffsideDefX = offDefX; OffsideDefY = offDefY; OffsideShown++;
+                    System.Array.Copy(offSnapX, OffsideSnapX, 22); System.Array.Copy(offSnapY, OffsideSnapY, 22); OffsideSnapBX = offSnapBX; OffsideSnapBY = offSnapBY; OffsideAhead = offAhead; OffsideTeam = offTeam;   // 화면: 패스 순간의 오프사이드 라인
                     StartRestart(Restart.FreeKick, 1 - dots[fRecv].team, offX, offY);
                     return;
                 }
