@@ -109,6 +109,7 @@ namespace MyFootballCareer.Tests
             yield return Frames(3);
             Call(boot, "PlayMatch");
             yield return FinishReplay(ui);
+            Assert.AreEqual(1, Get<SaveData>(boot, "current").staminaUsed, "시즌 경기가 경기 체력을 쓰지 않음");
             Call(ui, "ShowLookDialog"); yield return Frames(2); Call(ui, "CloseDialog");
             Call(boot, "OpenSquads"); yield return Frames(2); Call(ui, "CloseDialog");
             var save = Get<SaveData>(boot, "current");

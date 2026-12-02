@@ -114,8 +114,17 @@ namespace MyFootballCareer
                 return;
             }
 
+            long now = GameClock.Now(current);
+            if (StaminaSystem.Current(current, trainingSettings, now) <= 0)
+            {
+                ui.SetStatus("경기 체력이 없습니다. " + IdleRewardSystem.FormatDuration(StaminaSystem.NextIn(current, trainingSettings, now)) + " 뒤에 1 찹니다.");
+                RefreshStaminaUI();
+                return;
+            }
             var record = SeasonSystem.PlayNext(current, matchSettings, settings);
             if (record == null) { ui.SetStatus("경기를 할 수 없습니다: 팀 정보가 없습니다."); return; }
+            StaminaSystem.Use(current, trainingSettings, now);
+            RefreshStaminaUI();
             CountMatchMissions(record, true);
             saves.TrySave(current, out string message);   // 결과를 바로 저장해 다시 불러와도 바뀌지 않게 합니다.
             ui.SetStatus(message);
@@ -177,6 +186,17 @@ namespace MyFootballCareer
                 ui.RefreshTraining(current.player, training);
                 ui.ShowMatchResult("친선 경기 결과", SeasonSystem.ResultData(record, current, matchSettings, rewardLine.Trim()), null);
             });
+        }
+
+        // 경기 탭의 체력 칸 (시즌이 끝났으면 다음 시즌 시작은 체력을 쓰지 않음)
+        void RefreshStaminaUI()
+        {
+            if (current == null || training == null) return;
+            long now = GameClock.Now(current);
+            int max = StaminaSystem.Max(trainingSettings), have = StaminaSystem.Current(current, trainingSettings, now);
+            string next = have >= max ? "가득 찼습니다" : "다음 회복 " + IdleRewardSystem.FormatDuration(StaminaSystem.NextIn(current, trainingSettings, now))
+                + (have < max - 1 ? " · 가득 " + IdleRewardSystem.FormatDuration(StaminaSystem.FullIn(current, trainingSettings, now)) : "");
+            ui.SetStamina(have, max, next, have > 0 || SeasonSystem.IsComplete(current));
         }
 
         void RefreshFriendlyUI()

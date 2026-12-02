@@ -31,7 +31,7 @@ namespace MyFootballCareer
             if (autoSaveTimer >= 30f) { autoSaveTimer = 0f; timedSave = true; saves.TrySave(current, out _); timedSave = false; }
 
             refreshTimer += Time.unscaledDeltaTime;
-            if (refreshTimer >= 0.2f) { refreshTimer = 0f; ui.RefreshTraining(current.player, training); RefreshRebirthUI(); RefreshFriendlyUI(); RefreshDailyUI(); }
+            if (refreshTimer >= 0.2f) { refreshTimer = 0f; ui.RefreshTraining(current.player, training); RefreshRebirthUI(); RefreshFriendlyUI(); RefreshStaminaUI(); RefreshDailyUI(); }
         }
 
         void Save()

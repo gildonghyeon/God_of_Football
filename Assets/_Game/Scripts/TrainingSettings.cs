@@ -35,6 +35,10 @@ namespace MyFootballCareer
         [Header("리그 보너스: 뛰는 부가 높을수록 노력 포인트 배율 (1부부터)")]
         public float[] divisionMultipliers = { 6f, 3.5f, 2.2f, 1.5f, 1f };   // 레벨이 높을수록 비싸지는 강화 비용에 맞춰 벌어짐 (강화 한 번에 걸리는 시간이 완만하게 늘도록)
 
+        [Header("경기 체력: 시즌 경기 한 번에 1. 게임을 꺼 둬도 참")]
+        [Min(1)] public int matchStaminaMax = 5;                 // 최대 체력
+        [Min(1)] public float matchStaminaMinutes = 30f;         // 체력 1이 차는 시간 (분)
+
         [Header("친선 경기: 노력 포인트 보상 (승패와 상관없음, 하루 횟수 제한 없음)")]
         [Min(1)] public int friendlyRewardEvery = 1;             // 이 경기 수마다 보상 (1이면 매 경기)
         [Min(0)] public float friendlyRewardUpgrades = 2f;       // 보상 = 평균 능력치 레벨에서 강화 몇 번 할 수 있는 양인지

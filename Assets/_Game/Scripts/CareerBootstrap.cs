@@ -264,6 +264,7 @@ namespace MyFootballCareer
             RefreshMoneyUI();
             RefreshRebirthUI();
             RefreshFriendlyUI();
+            RefreshStaminaUI();
         }
 
         // 등번호 바꾸기: 소속팀 동료가 그 번호를 쓰고 있으면 동료가 다른 번호로 바뀜

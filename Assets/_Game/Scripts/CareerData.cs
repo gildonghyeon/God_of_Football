@@ -129,6 +129,8 @@ namespace MyFootballCareer
         public int friendlyCount;           // 다음 친선 경기 보상까지 치른 친선 경기 수
         public int friendliesPlayed;        // 지금까지 치른 친선 경기 수
         public long lastFriendlyTicks;      // 마지막 친선 경기의 UTC 시각
+        public int staminaUsed;             // 경기 체력을 쓴 만큼 (0이면 가득, StaminaSystem)
+        public long staminaTicks;           // 경기 체력 회복을 센 기준 시각
         public int lastUpgraded = -1;       // 마지막으로 강화한 능력치 (훈련장 장면용, -1이면 없음)
         public long lastSeenUtcTicks;   // 마지막으로 저장한 UTC 시각 (오프라인 보상 계산용)
         public string teamId = "";      // 소속 팀 ID
