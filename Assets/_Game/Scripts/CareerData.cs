@@ -196,6 +196,8 @@ namespace MyFootballCareer
         public int wage;                   // 이 경기로 받은 주급 (벤치여도 계약대로 받음)
         public List<LeagueGame> others = new List<LeagueGame>();   // 같은 라운드에 열린 다른 팀끼리의 경기
         public List<GoalNote> goalNotes = new List<GoalNote>();     // 이 경기의 골 (시간, 득점자, 도움)
+        public MatchBox box;                                          // 우리 팀 기록(슈팅·유효슈팅·패스·태클·선방)과 경기 MVP
+        [NonSerialized] public LiveInputs liveInputs;                 // 실제 경기로 계산한 입력 (경기 영상이 같은 경기를 다시 재생. 저장하지 않음)
     }
 
     // 골 하나: 몇 분에 누가 넣고 누가 도왔는지 (경기 영상과 같은 장면)

@@ -25,6 +25,7 @@ namespace MyFootballCareer
         public Action<int, int, int, int> OnApplyLook;   // 외형(머리색, 피부색, 유니폼, 축구화)을 바꾸면 부르는 동작
         public Action OnBuyEffortRate;              // 노력 포인트 증가량을 올리는 동작
         public Action OnPlayFriendly;               // 친선 경기를 하는 동작
+        public Action OnDevFillStamina;             // 개발용: 경기 체력을 가득 채움 (에디터·개발용 빌드에서만 버튼이 보임)
         public Action<int> OnBuyFacility;           // 시설 레벨을 올리는 동작 (FacilityKind 번호)
         public Action OnClaimAttendance, OnClaimBonus;   // 출석 보상, 일일 미션 보너스 받기
         public Action<int> OnClaimMission;          // 일일 미션 보상 받기 (0~2)
@@ -35,6 +36,7 @@ namespace MyFootballCareer
         public Action<int> OnShowLegend;            // 내가 키운 선수의 커리어 보기 (커리어 번호)
         public Action OnCancelCreation;             // 은퇴 후 새 선수 만들기에서 취소
         public Action<string, int, Formation, TacticStyle> OnFoundClub;   // 나만의 팀 창단 (이름, 유니폼 디자인, 포메이션, 스타일)
+        public Action<int> OnClubResult;            // 나만의 팀: 이번 시즌 전적에서 경기를 누름 (그 경기의 결과 창)
         public Action OnOpenClub, OnClubPlay, OnClubSquad, OnClubBack;   // 나만의 팀 모드: 열기, 경기(또는 다음 시즌), 선수단, 선수 키우기로 돌아가기
         public Action<int> OnClubSign;              // 나만의 팀 모드: 은퇴 선수 무료 영입 (커리어 번호)
         public Action OnPickCareer, OnPickClub;     // 시작 화면에서 모드 고르기
@@ -161,7 +163,7 @@ namespace MyFootballCareer
             stripText = TextNode("", statusStrip, 22);
             Stretch(stripText.rectTransform);
             stripText.rectTransform.offsetMin = new Vector2(20, 4); stripText.rectTransform.offsetMax = new Vector2(-20, -4);
-            stripText.color = PixelTheme.TextDim;
+            stripText.color = PixelTheme.Text;
             statusStrip.gameObject.SetActive(false);
 
             tabBar = NewRect("TabBar", safeRoot);
@@ -195,6 +197,7 @@ namespace MyFootballCareer
             if (ceremony != null) ceremony.Tick(Time.unscaledDeltaTime);
             if (attendCards != null) attendCards.Tick(Time.unscaledDeltaTime);
             TickOfflineCount(Time.unscaledDeltaTime);
+            TickStrip(Time.unscaledDeltaTime);
             // 배경음악: 처음 화면 / 그 밖의 화면 (시상식 동안은 작게). 경기 영상에서는 음악 없이 관중 소리
             if (safeRoot != null)
             {

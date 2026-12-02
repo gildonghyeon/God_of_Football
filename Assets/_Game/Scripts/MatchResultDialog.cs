@@ -21,7 +21,7 @@ namespace MyFootballCareer
     }
 
     // 경기 영상에서 센 기록: 우리 팀 기록과 경기 MVP
-    public class MatchBox
+    [System.Serializable] public class MatchBox
     {
         public string[] statNames, statValues;
         public string mvpName, mvpTeam, mvpLine;

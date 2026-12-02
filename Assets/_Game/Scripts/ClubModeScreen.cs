@@ -18,12 +18,22 @@ namespace MyFootballCareer
         public int w, d, l, gf, ga;
         public List<TableRowView> table = new List<TableRowView>();
         public List<string> recent = new List<string>();          // 최근 경기 (예: "승 2-1 상대")
+        public List<ClubResultLine> results = new List<ClubResultLine>();   // 이번 시즌 치른 경기 전부 (1라운드부터)
         public List<RetiredPlayer> free = new List<RetiredPlayer>();   // 무료 영입 후보
         public List<SeasonSummary> history = new List<SeasonSummary>();
         public string leadersHeader;                                // 개인 순위 (우리 팀 선수끼리)
         public List<LeaderBlockView> leaders;
         public BestElevenSquadView best;
         public List<TrophyRecord> trophies = new List<TrophyRecord>();   // 나만의 팀 트로피 룸                            // 시즌이 끝나면 베스트 11 스쿼드
+    }
+
+    // 이번 시즌 경기 한 줄: 라운드, 홈/원정, 상대, 점수, 우리 팀 득점자
+    public class ClubResultLine
+    {
+        public int round, gf, ga;
+        public int index;                     // 시즌 경기 목록에서의 자리 (눌렀을 때 그 경기 결과를 엶)
+        public bool home;
+        public string opponent = "", goals = "";
     }
 
     // 게임을 켰을 때의 모드 선택 화면에 보여 줄 내용
@@ -185,6 +195,21 @@ namespace MyFootballCareer
         }
 
         // 무료 영입 후보 한 줄: 모습, 이름·포지션·평점, 영입 버튼 자리(오른쪽 28%는 비워 둠). 줄 자체를 돌려줍니다.
+        // 전적 한 줄: 왼쪽 승·무·패 칸(색), 라운드·홈/원정·상대, 오른쪽 점수, 아래 우리 팀 득점자
+        public static RectTransform ResultRow(Transform p, Font f, ClubResultLine r, int index)
+        {
+            var b = Box(p, index % 2 == 0 ? RowA : RowB, string.IsNullOrEmpty(r.goals) ? 54 : 74);
+            L(b, f, "›", 26, PixelTheme.TextDim, .955f, 0f, 1f, 1f, TextAnchor.MiddleCenter, 12);   // 누를 수 있다는 표시
+            bool win = r.gf > r.ga, draw = r.gf == r.ga;
+            var badge = MatchResultDialog.Img(b, win ? new Color(.22f, .6f, .35f, 1f) : draw ? new Color(.4f, .42f, .48f, 1f) : new Color(.72f, .25f, .25f, 1f), .015f, .14f, .10f, .86f);
+            L(badge.rectTransform, f, win ? "승" : draw ? "무" : "패", 22, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter, 12);
+            float top = string.IsNullOrEmpty(r.goals) ? .0f : .42f;
+            L(b, f, r.round + "R · " + (r.home ? "홈" : "원정") + " · " + r.opponent, 19, PixelTheme.Text, .13f, top, .76f, 1f, TextAnchor.MiddleLeft, 12);
+            L(b, f, r.gf + " - " + r.ga, 26, win ? PixelTheme.Accent : PixelTheme.Text, .74f, top, .95f, 1f, TextAnchor.MiddleCenter, 14);
+            if (!string.IsNullOrEmpty(r.goals)) L(b, f, "골  " + r.goals, 14, PixelTheme.TextDim, .13f, .04f, .95f, .44f, TextAnchor.MiddleLeft, 10);
+            return b;
+        }
+
         public static RectTransform FreeRow(Transform p, Font f, RetiredPlayer lg, int index)
         {
             var r = Box(p, index % 2 == 0 ? RowA : RowB, 76);

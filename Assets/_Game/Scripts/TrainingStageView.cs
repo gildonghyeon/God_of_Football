@@ -132,9 +132,54 @@ namespace MyFootballCareer
         readonly Dictionary<string, Sprite[]> oppStrips = new Dictionary<string, Sprite[]>();
         int oppKit = -1;
 
+        // 미리 만들 그림: 장면을 처음 보여 줄 때 한꺼번에 만들면 화면이 멈추므로, 경기 중에 조금씩 만들어 둠 (MatchReplayView)
+        readonly Queue<Action> warm = new Queue<Action>();
+        bool warming;
+
+        public void Prewarm(int kit)
+        {
+            if (share == null) return;
+            warming = true;
+            try { SetOpponentKit(kit); PrepareAlly(); }   // warming 중에는 실제로 만들지 않고 할 일만 줄 세움
+            finally { warming = false; }
+        }
+
+        // 남은 일을 seconds 동안만 함. 다 했으면 false
+        public bool WarmStep(float seconds)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (warm.Count > 0)
+            {
+                warm.Dequeue()();
+                if (watch.Elapsed.TotalSeconds >= seconds) break;
+            }
+            return warm.Count > 0;
+        }
+
+        void DrainWarm() { while (warm.Count > 0) warm.Dequeue()(); }
+
+        void Load(string src, string dest, int hair, int skin, int kit, List<UnityEngine.Object> owned)
+        {
+            if (!warming) { LoadRecoloredStrip(src, dest, hair, skin, kit, owned); return; }
+            // 그림 한 장씩 따로 만들어 한 프레임에 너무 오래 걸리지 않게 (느린 휴대폰)
+            var list = new List<Sprite>(); bool stop = false;
+            for (int i = 0; i < 8; i++)
+            {
+                int frame = i;
+                warm.Enqueue(() =>
+                {
+                    if (stop) return;
+                    var sprite = LoadRecoloredFrame(src, frame, hair, skin, kit, owned, 0, false);
+                    if (sprite == null) stop = true; else list.Add(sprite);
+                });
+            }
+            warm.Enqueue(() => { if (list.Count > 0) strips[dest] = list.ToArray(); });
+        }
+
         // 상대 팀 유니폼 (-1이면 원래 빨간 유니폼). 머리색·피부색은 나·동료와 다르게.
         public void SetOpponentKit(int kit)
         {
+            if (!warming) DrainWarm();
             if (share == null || kit == oppKit) return;
             foreach (var obj in oppObjects) if (obj != null) UnityEngine.Object.Destroy(obj);
             oppObjects.Clear(); oppStrips.Clear();
@@ -144,15 +189,17 @@ namespace MyFootballCareer
             int h = (hair + 4) % PlayerLook.HairCount, s = (skin + 2) % PlayerLook.SkinCount;
             foreach (string anim in new[] { "idle", "run", "dribble", "shoot" })
                 foreach (string view in new[] { "front", "side", "back" })
-                    LoadRecoloredStrip("blue_" + anim + "_" + view, "red_" + anim + "_" + view, h, s, kit, oppObjects);
+                    Load("blue_" + anim + "_" + view, "red_" + anim + "_" + view, h, s, kit, oppObjects);
             foreach (string anim in new[] { "jump", "cheer", "fall" })
-                LoadRecoloredStrip("blue_" + anim + "_x", "red_" + anim + "_x", h, s, kit, oppObjects);
-            foreach (var kv in strips) if (kv.Key.StartsWith("red_")) oppStrips[kv.Key] = kv.Value;
+                Load("blue_" + anim + "_x", "red_" + anim + "_x", h, s, kit, oppObjects);
+            Action keep = () => { foreach (var kv in strips) if (kv.Key.StartsWith("red_")) oppStrips[kv.Key] = kv.Value; };
+            if (warming) warm.Enqueue(keep); else keep();
         }
 
         // 우리 팀 동료 그림(ally): 내 유니폼 색에 머리색·피부색만 다르게. 외형이 바뀌었을 때만 다시 만듭니다.
         void PrepareAlly()
         {
+            if (!warming) DrainWarm();
             if (share == null) return;
             foreach (var kv in share.strips) strips[kv.Key] = kv.Value;   // 내 외형이 바뀌었으면 새 그림으로
             foreach (var kv in oppStrips) strips[kv.Key] = kv.Value;      // 상대 팀 유니폼은 그대로
@@ -163,9 +210,9 @@ namespace MyFootballCareer
             int h = (hair + 2) % PlayerLook.HairCount, s = (skin + 1) % PlayerLook.SkinCount;
             foreach (string anim in new[] { "idle", "run", "dribble", "shoot" })
                 foreach (string view in new[] { "front", "side", "back" })
-                    LoadRecoloredStrip("blue_" + anim + "_" + view, "ally_" + anim + "_" + view, h, s, kit, allyObjects);
+                    Load("blue_" + anim + "_" + view, "ally_" + anim + "_" + view, h, s, kit, allyObjects);
             foreach (string anim in new[] { "jump", "cheer", "fall" })
-                LoadRecoloredStrip("blue_" + anim + "_x", "ally_" + anim + "_x", h, s, kit, allyObjects);
+                Load("blue_" + anim + "_x", "ally_" + anim + "_x", h, s, kit, allyObjects);
             allyKey = key;
         }
 
@@ -179,6 +226,7 @@ namespace MyFootballCareer
         // 이 무대가 만든 그림을 지웁니다 (경기 영상을 닫을 때)
         public void Dispose()
         {
+            warm.Clear();
             DisposeAlly();
             foreach (var obj in oppObjects) if (obj != null) UnityEngine.Object.Destroy(obj);
             oppObjects.Clear(); oppStrips.Clear(); oppKit = -1;
@@ -370,22 +418,22 @@ namespace MyFootballCareer
             var list = new List<Sprite>();
             for (int i = 0; i < 8; i++)
             {
-                Sprite sprite = null;
-                var asset = Resources.Load<TextAsset>(ArtPath + src + "_" + i);
-                if (asset != null)
-                {
-                    var tex = PlayerLook.LoadRecolored(asset.bytes, hair, skin, kit, boots, gloves);
-                    if (tex != null)
-                    {
-                        sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100f);
-                        owned.Add(tex); owned.Add(sprite);
-                    }
-                }
-                else sprite = LoadSprite(src + "_" + i);
+                var sprite = LoadRecoloredFrame(src, i, hair, skin, kit, owned, boots, gloves);
                 if (sprite == null) break;
                 list.Add(sprite);
             }
             if (list.Count > 0) strips[dest] = list.ToArray();
+        }
+
+        Sprite LoadRecoloredFrame(string src, int i, int hair, int skin, int kit, List<UnityEngine.Object> owned, int boots, bool gloves)
+        {
+            var asset = Resources.Load<TextAsset>(ArtPath + src + "_" + i);
+            if (asset == null) return LoadSprite(src + "_" + i);
+            var tex = PlayerLook.LoadRecolored(asset.bytes, hair, skin, kit, boots, gloves);
+            if (tex == null) return null;
+            var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100f);
+            owned.Add(tex); owned.Add(sprite);
+            return sprite;
         }
 
         void LoadStrip(string prefix)

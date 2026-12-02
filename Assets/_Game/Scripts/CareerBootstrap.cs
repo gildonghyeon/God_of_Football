@@ -84,6 +84,7 @@ namespace MyFootballCareer
             ui.CreationKit = TeamKits.Home(matchSettings.startTeamId);   // 새 선수 미리보기는 시작 팀 유니폼
             ui.OnBuyEffortRate = BuyEffortRate;
             ui.OnPlayFriendly = PlayFriendly;
+            ui.OnDevFillStamina = DevFillStamina;
             ui.OnBuyFacility = BuyFacility;
             ui.OnClaimAttendance = ClaimAttendance; ui.OnClaimMission = ClaimMission; ui.OnClaimBonus = ClaimDailyBonus;
             ui.OnOpenSquads = OpenSquads; ui.OnShowSquad = ShowSquad; ui.OnPickLeague = OpenLeague;
@@ -91,6 +92,12 @@ namespace MyFootballCareer
             ui.OnRetire = Retire; ui.OnCancelCreation = CancelRetire; ui.OnFoundClub = FoundClub;
             ui.OnPickCareer = PickCareer; ui.OnPickClub = PickClub; ui.OnExitToMenu = ExitToMenu;
             ui.OnClubTeam = OpenClubTeam; ui.OnClubTeamBack = ShowClubScreen; ui.OnClubTap = ClubTap; ui.OnClubPlayerInfo = ClubPlayerInfo; ui.OnClubCompare = ClubCompare; ui.OnClubSwap = ClubSwap; ui.OnClubClearSelection = ClubClearSelection; ui.OnClubFormation = ClubFormation; ui.OnClubStyle = ClubStyle; ui.OnClubNumber = ClubNumber;
+            ui.OnClubResult = i =>   // 나만의 팀 전적에서 누른 경기의 결과 (닫으면 전적 창으로)
+            {
+                if (club == null || i < 0 || i >= club.season.matches.Count || !club.season.matches[i].played) return;
+                var m = club.season.matches[i];
+                ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, club, clubMs, null), ui.ReopenClubResults);
+            };
             ui.OnOpenClub = OpenClubMode; ui.OnClubPlay = ClubPlay; ui.OnClubSquad = ClubSquad; ui.OnClubSign = ClubSign; ui.OnClubBack = ClubBack;
             baseTeams = matchSettings.teams != null ? (TeamDefinition[])matchSettings.teams.Clone() : new TeamDefinition[0];
             clubMs = Instantiate(matchSettings);

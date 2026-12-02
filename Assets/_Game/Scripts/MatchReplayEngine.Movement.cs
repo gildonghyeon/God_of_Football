@@ -119,10 +119,15 @@ namespace MyFootballCareer
 
             // 공을 갖지 않은 팀: 가장 가까운 선수가 공을 막고, 다음 선수는 가까운 패스 길을 막습니다.
             // 원래 압박하던 선수가 3m 넘게 더 멀어져야 다른 선수로 바뀝니다.
+            // 우리 진영에서는 공보다 골문 쪽에 있는 선수가 먼저 막으러 나섬 (뒤에서 쫓아가는 선수보다): 가운데가 그냥 열리지 않게
             int first = -1; float firstD = float.MaxValue;
+            float ballOwn = Dp(press, ballY);
             for (int s = 1; s <= 10; s++)
             {
-                float dist = DistTo(dots[Idx(press, s)], ballX, ballY);
+                var d = dots[Idx(press, s)];
+                float dist = DistTo(d, ballX, ballY);
+                if (ballOwn < 0.55f && Dp(press, d.y) > ballOwn + 0.01f) dist += 7f;   // 공 뒤에 있는 선수는 덜 우선
+                dist -= 4f * DefendRel(Idx(press, s));                                  // 수비가 좋은 선수가 먼저 막으러 나섬
                 if (dist < firstD) { first = Idx(press, s); firstD = dist; }
             }
             if (presser < 0 || dots[presser].team != press || DistTo(dots[presser], ballX, ballY) > firstD + 3f) presser = first;
@@ -186,6 +191,14 @@ namespace MyFootballCareer
                     c.tx = Mathf.Clamp(c.x + (34f - c.x) * 0.12f + weave, 3f, W - 3f);
                     float near = presser >= 0 ? DistTo(dots[presser], c.x, c.y) : 99f;
                     c.maxSpeed = near < 4f ? JogSpeed : CarrySpeed;
+                    // 골문 쪽을 막아선 수비가 바로 앞에 있으면 뚫고 지나가지 못함: 옆으로 비켜 돌며 틈을 찾음
+                    if (presser >= 0 && presser != beaten && near < 3f && Dp(c.team, dots[presser].y) > Dp(c.team, c.y))
+                    {
+                        float side = (Noise(c.noise + 23f, time * 0.6f) - 0.5f) * 2f;
+                        c.ty = Mathf.Clamp(c.y + dir * 1.5f, 2f, L - 2f);
+                        c.tx = Mathf.Clamp(c.x + (side >= 0f ? 6f : -6f), 3f, W - 3f);
+                        c.maxSpeed = JogSpeed * 0.65f;
+                    }
                 }
                 else if (gkHoldT > 0f)   // 공을 잡은 골키퍼: 공을 안고 몇 걸음 앞으로 나온 뒤 동료에게
                 { c.tx = c.x + (34f - c.x) * 0.3f; c.ty = DepthY(c.team, 0.09f); c.maxSpeed = 2.4f; }
@@ -195,6 +208,24 @@ namespace MyFootballCareer
             {
                 var r = dots[fRecv];
                 r.tx = fTx; r.ty = fTy; r.maxSpeed = SprintSpeed;
+                // 우리 진영 가운데로 오는 패스: 받는 곳에 가장 가까운 수비(골문 쪽 선수 우선)가 붙어 받자마자 막음
+                int dt0 = 1 - r.team;
+                if (fKind == KindPass && Dp(dt0, fTy) < 0.45f && Mathf.Abs(fTx - 34f) < 22f)
+                {
+                    int best = -1; float bd = float.MaxValue;
+                    for (int s = 1; s <= 10; s++)
+                    {
+                        int i = Idx(dt0, s); if (i == presser) continue;
+                        var d = dots[i];
+                        float dd = DistTo(d, fTx, fTy) + (Dp(dt0, d.y) > Dp(dt0, fTy) ? 5f : 0f) - 6f * DefendRel(i);   // 수비가 좋으면 패스 길을 먼저 읽음
+                        if (dd < bd) { bd = dd; best = i; }
+                    }
+                    if (best >= 0 && bd < 20f)
+                    {
+                        var m = dots[best];
+                        m.tx = fTx; m.ty = fTy + (dt0 == 0 ? 1.8f : -1.8f); m.maxSpeed = SprintSpeed;   // 받는 곳보다 골문 쪽 1.8m
+                    }
+                }
             }
             // 슈팅이 날아오면 골키퍼가 공 쪽으로 몸을 날림: 막는 슛은 공이 오는 곳까지, 빗나가는 슛은 반쯤 뻗다 맒
             if (flying && (fKind == KindSaved || fKind == KindWide))
@@ -236,34 +267,23 @@ namespace MyFootballCareer
             if (!executing && restart != Restart.None) return;
             var r = dots[recv];
             float line = SafeDepth(r.team);
-            if (Dp(r.team, r.y) > line + 0.005f) { offsidePass = true; offX = r.x; offY = r.y; offLine = line; offTeam = r.team; }
+            // 규칙대로: 패스 순간 라인보다 조금이라도 앞서 있으면 오프사이드 (같은 선이면 온사이드)
+            if (Dp(r.team, r.y) > line + 0.0001f)
+            {
+                offsidePass = true; offX = r.x; offY = r.y; offLine = line; offTeam = r.team;
+                offAhead = (Dp(r.team, r.y) - line) * L;   // 몇 m 앞섰는지 (판정 글자에 보여 줌)
+                offDefX = -1f; offDefY = 0f;   // 라인을 만든 수비 (뒤에서 두 번째 선수. 공·중앙선이 라인이면 없음)
+                float a = -1f, b = -1f; int ai = -1, bi = -1;
+                for (int s = 0; s < 11; s++)
+                {
+                    int i = Idx(1 - r.team, s); float dd = Dp(r.team, dots[i].y);
+                    if (dd > a) { b = a; bi = ai; a = dd; ai = i; } else if (dd > b) { b = dd; bi = i; }
+                }
+                if (bi >= 0 && Mathf.Abs(b - line) < 0.001f) { offDefX = dots[bi].x; offDefY = dots[bi].y; }
+            }
         }
 
-        // 득점 장면: 공격 팀에서 가장 깊이 들어간 선수보다 상대 수비 한 명이 늘 조금 더 뒤에 있게 (마지막 수비수가 따라 내려옴)
         const float MinOutfield = 0.06f;   // 필드 선수가 자기 골라인에서 떨어져 서는 최소 거리 (약 6m, 골키퍼보다 앞)
-
-        void KeepSceneOnside()
-        {
-            int att = scriptTeam, def = 1 - att;
-            float deepest = 0f;
-            for (int s = 1; s <= 10; s++)
-            {
-                int i = Idx(att, s); if (i == carrier) continue;
-                var d = dots[i];
-                deepest = Mathf.Max(deepest, Mathf.Max(Dp(att, d.y), Dp(att, d.ty)));
-            }
-            float need = Mathf.Min(1f - MinOutfield, deepest + 0.015f);   // 수비수도 골키퍼보다 뒤로는 가지 않음
-            if (need <= Mathf.Max(Dp(att, ballY), 0.5f)) return;   // 공보다 뒤나 자기 진영이면 오프사이드가 아님
-            int best = -1; float bd = -1f;
-            for (int s = 1; s <= 10; s++)
-            {
-                float dd = Dp(att, dots[Idx(def, s)].y);
-                if (dd > bd) { bd = dd; best = Idx(def, s); }
-            }
-            if (best < 0 || bd >= need) return;
-            var m = dots[best];
-            m.ty = DepthY(att, need); m.maxSpeed = SprintSpeed * 1.15f;
-        }
 
         // 팀 대형 다듬기 (실제 전술 참고)
         //  공격 팀: 공 없는 선수는 오프사이드 라인 안쪽에서 기다렸다가 패스가 나오면 뒷공간으로 (침투 타이밍).
@@ -272,7 +292,7 @@ namespace MyFootballCareer
         //          미드필더는 수비 라인 앞 7~15m 안, 공격수는 라인 앞 38m 안으로 간격을 좁힘.
         void TeamShape(int poss)
         {
-            if (script != null) return;   // 득점 장면은 장면대로
+            if (script != null) return;   // 골 세리머니 중
             float safe = SafeDepth(poss), lim = safe - 0.008f;
             for (int s = 1; s <= 10; s++)
             {
@@ -412,9 +432,7 @@ namespace MyFootballCareer
         {
             float dx = d.tx - d.x, dy = d.ty - d.y;
             float dist = Mathf.Sqrt(dx * dx + dy * dy);
-            float mult = 1f;
-            if (YouIdx >= 0 && d == dots[YouIdx])   // 내 선수: 체력·드리블이 속도를, 체력이 후반 피로를 정함
-                mult = stats.speedFactor * (1f - (1f - stats.staminaN) * 0.3f * clockNow / 90f);
+            float mult = SpeedMult(Idx(d.team, d.slot));   // 체력·드리블이 속도를, 체력이 후반 피로를 정함 (모든 선수)
             float top = d.maxSpeed * mult * (boost > 0f ? 1.3f : 1f);
             // 슈팅이 날아오는 동안 막는 팀 골키퍼는 몸을 날림: 미리 감속하지 않고 순간적으로 빨라짐
             bool dive = flying && (fKind == KindSaved || fKind == KindWide || fKind == KindGoal) && d.slot == 0 && d.team != lastPoss;
@@ -435,7 +453,7 @@ namespace MyFootballCareer
         void Kickoff(int team)
         {
             boost = 2f;
-            StartRestart(Restart.Kickoff, team, W / 2f, L / 2f, false);
+            StartRestart(Restart.Kickoff, team, W / 2f, L / 2f);
         }
     }
 }

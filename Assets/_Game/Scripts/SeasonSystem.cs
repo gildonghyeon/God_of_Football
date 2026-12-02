@@ -144,8 +144,7 @@ namespace MyFootballCareer
             var own = ms.FindTeam(save.teamId);
             var opp = ms.FindTeam(match.opponentId);
             if (own == null || opp == null) return null;
-            MatchSimulation.Play(match, save.player, own, opp, ms, career.attributeCap, null, save.teamMode);   // 나만의 팀 모드: 팀 전력으로만
-            SquadSystem.FillGoalNotes(match, save, ms, career, own.id, opp.id);
+            SquadSystem.PlayLive(match, save, ms, career, own, opp, save.teamMode);   // 실제 경기 (나만의 팀 모드: 내 선수 없이 팀으로만)
             GenerateOthers(match, save, ms);
             if (save.teamMode) ClubSystem.RecordMatch(save, ms, career, match);   // 나만의 팀: 선수별 기록 쌓기
             if (!save.teamMode)
@@ -169,8 +168,7 @@ namespace MyFootballCareer
             if (pool.Count == 0) return null;
             var opp = pool[rng.Next(pool.Count)];
             var match = new MatchRecord { round = 0, opponentId = opp.id, opponentName = opp.displayName, home = rng.Next(2) == 0, seed = rng.Next() };
-            MatchSimulation.Play(match, save.player, own, opp, ms, career.attributeCap);
-            SquadSystem.FillGoalNotes(match, save, ms, career, own.id, opp.id);
+            SquadSystem.PlayLive(match, save, ms, career, own, opp);   // 실제 경기
             EnsureContract(save, ms, career);
             match.wage = FacilitySystem.MatchPay(save, ms);   // 친선 경기도 1주치
             save.money += match.wage;
@@ -768,6 +766,7 @@ namespace MyFootballCareer
                 passText = m.passesCompleted + "/" + m.passesAttempted,
             };
             if (m.goalNotes != null) v.goals.AddRange(m.goalNotes);
+            if (m.box != null && m.box.statNames != null && m.box.statNames.Length > 0) v.box = m.box;   // 우리 팀 기록과 MVP (예전 저장의 경기에는 없음)
             if (m.wage > 0) v.extras.Add("주급 +" + Money(m.wage));
             if (!string.IsNullOrEmpty(extra)) v.extras.Add(extra);
             return v;

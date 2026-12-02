@@ -251,7 +251,7 @@ namespace MyFootballCareer
         // 한 팀 주전 11명의 세부 능력치 (포메이션 자리 순서). 경기 영상과 득점 기록이 같은 값을 씀
         public static float[][] TeamAttrs(SaveData save, MatchSettings ms, string teamId)
         {
-            if (save == null || ms == null || string.IsNullOrEmpty(teamId)) return null;
+            if (save == null || (object)ms == null || string.IsNullOrEmpty(teamId)) return null;   // (object): 설정 에셋을 Unity 밖(시뮬레이터)에서 만들어도 그대로 씀
             var xi = Starters(save, ms, teamId);
             if (xi == null) return null;
             var a = new float[xi.Length][];
@@ -265,40 +265,80 @@ namespace MyFootballCareer
             return TacticSystem.YouSlot(TacticSystem.Of(ms.FindTeam(save.teamId)).formation, save.player.position);
         }
 
+        static string[] NameList(SquadPlayer[] xi)
+        {
+            if (xi == null) return null;
+            var n = new string[xi.Length];
+            for (int i = 0; i < xi.Length; i++) n[i] = xi[i] != null ? xi[i].name : null;
+            return n;
+        }
+
         static string NameAt(SquadPlayer[] xi, int slot, int youSlot, string youName)
         {
             if (slot == youSlot && youSlot >= 0) return youName;
             return slot >= 0 && slot < xi.Length && xi[slot] != null ? xi[slot].name : "?";
         }
 
-        // ---------- 득점 기록 ----------
-        // 경기 영상과 같은 계산으로 골 장면(시간·득점자·도움 자리)을 만든 뒤, 자리를 선수 이름으로 바꿔 경기 기록에 남깁니다.
-        public static void FillGoalNotes(MatchRecord m, SaveData save, MatchSettings ms, CareerSettings career, string ownId, string oppId)
+        // ---------- 실제 경기 ----------
+        // 경기 영상 엔진을 화면 없이 끝까지 돌려 결과를 냅니다. 스코어·득점자·도움·내 슈팅·패스·태클(선방)·평점이 모두 영상 속 플레이 그대로입니다.
+        // 입력은 경기 기록에 붙여 두어(저장하지 않음) 경기 영상이 같은 경기를 다시 재생합니다.
+        const float LiveRatingBonus = 0.35f;
+
+        public static void PlayLive(MatchRecord m, SaveData save, MatchSettings ms, CareerSettings career, TeamDefinition own, TeamDefinition opp, bool teamOnly = false)
         {
-            m.goalNotes = new List<GoalNote>();
             var player = save.player;
-            var ownTactic = TacticSystem.Of(ms.FindTeam(ownId)); var oppTactic = TacticSystem.Of(ms.FindTeam(oppId));
-            int mySlot = TacticSystem.YouSlot(ownTactic.formation, player.position);
-            int youSlot = m.playerPlayed ? mySlot : -1;
-            var rng = new System.Random(m.seed ^ 0x2f6e2b1);   // MatchReplayView와 같은 시드
-            var stats = ReplayStats.From(player, m, career.attributeCap);
-            var plan = MatchReplayPlan.Build(m, m.playerPlayed, mySlot, rng, stats.shootN, m.defensiveActions, ownTactic.formation, oppTactic.formation,
-                                             TeamAttrs(save, ms, ownId), TeamAttrs(save, ms, oppId));   // 경기 영상과 같은 능력치로 세트피스 키커
-            var ours = Starters(save, ms, ownId);
-            var theirs = Starters(save, ms, oppId);
-            foreach (var e in plan)
+            float cap = career.attributeCap;
+            var li = new LiveInputs
             {
-                if (e.type == ReplayEventType.GoalOurs)
-                    m.goalNotes.Add(new GoalNote { minute = (int)e.minute, ours = true,
-                        scorer = e.youScore ? player.playerName : NameAt(ours, e.scorerSlot, youSlot, player.playerName),
-                        assist = e.youAssist ? player.playerName : e.assisterSlot >= 0 ? NameAt(ours, e.assisterSlot, youSlot, player.playerName) : "",
-                        how = MatchReplayPlan.SetPieceName(e.setPiece) });
-                else if (e.type == ReplayEventType.GoalTheirs)
-                    m.goalNotes.Add(new GoalNote { minute = (int)e.minute, ours = false,
-                        scorer = NameAt(theirs, e.scorerSlot, -1, null),
-                        assist = e.assisterSlot >= 0 ? NameAt(theirs, e.assisterSlot, -1, null) : "",
-                        how = MatchReplayPlan.SetPieceName(e.setPiece) });
+                seed = m.seed, cap = cap, you = LiveInputs.Copy(player),
+                own = TacticSystem.Of(own), opp = TacticSystem.Of(opp),
+                ownAttrs = LiveInputs.Copy(TeamAttrs(save, ms, own.id)), oppAttrs = LiveInputs.Copy(TeamAttrs(save, ms, opp.id))
+            };
+            MatchSimulation.Play(m, player, own, opp, ms, cap, null, teamOnly, li);   // 출전 여부와 두 팀 전력 배율
+            li.youSlot = m.playerPlayed ? TacticSystem.YouSlot(li.own.formation, player.position) : -1;
+            var e = MatchReplayEngine.CreateLive(li);
+            var goals = new List<ReplayEvent>();
+            int shots = 0, tackles = 0, saves = 0, passAtt = 0, passComp = 0;
+            e.GoalScored = ev => goals.Add(ev);
+            e.ShotTaken = ev => shots++;
+            e.TackleWon = ev => tackles++;
+            e.ShotResolved = ev => { if (ev.type == ReplayEventType.SaveYou) saves++; };
+            e.YouPassed = ok => { passAtt++; if (ok) passComp++; };
+            e.RunToEnd();
+
+            m.goalsFor = 0; m.goalsAgainst = 0; m.playerGoals = 0; m.playerAssists = 0;
+            m.goalNotes = new List<GoalNote>();
+            var ours = Starters(save, ms, own.id); var theirs = Starters(save, ms, opp.id);
+            foreach (var g in goals)
+            {
+                bool us = g.type == ReplayEventType.GoalOurs;
+                if (us) m.goalsFor++; else m.goalsAgainst++;
+                if (g.youScore) m.playerGoals++;
+                if (g.youAssist) m.playerAssists++;
+                int you = us ? li.youSlot : -1;
+                m.goalNotes.Add(new GoalNote
+                {
+                    minute = Mathf.Clamp((int)g.minute, 1, 90), ours = us, how = MatchReplayPlan.SetPieceName(g.setPiece),
+                    scorer = g.youScore ? player.playerName : NameAt(us ? ours : theirs, g.scorerSlot, you, player.playerName),
+                    assist = g.youAssist ? player.playerName : g.assisterSlot >= 0 ? NameAt(us ? ours : theirs, g.assisterSlot, you, player.playerName) : ""
+                });
             }
+            if (m.playerPlayed)
+            {
+                bool keeper = player.position == Position.Goalkeeper;
+                m.playerShots = shots;
+                m.defensiveActions = keeper ? saves : tackles;   // 골키퍼는 선방 수
+                m.passesAttempted = passAtt; m.passesCompleted = passComp;
+                float passRate = MatchSimulation.PassRate(player, opp, cap);
+                m.rating = keeper ? MatchSimulation.KeeperRating(m, passRate) : MatchSimulation.OutfieldRating(m, player.position, passRate);
+                m.rating = Mathf.Round(Mathf.Clamp(m.rating + LiveRatingBonus, 3f, 10f) * 10f) / 10f;   // 경기 영상 기록은 슈팅·수비가 고르게 적어 평균 평점을 예전 계산에 맞춤
+            }
+            m.played = true;
+            m.liveInputs = li;
+            // 우리 팀 기록과 MVP (경기 결과 창, 지난 경기 결과 창)
+            string[] ownNames = NameList(ours), oppNames = NameList(theirs);
+            string ownName = own.id == ClubSystem.ClubId && save.myClub != null ? save.myClub.name : own.displayName;
+            m.box = e.BuildBox(m, player.playerName, ownNames, oppNames, ownName, opp.displayName);
         }
 
         public static string DescribeGoals(MatchRecord m, string ownName, string oppName)

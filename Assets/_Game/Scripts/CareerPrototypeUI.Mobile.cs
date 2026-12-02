@@ -16,6 +16,8 @@ namespace MyFootballCareer
 
         void TickMobile()
         {
+            if (pendingOffline != null && !IsMatchPlaying && overlay == null && (ceremony == null || !ceremony.Active))
+            { var r = pendingOffline; pendingOffline = null; ShowOfflineReward(r); }   // 경기 중에 미뤄 둔 '다시 오셨군요!' 창
             int sleep = IsMatchPlaying ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
             if (Screen.sleepTimeout != sleep) Screen.sleepTimeout = sleep;
 #if ENABLE_INPUT_SYSTEM

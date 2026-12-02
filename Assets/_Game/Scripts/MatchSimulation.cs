@@ -7,6 +7,9 @@ namespace MyFootballCareer
     {
         // 개인 패스 수를 경기 영상 속 내 선수의 패스 수(경기당 몇 번)에 맞추는 배율. 설정의 '경기당 패스'는 실제 축구 기준이라 줄여서 씀
         const float PassScale = 0.06f;
+        // 실제 경기(경기 영상) 기록과 같은 크기로: 이 계산은 이제 다른 팀 선수 기록(시상 경쟁자·나만의 팀 선수)에만 쓰므로
+        // 슈팅은 경기 영상처럼 적게(대신 결정력이 높게), 수비·선방 횟수도 경기 영상에서 나오는 만큼
+        const float ShotScale = 0.5f, DefenseScale = 0.16f, SaveScale = 0.5f;
         // 포지션 가중치로 계산한 선수 평점 (0~100)
         public static float PositionRating(PositionProfile profile, PlayerData p, float cap)
         {
@@ -18,8 +21,9 @@ namespace MyFootballCareer
         }
 
         // kind: 포메이션 속 내 자리 역할 (없으면 팀 포메이션과 포지션으로 정함)
+        // live: 실제 경기(경기 영상 엔진)로 결과를 낼 때. 여기서는 출전 여부와 두 팀 전력 배율만 정해 live에 넣음
         public static void Play(MatchRecord m, PlayerData p, TeamDefinition own, TeamDefinition opp,
-            MatchSettings ms, float attributeCap, SlotKind? kind = null, bool teamOnly = false)
+            MatchSettings ms, float attributeCap, SlotKind? kind = null, bool teamOnly = false, LiveInputs live = null)
         {
             var ownT = TacticSystem.Of(own); var oppT = TacticSystem.Of(opp);
             var rng = new System.Random(m.seed);
@@ -52,6 +56,17 @@ namespace MyFootballCareer
             float open = Mathf.Sqrt(TacticSystem.Openness(ownT.style) * TacticSystem.Openness(oppT.style));
             float forL = Mathf.Clamp(ms.baseGoals * ratio * TacticSystem.Matchup(ownT.style, oppT.style) * open, 0.2f, 4.5f);
             float againstL = Mathf.Clamp(ms.baseGoals / ratio * TacticSystem.Matchup(oppT.style, ownT.style) * open, 0.2f, 4.5f);
+            if (live != null)   // 실제 경기: 팀 전력(내 평점 포함)·홈·전술 상성은 득점 배율로, 나머지는 경기 영상 속 플레이가 정함
+            {
+                // 팀 전력·내 평점은 경기 속 선수 능력치로 이미 반영되므로, 득점 배율에는 홈 이점과 전술 상성(얼마나 열린 경기인지)만
+                float ha = Mathf.Sqrt(Mathf.Max(0.01f, ms.homeAdvantage));
+                live.powerFor = TacticSystem.Matchup(ownT.style, oppT.style) * open * (m.home ? ha : 1f / ha);
+                live.powerAgainst = TacticSystem.Matchup(oppT.style, ownT.style) * open * (m.home ? 1f / ha : ha);
+                m.playerShots = 0; m.playerGoals = 0; m.playerAssists = 0;
+                m.passesAttempted = 0; m.passesCompleted = 0; m.defensiveActions = 0; m.rating = 0f;
+                m.played = true;
+                return;
+            }
 
             if (!started)   // 벤치: 팀 결과만 남기고 개인 기록은 없습니다.
             {
@@ -67,8 +82,8 @@ namespace MyFootballCareer
 
             // 2) 내 슈팅과 골: 슈팅이 좋을수록 많이 차고 잘 넣고, 드리블이 좋을수록 기회를 더 만듭니다.
             float shotBase = profile.shotsPerMatch * shotMul;
-            m.playerShots = Poisson(rng, shotBase * activity * (0.45f + 0.75f * shootingN + 0.35f * dribblingN));
-            float goalChance = 0.03f + 0.18f * shootingN + 0.06f * dribblingN;
+            m.playerShots = Poisson(rng, shotBase * activity * (0.45f + 0.75f * shootingN + 0.35f * dribblingN) * ShotScale);
+            float goalChance = (0.03f + 0.18f * shootingN + 0.06f * dribblingN) / ShotScale;
             int goals = 0;
             for (int i = 0; i < m.playerShots; i++)
                 if (rng.NextDouble() < goalChance) goals++;
@@ -97,19 +112,41 @@ namespace MyFootballCareer
                 if (rng.NextDouble() < assistChance) assists++;
             m.playerAssists = assists;
 
-            m.defensiveActions = Poisson(rng, profile.defensiveActionsPerMatch * activity * (0.4f + 1.2f * defendingN) * defMul);
+            m.defensiveActions = Poisson(rng, profile.defensiveActionsPerMatch * activity * (0.4f + 1.2f * defendingN) * defMul * DefenseScale);
 
             // 5) 평점
+            m.rating = OutfieldRating(m, p.position, passRate);
+            m.played = true;
+        }
+
+        public static float OutfieldRating(MatchRecord m, Position pos, float passRate)
+        {
             float rating = 6.0f;
             rating += m.goalsFor > m.goalsAgainst ? 0.5f : (m.goalsFor < m.goalsAgainst ? -0.4f : 0f);
             rating += m.playerGoals * 0.9f + m.playerAssists * 0.6f;
             rating += (passRate - 0.78f) * 2f;   // 패스 수가 적어 실제 성공률은 들쭉날쭉하므로 패스 능력으로 반영
-            rating += m.defensiveActions * 0.08f;
-            if (p.position == Position.Defender && m.goalsAgainst == 0) rating += 0.5f;   // 무실점
-            else if (p.position == Position.Defender) rating -= 0.15f * Mathf.Max(0, m.goalsAgainst - 1);
-            m.rating = Mathf.Round(Mathf.Clamp(rating, 3f, 10f) * 10f) / 10f;
+            rating += m.defensiveActions * 0.35f;   // 태클·가로채기·슈팅 블록·걷어내기 (경기당 1~2번)
+            if (pos == Position.Defender && m.goalsAgainst == 0) rating += 0.5f;   // 무실점
+            else if (pos == Position.Defender) rating -= 0.15f * Mathf.Max(0, m.goalsAgainst - 1);
+            return Mathf.Round(Mathf.Clamp(rating, 3f, 10f) * 10f) / 10f;
+        }
 
-            m.played = true;
+        public static float KeeperRating(MatchRecord m, float passRate)
+        {
+            float rating = 6.1f;
+            rating += m.goalsFor > m.goalsAgainst ? 0.4f : (m.goalsFor < m.goalsAgainst ? -0.3f : 0f);
+            rating += m.defensiveActions * 0.4f + m.playerAssists * 0.6f;   // 선방 (경기당 1~2번)
+            if (m.goalsAgainst == 0) rating += 0.8f;                          // 무실점
+            else rating -= 0.3f * Mathf.Max(0, m.goalsAgainst - 1);
+            rating += (passRate - 0.75f) * 1.2f;
+            return Mathf.Round(Mathf.Clamp(rating, 3f, 10f) * 10f) / 10f;
+        }
+
+        // 패스 능력에 따른 패스 성공률 (평점에 씀)
+        public static float PassRate(PlayerData p, TeamDefinition opp, float attributeCap)
+        {
+            float n = Eff(p.passing, Mathf.Max(5f, opp != null ? opp.requiredRating : 5f), Mathf.Max(1f, attributeCap));
+            return p.position == Position.Goalkeeper ? 0.55f + 0.4f * n : 0.60f + 0.35f * n;
         }
 
         // 골키퍼: 슈팅은 없고, 선방(defensiveActions에 기록)·실점·킥 배급·드문 도움으로 평가합니다.
@@ -121,7 +158,7 @@ namespace MyFootballCareer
             m.goalsFor = Poisson(rng, Mathf.Clamp(forL * (1f + 0.08f * (passingN - 0.5f)), 0.2f, 4.5f));   // 킥이 좋으면 역습이 조금 더
             float faced = againstL;                                                                       // 막아야 할 위기의 양
             m.goalsAgainst = Poisson(rng, Mathf.Clamp(againstL * (1f - 0.5f * (keepN - 0.5f)), 0.15f, 4.5f));
-            m.defensiveActions = Poisson(rng, (1.2f + faced * 1.3f) * (0.55f + 0.9f * keepN));          // 선방 수
+            m.defensiveActions = Poisson(rng, (1.2f + faced * 1.3f) * (0.55f + 0.9f * keepN) * SaveScale);   // 선방 수
             m.passesAttempted = Mathf.RoundToInt(profile.passesPerMatch * PassScale * (0.8f + 0.4f * (float)rng.NextDouble()));
             float passRate = 0.55f + 0.4f * passingN;
             int completed = 0;
@@ -131,13 +168,7 @@ namespace MyFootballCareer
             int assists = 0;
             for (int i = 0; i < m.goalsFor; i++) if (rng.NextDouble() < assistChance) assists++;
             m.playerAssists = assists;
-            float rating = 6.1f;
-            rating += m.goalsFor > m.goalsAgainst ? 0.4f : (m.goalsFor < m.goalsAgainst ? -0.3f : 0f);
-            rating += m.defensiveActions * 0.22f + m.playerAssists * 0.6f;
-            if (m.goalsAgainst == 0) rating += 0.8f;                          // 무실점
-            else rating -= 0.3f * Mathf.Max(0, m.goalsAgainst - 1);
-            rating += (passRate - 0.75f) * 1.2f;
-            m.rating = Mathf.Round(Mathf.Clamp(rating, 3f, 10f) * 10f) / 10f;
+            m.rating = KeeperRating(m, passRate);
             m.played = true;
         }
 

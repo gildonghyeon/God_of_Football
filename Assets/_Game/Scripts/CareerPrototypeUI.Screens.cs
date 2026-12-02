@@ -352,11 +352,14 @@ namespace MyFootballCareer
                             .GetComponentInChildren<Text>().fontSize = 22;
                     }
                 }
+                // 경기 체력 채우기: 테스트할 때 회복을 기다리지 않게
+                currentParent = Section(pages[4], "경기 체력 (개발용)", true);
+                PixelButton("경기 체력 가득 채우기", () => { if (OnDevFillStamina != null) OnDevFillStamina(); }, Parent, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             }
 
             currentParent = null;
             SetPage(0);
-            status.text = message;
+            SetStatus(message);
         }
 
         public void ShowError(string message, bool canRestore)

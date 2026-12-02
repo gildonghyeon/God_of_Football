@@ -78,6 +78,16 @@ namespace MyFootballCareer
                 v.gf += m.goalsFor; v.ga += m.goalsAgainst;
                 if (m.goalsFor > m.goalsAgainst) v.w++; else if (m.goalsFor == m.goalsAgainst) v.d++; else v.l++;
             }
+            for (int i = s.nextMatchIndex - 1; i >= 0; i--)   // 이번 시즌 전적 (최근 경기부터)
+            {
+                var m = s.matches[i];
+                if (!m.played) continue;
+                var goals = new List<string>();
+                if (m.goalNotes != null)
+                    foreach (var g in m.goalNotes)
+                        if (g.ours) goals.Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : "(" + g.how + ")"));
+                v.results.Add(new ClubResultLine { index = i, round = m.round, home = m.home, opponent = m.opponentName, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
+            }
             for (int i = s.nextMatchIndex - 1; i >= 0 && v.recent.Count < 3; i--)
             {
                 var m = s.matches[i];
@@ -125,7 +135,6 @@ namespace MyFootballCareer
             ui.ReplayOwnKit = TeamKits.Home(ClubSystem.ClubId); ui.ReplayOppKit = TeamKits.Opponent(ClubSystem.ClubId, record.opponentId);
             ui.ReplayYouKit = 0; ui.ReplayTeamMode = true;
             ui.ReplayOwnLabels = TeamLabels(club, clubMs, ClubSystem.ClubId, -1, null);   // 우리 팀 이름표: 지금 뛰는 자리의 포지션 + 이름
-            ui.ReplayOwnSkills = TeamSkills(club, clubMs, ClubSystem.ClubId); ui.ReplayOppSkills = TeamSkills(club, clubMs, record.opponentId);
             ui.ReplayOwnNames = TeamNames(club, clubMs, ClubSystem.ClubId); ui.ReplayOppNames = TeamNames(club, clubMs, record.opponentId);
             ui.ShowMatchReplay(record, club.player, club.myClub.name, () =>
             {

@@ -6,11 +6,6 @@ namespace MyFootballCareer
     public partial class CareerBootstrap
     {
         // 경기 영상용: 한 팀 1군 11명의 세부 능력치 (포메이션 자리 순서). 나만의 팀은 1군 명단, 다른 팀은 선수단의 주전
-        static float[][] TeamSkills(SaveData save, MatchSettings ms, string teamId)
-        {
-            return SquadSystem.TeamAttrs(save, ms, teamId);
-        }
-
         // 경기 영상용 우리 팀 이름표: 지금 뛰는 자리의 포지션(포지션 색) + 이름 (자리 순서). youSlot 자리는 내 선수
         static string[] TeamLabels(SaveData save, MatchSettings ms, string teamId, int youSlot, string youName)
         {
@@ -134,7 +129,6 @@ namespace MyFootballCareer
             ui.ReplayOwnTactic = TacticSystem.Of(ownTeam); ui.ReplayOppTactic = TacticSystem.Of(matchSettings.FindTeam(record.opponentId));
             ui.ReplayOwnKit = TeamKits.Home(current.teamId); ui.ReplayOppKit = TeamKits.Opponent(current.teamId, record.opponentId);
             ui.ReplayYouKit = current.player.kitColor; ui.ReplayTeamMode = false;
-            ui.ReplayOwnSkills = TeamSkills(current, matchSettings, current.teamId); ui.ReplayOppSkills = TeamSkills(current, matchSettings, record.opponentId);
             ui.ReplayOwnNames = TeamNames(current, matchSettings, current.teamId); ui.ReplayOppNames = TeamNames(current, matchSettings, record.opponentId);
             ui.ReplayOwnLabels = TeamLabels(current, matchSettings, current.teamId, record.playerPlayed ? SquadSystem.MySlot(current, matchSettings) : -1, current.player.playerName);
             // 세리머니의 '시즌 N호 골': 이번 경기를 뺀 시즌 골 수
@@ -176,7 +170,6 @@ namespace MyFootballCareer
             ui.ReplayOwnTactic = TacticSystem.Of(ownTeam); ui.ReplayOppTactic = TacticSystem.Of(matchSettings.FindTeam(record.opponentId));
             ui.ReplayOwnKit = TeamKits.Home(current.teamId); ui.ReplayOppKit = TeamKits.Opponent(current.teamId, record.opponentId);
             ui.ReplayYouKit = current.player.kitColor; ui.ReplayTeamMode = false;
-            ui.ReplayOwnSkills = TeamSkills(current, matchSettings, current.teamId); ui.ReplayOppSkills = TeamSkills(current, matchSettings, record.opponentId);
             ui.ReplayOwnNames = TeamNames(current, matchSettings, current.teamId); ui.ReplayOppNames = TeamNames(current, matchSettings, record.opponentId);
             ui.ReplayOwnLabels = TeamLabels(current, matchSettings, current.teamId, record.playerPlayed ? SquadSystem.MySlot(current, matchSettings) : -1, current.player.playerName);
             ui.ShowMatchReplay(record, current.player, ownName, () =>
@@ -186,6 +179,17 @@ namespace MyFootballCareer
                 ui.RefreshTraining(current.player, training);
                 ui.ShowMatchResult("친선 경기 결과", SeasonSystem.ResultData(record, current, matchSettings, rewardLine.Trim()), null);
             });
+        }
+
+        // 개발용: 경기 체력을 가득 채움 (설정 탭 버튼. 에디터·개발용 빌드에서만 보임)
+        void DevFillStamina()
+        {
+            if (current == null || training == null) return;
+            current.staminaUsed = 0;
+            current.staminaTicks = GameClock.Now(current);
+            saves.TrySave(current, out _);
+            RefreshStaminaUI();
+            ui.SetStatus("경기 체력을 가득 채웠습니다. (개발용)");
         }
 
         // 경기 탭의 체력 칸 (시즌이 끝났으면 다음 시즌 시작은 체력을 쓰지 않음)

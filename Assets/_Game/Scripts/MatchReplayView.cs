@@ -10,7 +10,6 @@ namespace MyFootballCareer
     public class MatchReplayView
     {
         // 아래 두 값에 속도 배율을 곱해 씁니다. 1배속 = 0.32배 (90분이 약 47초), 2배속 = 정확히 그 두 배 (약 24초).
-        const float MinutesPerSecond = 6f;    // 90분 / 15초
         const float SimSpeed = 8f;            // 실제 1초 동안 진행하는 경기 속 시간(초)
         const string SpeedPref = "ReplaySpeed";
         int speed = 2;                        // 1배속 또는 2배속 (기본 2배속, 마지막 선택을 기억)
@@ -38,11 +37,9 @@ namespace MyFootballCareer
         public int OwnKit, OppKit;           // 두 팀 유니폼 (PlayerLook.Kits 번호, 0이면 기본 파랑·빨강 점)
         public int YouKit;                   // 내 선수 점의 유니폼 (골키퍼면 골키퍼 유니폼, 0이면 OwnKit)
         public bool TeamMode;                // 나만의 팀 모드: 내 선수 없이 팀 경기 (벤치 안내 없음)
-        public float[][] OwnSkills, OppSkills;   // 두 팀 선수 11명의 세부 능력치 (자리 순서). 없으면 보통 실력
         float paceNow = 1f;                  // 지금 화면 속도 (부드럽게 바뀜)
         public string[] OwnNames, OppNames;   // 두 팀 주전 11명의 이름 (자리 순서). 경기 MVP 이름에 씀
-        public MatchBox LastBox;              // 끝난 경기의 우리 팀 기록과 MVP (경기 결과 창에서 가져감)
-        RectTransform offLineRect, offMarkRect; int offShown; float offStart = -99f;   // 오프사이드 판정 때 잠깐 보여 주는 선
+        RectTransform offLineRect, offMarkRect, offDefRect; int offShown; float offStart = -99f;   // 오프사이드 판정 때 잠깐 보여 주는 선
         public string[] OwnLabels;           // 우리 팀 선수 11명의 이름표 (포메이션 자리 순서, 포지션 색 글자 포함). 없으면 표시 안 함
         readonly RectTransform[] ownLabelRects = new RectTransform[11];
         readonly List<UnityEngine.Object> kitObjects = new List<UnityEngine.Object>();   // 유니폼 점 그림 (영상을 닫을 때 지움)
@@ -52,20 +49,20 @@ namespace MyFootballCareer
         ReplayEvent countedAssist;             // 도움을 이미 센 장면 (패스할 때 세고, 코너킥처럼 패스 신호가 없으면 골 때 셈)
         Position youPosition;                  // 내 포지션 (수비 장면 종류를 고를 때)
         int defenseShown;                      // 이번 경기에 보여 준 수비 장면 수 (전반 첫 수비, 60분 뒤 첫 수비 - 최대 2번)   // 이번 경기 전까지 시즌 골 수 (-1이면 '시즌 N호 골'을 보여 주지 않음, 친선 경기 등)
-        RectTransform pitchRect, youLabel, clockFill;
+        RectTransform pitchRect, youLabel, clockFill, clockBar;
         readonly RectTransform[] dotRects = new RectTransform[22];
         RectTransform ballRect;
         Text callLabel;   // 공 옆에 뜨는 판정 (스로인, 코너킥, 프리킥…): 어두운 상자에 큰 글자 + 어느 팀 공인지
-        Text callTeamLabel;
         RectTransform callBox;
         CanvasGroup callGroup;
         Image callStripe;   // 상자 왼쪽 띠: 공을 가진 팀 색
         int lastCallId; float callTimer;   // 판정 글자는 실제 시간으로 0.9초 보여 줌
         Text scoreText, clockText, benchText;
         // 사건 카드 (골, 실점, 도움, 태클, 경기 종료): 경기장 위쪽에 잠깐 내려왔다 사라짐
-        RectTransform eventCard;
-        Image eventFill, eventEdge;
-        Text eventTitle, eventSub;
+        RectTransform eventCard, eventTitleRect;
+        Image eventFill, eventEdge, eventEdge2, eventAccentL, eventAccentR;
+        Text eventTitle, eventSub, eventScore;
+        CanvasGroup eventGroup;
         // 진행 기록: 최근 3개 (분 배지 + 내용), 아래가 최신
         const int FeedRows = 3;
         readonly Image[] feedBadges = new Image[FeedRows];
@@ -89,7 +86,6 @@ namespace MyFootballCareer
         int yourGoals, yourAssists, yourShots, yourTackles;
         int livePassAtt, livePassComp;       // 영상 속 내 패스 (시도, 성공)
         int teamShots, teamOnTarget, teamPassAtt, teamPassComp, teamTackleAtt, teamTackleWon, teamSaves;   // 나만의 팀 경기: 우리 팀 기록
-        float waitT;
         string lastStatsLine = "";
         bool finishing;
 
@@ -125,22 +121,17 @@ namespace MyFootballCareer
         public bool Show(RectTransform parent, MatchRecord m, PlayerData player, string ownTeamName, float attributeCap, Action finished, TeamTactic ownTactic, TeamTactic oppTactic)
         {
             if (Active) return true;
-            LastBox = null;
             if (!Available) return false;
             record = m; onFinished = finished; ownName = ownTeamName; oppName = m.opponentName; playerName = player.playerName;
             ownTactic = ownTactic ?? new TeamTactic(); oppTactic = oppTactic ?? new TeamTactic();
-            int mySlot = TacticSystem.YouSlot(ownTactic.formation, player.position);
             youPosition = player.position; defenseShown = 0;
-            youSlot = m.playerPlayed ? mySlot : -1;
-            var rng = new System.Random(m.seed ^ 0x2f6e2b1);
-            // 내 선수의 능력치가 영상 속 움직임에 반영됩니다. (속도, 후반 피로, 패스 정확도, 슛 속도와 유효 슈팅, 공 지키기)
-            var stats = ReplayStats.From(player, m, attributeCap);
-            var plan = MatchReplayPlan.Build(m, m.playerPlayed, mySlot, rng, stats.shootN, m.defensiveActions, ownTactic.formation, oppTactic.formation, OwnSkills, OppSkills);
-            engine = new MatchReplayEngine(plan, youSlot, rng, ownTactic, oppTactic);
-            engine.stats = stats;
-            engine.SetSkills(0, OwnSkills, attributeCap); engine.SetSkills(1, OppSkills, attributeCap);   // 선수마다 능력치가 경기 영상에 반영됨
+            if (m.liveInputs == null) return false;   // 이 경기의 입력이 없으면(예전에 계산한 경기) 영상 없이 결과만
+            // 결과를 계산한 그 경기를 같은 입력으로 다시 재생 (화면 속 플레이가 곧 결과)
+            engine = MatchReplayEngine.CreateLive(m.liveInputs);
+            youSlot = m.liveInputs.youSlot;
+            simAcc = 0f; havePrev = false;
             paceNow = 1f;
-            engine.GoalScored = OnGoal; engine.AssistMade = OnAssist; engine.ShotResolved = OnShot;
+            engine.GoalScored = OnGoal; engine.ShotResolved = OnShot;
             engine.YouPassed = ok => { livePassAtt++; if (ok) livePassComp++; };   // 영상 속 내 패스를 그대로 셈
             teamShots = teamOnTarget = teamPassAtt = teamPassComp = teamTackleAtt = teamTackleWon = teamSaves = 0;
             engine.TeamShot = (team, onTarget) => { Crowd.Cheer(onTarget ? .62f : .5f); if (team == 0) { teamShots++; if (onTarget) teamOnTarget++; } };
@@ -148,9 +139,14 @@ namespace MyFootballCareer
             engine.TeamTackled = (team, ok) => { if (team == 0) { teamTackleAtt++; if (ok) teamTackleWon++; } };
             engine.KeeperSaved = team => { Crowd.Cheer(team == 0 ? .8f : .62f); if (team == 0) teamSaves++; };
             engine.TackleWon = OnTackle; engine.ShotTaken = OnShotTaken; engine.SetPieceCalled = OnSetPiece; engine.HalfTime = OnHalfTime;
+            engine.Whistle = full =>   // 휘슬은 울리는 순간에 (선수들이 서서히 멈춘 뒤 안내 카드)
+            {
+                SoundFx.Play(full ? Sfx.FullTime : Sfx.Whistle);
+                if (full) Crowd.Cheer(goalsFor > goalsAgainst ? .9f : .5f);
+            };
             clock = 0f; goalsFor = 0; goalsAgainst = 0; bannerT = 0f; finishing = false; countedAssist = null; ourNote = 0; theirNote = 0;
-            yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; waitT = 0f; lastStatsLine = "";
-            feedItems.Clear(); scorePulse = 0f; lastCallId = 0; callTimer = 0f;
+            yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; lastStatsLine = "";
+            feedItems.Clear(); scorePulse = 0f; lastCallId = 0; callTimer = 0f; callText = "";
             try { speed = Mathf.Clamp(PlayerPrefs.GetInt(SpeedPref, 2), 1, 2); } catch { speed = 2; }
             BuildUi(parent);
             Feed("0'", m.playerPlayed || TeamMode ? "킥오프" : "킥오프 (벤치 대기)", NeutralColor);
@@ -226,8 +222,8 @@ namespace MyFootballCareer
             Anchored(right.rectTransform, .62f, .45f, .97f, .95f);
             clockText = TextNode("0'", hudInner, 26, TextAnchor.MiddleLeft, PixelTheme.Accent);
             Anchored(clockText.rectTransform, .03f, .04f, .2f, .42f);
-            var barBack = NewRect("ClockBack", hudInner);
-            Anchored(barBack, .22f, .12f, .69f, .32f);
+            var barBack = NewRect("ClockBack", hudInner); clockBar = barBack;
+            Anchored(barBack, .22f, .19f, .69f, .26f);   // 얇은 시간 막대 (아래에 골 시간 글자 자리)
             barBack.gameObject.AddComponent<Image>().color = PixelTheme.BarBack;
             clockFill = NewRect("ClockFill", barBack);
             Anchored(clockFill, 0, 0, 0, 1);
@@ -290,12 +286,19 @@ namespace MyFootballCareer
                 lt.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .85f);
                 ownLabelRects[i] = lr;
             }
+            // 굴절 번쩍임: 공이 수비에 맞은 자리에서 잠깐 퍼지는 고리
+            deflectRect = NewRect("Deflect", pitchRect);
+            deflectImage = deflectRect.gameObject.AddComponent<Image>(); deflectImage.sprite = RingSprite(); deflectImage.raycastTarget = false;
+            deflectImage.color = new Color(1f, .95f, .6f, 0f);
+            lastDeflect = 0; deflectT = 9f;
             // 오프사이드 선: 패스 순간 마지막 수비수 라인(노란 선)과 그때 받는 선수가 있던 자리(노란 점)
             offLineRect = NewRect("OffsideLine", pitchRect);
             var oli = offLineRect.gameObject.AddComponent<Image>(); oli.color = new Color(1f, .85f, .2f, .9f); oli.raycastTarget = false;
             offMarkRect = NewRect("OffsideMark", pitchRect);
             var omi = offMarkRect.gameObject.AddComponent<Image>(); omi.color = new Color(1f, .85f, .2f, .75f); omi.raycastTarget = false;
-            offLineRect.gameObject.SetActive(false); offMarkRect.gameObject.SetActive(false);
+            offDefRect = NewRect("OffsideDefender", pitchRect);   // 패스 순간 라인을 만든 수비 자리 (흰 표시)
+            var odi = offDefRect.gameObject.AddComponent<Image>(); odi.color = new Color(1f, 1f, 1f, .7f); odi.raycastTarget = false;
+            offLineRect.gameObject.SetActive(false); offMarkRect.gameObject.SetActive(false); offDefRect.gameObject.SetActive(false);
             offShown = 0; offStart = -99f;
             youLabel = NewRect("YouLabel", pitchRect);
             var youText = TextNode("나", youLabel, 18, TextAnchor.MiddleCenter, PixelTheme.Accent);
@@ -305,31 +308,40 @@ namespace MyFootballCareer
             callBox.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.05f, 0.09f, 0.86f);
             callBox.GetComponent<Image>().raycastTarget = false;
             callGroup = callBox.gameObject.AddComponent<CanvasGroup>(); callGroup.blocksRaycasts = false;
-            var stripe = NewRect("Stripe", callBox); Anchored(stripe, 0f, 0f, 0.03f, 1f);
+            var stripe = NewRect("Stripe", callBox); Anchored(stripe, 0f, 0f, 0.035f, 1f);   // 왼쪽 띠: 공을 가진 팀 색
             callStripe = stripe.gameObject.AddComponent<Image>(); callStripe.raycastTarget = false;
-            callLabel = TextNode("", callBox, 30, TextAnchor.MiddleCenter, Color.white);
-            Anchored(callLabel.rectTransform, 0.05f, 0.42f, 0.97f, 0.98f);
-            callLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+            callLabel = TextNode("", callBox, 24, TextAnchor.MiddleCenter, Color.white);
+            Anchored(callLabel.rectTransform, 0.06f, 0.06f, 0.97f, 0.94f);
+            Fit(callLabel, 14);   // 긴 판정("골키퍼 선방 · 코너킥")은 상자에 맞게 작아짐
             callLabel.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
-            callTeamLabel = TextNode("", callBox, 18, TextAnchor.MiddleCenter, PixelTheme.TextDim);
-            Anchored(callTeamLabel.rectTransform, 0.05f, 0.04f, 0.97f, 0.44f);
-            callTeamLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
             callBox.gameObject.SetActive(false);
 
-            // 사건 카드 (골!, 실점, 도움!, 태클!, 경기 종료): 테두리 있는 띠에 큰 제목과 설명
+            // 사건 카드 (골!, 실점, 하프타임, 경기 종료, 페널티킥): 중계 화면처럼 경기장을 가로지르는 띠
+            //  어두운 띠 + 팀 색 물결, 위아래 팀 색 선, 양 끝 팀 색 블록, 큰 제목 / 설명 / 점수
             eventCard = NewRect("EventCard", area);
-            eventCard.anchorMin = new Vector2(.06f, .66f); eventCard.anchorMax = new Vector2(.94f, .86f);
+            eventCard.anchorMin = new Vector2(0f, .56f); eventCard.anchorMax = new Vector2(1f, .80f);
             eventCard.offsetMin = eventCard.offsetMax = Vector2.zero;
-            eventEdge = eventCard.gameObject.AddComponent<Image>(); eventEdge.raycastTarget = false;
-            var fillRect = NewRect("Fill", eventCard); Anchored(fillRect, 0, 0, 1, 1);
-            fillRect.offsetMin = new Vector2(4, 4); fillRect.offsetMax = new Vector2(-4, -4);
+            eventGroup = eventCard.gameObject.AddComponent<CanvasGroup>(); eventGroup.blocksRaycasts = false; eventGroup.interactable = false;
+            var band = eventCard.gameObject.AddComponent<Image>(); band.color = new Color(.03f, .05f, .09f, .9f); band.raycastTarget = false;
+            var fillRect = NewRect("Tint", eventCard); Anchored(fillRect, 0, 0, 1, 1);
             eventFill = fillRect.gameObject.AddComponent<Image>(); eventFill.raycastTarget = false;
-            eventTitle = TextNode("", fillRect, 44, TextAnchor.MiddleCenter, Color.white);
-            Anchored(eventTitle.rectTransform, 0, .4f, 1, 1);
+            var top = NewRect("TopLine", eventCard); Anchored(top, 0, 1, 1, 1); top.offsetMin = new Vector2(0, -5); top.offsetMax = Vector2.zero;
+            eventEdge = top.gameObject.AddComponent<Image>(); eventEdge.raycastTarget = false;
+            var bottom = NewRect("BottomLine", eventCard); Anchored(bottom, 0, 0, 1, 0); bottom.offsetMin = Vector2.zero; bottom.offsetMax = new Vector2(0, 5);
+            eventEdge2 = bottom.gameObject.AddComponent<Image>(); eventEdge2.raycastTarget = false;
+            var accL = NewRect("AccentL", eventCard); Anchored(accL, 0, 0, .035f, 1);
+            eventAccentL = accL.gameObject.AddComponent<Image>(); eventAccentL.raycastTarget = false;
+            var accR = NewRect("AccentR", eventCard); Anchored(accR, .965f, 0, 1, 1);
+            eventAccentR = accR.gameObject.AddComponent<Image>(); eventAccentR.raycastTarget = false;
+            eventTitle = TextNode("", eventCard, 56, TextAnchor.MiddleCenter, Color.white);
+            eventTitleRect = eventTitle.rectTransform;
+            Anchored(eventTitleRect, .05f, .46f, .95f, 1f);
             var titleOutline = eventTitle.gameObject.AddComponent<Outline>();
-            titleOutline.effectColor = new Color(0, 0, 0, .8f); titleOutline.effectDistance = new Vector2(3, -3);
-            eventSub = TextNode("", fillRect, 20, TextAnchor.MiddleCenter, Color.white);
-            Anchored(eventSub.rectTransform, .02f, .02f, .98f, .42f);
+            titleOutline.effectColor = new Color(0, 0, 0, .9f); titleOutline.effectDistance = new Vector2(3, -3);
+            eventSub = Fit(TextNode("", eventCard, 22, TextAnchor.MiddleCenter, Color.white), 14);
+            Anchored(eventSub.rectTransform, .06f, .25f, .94f, .48f);
+            eventScore = Fit(TextNode("", eventCard, 22, TextAnchor.MiddleCenter, PixelTheme.Accent), 14);
+            Anchored(eventScore.rectTransform, .06f, .04f, .94f, .27f);
             eventCard.gameObject.SetActive(false);
 
             // 아래쪽: 내 선수 기록, 진행 기록, 건너뛰기 (경기장 가장자리 위에 반투명 띠를 깔아 글자가 잘 보이게 함)
@@ -396,6 +408,8 @@ namespace MyFootballCareer
             var sceneStage = SceneArt != null && SceneArt.Available ? new TrainingStageView(SceneArt) : null;
             if (sceneStage != null) sceneStage.AllyKit = OwnKit;   // 장면 속 동료는 팀 유니폼 (내가 골키퍼여도)
             celebration = new GoalCelebration(font, rootRect, goalFrames, sceneStage);
+            warmStage = sceneStage;
+            if (warmStage != null) warmStage.Prewarm(OppKit > 0 ? OppKit : -1);   // 장면 그림은 경기 중에 조금씩 미리 만듦
         }
 
         // ---------- 매 프레임 ----------
@@ -416,9 +430,29 @@ namespace MyFootballCareer
             }
         }
 
+        TrainingStageView warmStage;
+        static Sprite ring;
+        static Sprite RingSprite()   // 굴절 표시용 고리 (한 번 만들어 계속 씀)
+        {
+            if (ring != null) return ring;
+            const int n = 32;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x - 15.5f, y - 15.5f).magnitude;
+                    tex.SetPixel(x, y, d > 11.5f && d < 15f ? Color.white : Color.clear);
+                }
+            tex.Apply(false, true);
+            ring = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), 100f);
+            return ring;
+        }
+        RectTransform deflectRect; Image deflectImage; int lastDeflect; float deflectT = 9f, dfX, dfY;   // 굴절 번쩍임   // 장면 그림을 아직 미리 만드는 중인 무대
+
         public void Tick(float deltaSeconds)
         {
             if (!Active) return;
+            if (warmStage != null && !warmStage.WarmStep(.004f)) warmStage = null;   // 한 프레임에 4ms까지만
             float dt = Mathf.Min(deltaSeconds, 0.1f);
             UpdateBanner(dt);
             if (scorePulse > 0f)   // 골이 나면 점수가 커지며 팀 색으로 번쩍
@@ -448,86 +482,116 @@ namespace MyFootballCareer
             float paceTarget = engine.SetPieceFocus ? 0.55f : engine.RestartFocus ? 0.65f : engine.Celebrating ? 0.5f : 1f;
             paceNow = Mathf.MoveTowards(paceNow, paceTarget, dt * 1.6f);
             float pace = paceNow * (speed == 2 ? 0.64f : 0.32f);   // 2배속은 1배속의 정확히 두 배
-            if (clock < 90f || !engine.Busy) clock = Mathf.Min(90f, clock + dt * MinutesPerSecond * pace);
-            if (!engine.SecondHalf) clock = Mathf.Min(clock, 45f);   // 전반 추가 시간: 진영을 바꿀 때까지 45분에서 기다림
-            if (clock >= 90f && engine.Busy)   // 혹시 장면이 끝나지 않아도 오래 기다리지 않음
+            TickLive(dt * SimSpeed * pace, dt);
+        }
+
+        // 실제 경기: 엔진이 정해진 크기의 걸음으로만 진행 (보는 속도와 상관없이 결과를 계산한 경기와 똑같음). 시계도 엔진의 시계
+        float simAcc;
+        void TickLive(float sim, float dt)
+        {
+            simAcc = Mathf.Min(simAcc + sim, 1f);
+            while (simAcc >= MatchReplayEngine.FixedDt && !engine.Finished)
             {
-                waitT += dt;
-                if (waitT > 10f) { Skip(); return; }
-            }
-            float sim = dt * SimSpeed * pace;
-            while (sim > 0.0001f)
-            {
-                float step = Mathf.Min(sim, 0.05f);
-                engine.Step(step, clock);
-                sim -= step;
+                SnapPrev();
+                engine.Tick();
+                simAcc -= MatchReplayEngine.FixedDt;
                 if (celebration != null && celebration.Active) break;   // 골·도움·선방 장면이 시작되면 경기를 바로 멈춤
             }
+            clock = engine.Clock;
             if (engine.CallId != lastCallId)
             {
-                lastCallId = engine.CallId; callTimer = 1.6f;   // 판정은 실제 시간으로 1.6초
-                if (engine.CallFoul) SoundFx.Play(Sfx.Whistle, 0.8f);   // 파울은 휘슬
+                lastCallId = engine.CallId;
+                ShowCall(engine.CallText, engine.CallTeam);
+                if (engine.CallFoul) SoundFx.Play(Sfx.Whistle, 0.8f);
             }
             callTimer = Mathf.Max(0f, callTimer - dt);
             Render();
+            if (celebration != null && celebration.Active) return;
+            if (engine.Finished) EndMatch();
+        }
 
-            if (celebration != null && celebration.Active) return;   // 장면을 다 본 뒤에 경기 종료 (종료 휘슬 뒤에 선방 장면이 뜨지 않게)
-            if (clock >= 90f && !engine.Busy)
-            {
-                finishing = true; finishT = 1.3f;
-                // 끝까지 본 경기: 내 패스 기록은 영상에서 실제로 보낸 패스로 (결과 창·지난 경기와 같은 숫자)
-                if (record.playerPlayed) { record.passesAttempted = livePassAtt; record.passesCompleted = livePassComp; }
-                SnapStats();
-                ShowEvent("경기 종료", ownName + "  " + goalsFor + " - " + goalsAgainst + "  " + oppName, NeutralColor, 1.3f);
-                SoundFx.Play(Sfx.FullTime);
-                Crowd.Cheer(goalsFor > goalsAgainst ? .9f : .5f);
-                Feed("90'", "경기 종료", NeutralColor);
-            }
+        // 경기장 위 작은 판정 상자 (엔진의 판정, 내 수비)
+        string callText = ""; int callTeam = -1; bool callPlaced; float callX, callY;
+        void ShowCall(string text, int team)
+        {
+            callText = text; callTeam = team; callPlaced = false; callTimer = 1.6f;
+        }
+
+        // 화면을 이어 그리기 위한 앞 걸음의 자리
+        readonly float[] prevX = new float[22], prevY = new float[22];
+        float prevBX, prevBY, prevBZ; bool havePrev;
+        void SnapPrev()
+        {
+            for (int i = 0; i < 22; i++) { prevX[i] = engine.dots[i].x; prevY[i] = engine.dots[i].y; }
+            prevBX = engine.ballX; prevBY = engine.ballY; prevBZ = engine.ballZ; havePrev = true;
+        }
+
+        void EndMatch()
+        {
+            finishing = true; finishT = 2f;
+            SnapStats();
+            ShowEvent("경기 종료", goalsFor > goalsAgainst ? "승리!" : goalsFor < goalsAgainst ? "패배" : "무승부", NeutralColor, 2f, ScoreLine());
+            Feed(Minute(), "경기 종료", NeutralColor);
         }
 
         void Render()
         {
+            // 엔진은 0.05초 걸음으로만 움직이므로, 화면은 앞 걸음과 지금 걸음 사이를 이어 그림 (1배속에서도 끊기지 않게)
+            float a = havePrev ? Mathf.Clamp01(simAcc / MatchReplayEngine.FixedDt) : 1f;
             for (int i = 0; i < 22; i++)
             {
                 var d = engine.dots[i];
-                PlaceMeters(dotRects[i], d.x, d.y, 0f, 30f);   // 내 선수도 같은 크기 (금색 테두리와 "나" 표시로 구분)
+                PlaceMeters(dotRects[i], Mathf.Lerp(prevX[i], d.x, a), Mathf.Lerp(prevY[i], d.y, a), 0f, 30f);   // 내 선수도 같은 크기 (금색 테두리와 "나" 표시로 구분)
             }
             for (int i = 0; i < 11; i++)   // 이름표는 선수 점 바로 아래
             {
                 if (ownLabelRects[i] == null) continue;
                 var d = engine.dots[i];
-                PlacePx(ownLabelRects[i], MeterX(d.x), MeterY(d.y) + 22f, 110f, 18f);
+                PlacePx(ownLabelRects[i], MeterX(Mathf.Lerp(prevX[i], d.x, a)), MeterY(Mathf.Lerp(prevY[i], d.y, a)) + 22f, 110f, 18f);
             }
-            PlaceMeters(ballRect, engine.ballX, engine.ballY, engine.ballZ, 20f);
+            PlaceMeters(ballRect, Mathf.Lerp(prevBX, engine.ballX, a), Mathf.Lerp(prevBY, engine.ballY, a), Mathf.Lerp(prevBZ, engine.ballZ, a), 20f);
             if (youSlot >= 0)
             {
                 var d = engine.dots[youSlot];
-                PlacePx(youLabel, MeterX(d.x), MeterY(d.y) - 24f, 52f, 20f);
+                PlacePx(youLabel, MeterX(Mathf.Lerp(prevX[youSlot], d.x, a)), MeterY(Mathf.Lerp(prevY[youSlot], d.y, a)) - 24f, 52f, 20f);
             }
             if (offLineRect != null)
             {
                 if (engine.OffsideShown != offShown) { offShown = engine.OffsideShown; offStart = Time.realtimeSinceStartup; }
                 bool showOff = Time.realtimeSinceStartup - offStart < 2.4f;
                 offLineRect.gameObject.SetActive(showOff); offMarkRect.gameObject.SetActive(showOff);
+                offDefRect.gameObject.SetActive(showOff && engine.OffsideDefX >= 0f);
                 if (showOff)
                 {
                     float x0 = MeterX(0f), x1 = MeterX(68f);
                     PlacePx(offLineRect, (x0 + x1) / 2f, MeterY(engine.OffsideLineY), Mathf.Abs(x1 - x0), 3f);
-                    PlacePx(offMarkRect, MeterX(engine.OffsideX), MeterY(engine.OffsideY), 14f, 14f);
+                    PlacePx(offMarkRect, MeterX(engine.OffsideX), MeterY(engine.OffsideY), 14f, 14f);   // 패스 순간 받는 선수 자리 (노란 표시)
+                    if (engine.OffsideDefX >= 0f) PlacePx(offDefRect, MeterX(engine.OffsideDefX), MeterY(engine.OffsideDefY), 12f, 12f);
                 }
             }
-            if (callTimer > 0f && !string.IsNullOrEmpty(engine.CallText))
+            if (engine.DeflectId != lastDeflect) { lastDeflect = engine.DeflectId; deflectT = 0f; dfX = engine.DeflectX; dfY = engine.DeflectY; }
+            if (deflectT < .4f)
+            {
+                deflectT += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(deflectT / .4f);
+                PlaceMeters(deflectRect, dfX, dfY, 0f, Mathf.Lerp(18f, 64f, k));
+                deflectImage.color = new Color(1f, .95f, .6f, .85f * (1f - k));
+            }
+            else if (deflectImage.color.a > 0f) deflectImage.color = new Color(1f, .95f, .6f, 0f);
+            if (callTimer > 0f && !string.IsNullOrEmpty(callText))
             {
                 callBox.gameObject.SetActive(true);
-                callLabel.text = engine.CallText;
-                int team = engine.CallTeam;
-                callTeamLabel.text = team == 0 ? ownName + " 공" : team == 1 ? oppName + " 공" : "";
-                callStripe.color = team == 0 ? OurGoalColor : team == 1 ? TheirGoalColor : NeutralColor;
-                // 공 근처, 경기장 안쪽에 (가장자리 공이면 안쪽으로 당김)
-                const float bw = 330f, bh = 78f;
-                float cx = Mathf.Clamp(MeterX(engine.ballX), FieldLeft + bw / 2f + 6f, FieldRight - bw / 2f - 6f);
-                float cy = Mathf.Clamp(MeterY(engine.ballY) - 80f, FieldTop + bh / 2f + 6f, FieldBottom - bh / 2f - 6f);
-                PlacePx(callBox, cx, cy, bw, bh);
+                callLabel.text = callText;
+                callStripe.color = callTeam == 0 ? OurGoalColor : callTeam == 1 ? TheirGoalColor : NeutralColor;
+                // 나타난 순간의 공 근처, 경기장 안쪽에 (가장자리 공이면 안쪽으로 당김). 뜬 뒤에는 그 자리에 머묾 (공·선수를 따라다니지 않음)
+                const float bw = 250f, bh = 46f;
+                if (!callPlaced)
+                {
+                    callPlaced = true;
+                    callX = Mathf.Clamp(MeterX(engine.ballX), FieldLeft + bw / 2f + 6f, FieldRight - bw / 2f - 6f);
+                    callY = Mathf.Clamp(MeterY(engine.ballY) - 60f, FieldTop + bh / 2f + 6f, FieldBottom - bh / 2f - 6f);
+                }
+                PlacePx(callBox, callX, callY, bw, bh);
                 float k = 1.6f - callTimer;                                   // 나타난 뒤 흐른 시간
                 callGroup.alpha = Mathf.Clamp01(callTimer / 0.3f) * Mathf.Clamp01(k / 0.12f);
                 float s = 1f + 0.18f * Mathf.Clamp01(1f - k / 0.15f);         // 처음에 살짝 크게
@@ -535,7 +599,7 @@ namespace MyFootballCareer
             }
             else callBox.gameObject.SetActive(false);
             UpdateStatsLine(Mathf.Clamp01(clock / 90f));
-            clockText.text = Mathf.FloorToInt(Mathf.Min(clock, 90f)) + "'";
+            clockText.text = Minute();
             clockFill.anchorMax = new Vector2(Mathf.Clamp01(clock / 90f), 1f);
         }
 
@@ -600,7 +664,14 @@ namespace MyFootballCareer
         }
 
         // ---------- 사건 ----------
-        string Minute() { return Mathf.FloorToInt(Mathf.Min(clock, 90f)) + "'"; }
+        // 시계 글자: 정규 시간이 지나고도 경기가 이어지면 추가 시간 ("45+1'", "90+2'")
+        string Minute()
+        {
+            int m = Mathf.FloorToInt(Mathf.Min(clock, 90f));
+            float added = engine != null ? engine.AddedMinutes : 0f;
+            if ((m == 45 || m == 90) && added > 0.01f) return m + "+" + Mathf.Max(1, Mathf.CeilToInt(added)) + "'";
+            return m + "'";
+        }
 
         // 경기 기록에 남은 득점자 이름 (없으면 null). 영상과 같은 계산으로 만든 기록이라 순서가 같습니다.
         GoalNote NextNote(bool ours)
@@ -616,6 +687,7 @@ namespace MyFootballCareer
         {
             var note = NextNote(ev.type == ReplayEventType.GoalOurs);
             if (ev.type == ReplayEventType.GoalOurs) goalsFor++; else goalsAgainst++;
+            MarkGoal(ev.type == ReplayEventType.GoalOurs);
             if (ev.type != ReplayEventType.GoalOurs) Crowd.Cheer(.5f);              // 실점: 원정 응원석의 작은 함성
             else if (!ev.youScore && !(ev.youAssist && youSlot >= 0)) Crowd.Cheer(1f);   // 우리 골 (내 골·도움 장면은 장면 속에서)
             bool assistScene = ev.type == ReplayEventType.GoalOurs && !ev.youScore && ev.youAssist && youSlot >= 0;
@@ -641,7 +713,7 @@ namespace MyFootballCareer
                 else
                 {
                     Feed(Minute(), "골! " + who + (ev.youAssist ? "  ← 내 도움" : ""), OurGoalColor);
-                    ShowEvent("골!", Minute() + "  " + who, OurGoalColor, 1.3f);
+                    ShowEvent("골!", Minute() + "  " + who, OurGoalColor, 1.8f, ScoreLine());
                 }
             }
             else
@@ -649,16 +721,16 @@ namespace MyFootballCareer
                 scorePulse = 0.8f; scoreFlash = new Color(1f, .5f, .5f);
                 string who = (note != null ? note.scorer : oppName) + how;
                 Feed(Minute(), "실점  " + oppName + " " + who, TheirGoalColor);
-                ShowEvent("실점", Minute() + "  " + oppName + "  " + who, TheirGoalColor, 1.2f);
+                ShowEvent("실점", Minute() + "  " + who, TheirGoalColor, 1.6f, ScoreLine());
             }
         }
 
         // 득점 장면의 페널티킥 선언 (코너킥·프리킥은 경기장 위 판정 글자만)
         void OnHalfTime()
         {
-            SoundFx.Play(Sfx.Whistle);
-            Feed("45'", "전반 종료 · 진영 교체", NeutralColor);
-            ShowEvent("하프타임", "전반 " + goalsFor + " - " + goalsAgainst + "  ·  진영 교체", NeutralColor, 1.4f);
+            float ha = engine != null ? engine.HalfAddedMinutes : 0f;
+            Feed(ha > 0.01f ? "45+" + Mathf.Max(1, Mathf.CeilToInt(ha)) + "'" : "45'", "전반 종료 · 진영 교체", NeutralColor);
+            ShowEvent("하프타임", "진영 교체", NeutralColor, 2f, ScoreLine());
         }
 
         void OnSetPiece(ReplayEvent ev)
@@ -667,20 +739,14 @@ namespace MyFootballCareer
             bool ours = ev.type == ReplayEventType.GoalOurs;
             SoundFx.Play(Sfx.Whistle, 0.7f);
             Crowd.Cheer(.65f);
-            ShowEvent("페널티킥!", Minute() + "  " + (ours ? ownName : oppName), ours ? OurGoalColor : TheirGoalColor, 1.0f);
-        }
-
-        // 내 패스가 나가는 순간: 도움을 세고 효과음만 (골이 들어가면 도움 장면이 나옴)
-        void OnAssist(ReplayEvent ev)
-        {
-            if (countedAssist != ev) { countedAssist = ev; yourAssists++; }
-            SoundFx.Play(Sfx.Assist, 0.8f);
+            ShowEvent("페널티킥!", Minute() + "  " + (ours ? ownName : oppName), ours ? OurGoalColor : TheirGoalColor, 1.3f);
         }
 
         void OnShot(ReplayEvent ev)
         {
             if (ev.type == ReplayEventType.SaveYou) { OnKeeperSave(ev); return; }
-            Feed(Minute(), ev.saved ? "내 슈팅, 골키퍼 선방" : "내 슈팅, 골문을 벗어남", NeutralColor);
+            if (ev.type != ReplayEventType.ShotYou) return;   // 동료·상대의 빗나간 슈팅은 진행 기록에 남기지 않음 (관중 반응과 선방만)
+            Feed(Minute(), ev.post ? "내 슈팅, 골대 맞고 나옴" : ev.saved ? "내 슈팅, 골키퍼 선방" : "내 슈팅, 골문을 벗어남", NeutralColor);
         }
 
         void OnShotTaken(ReplayEvent ev) { yourShots++; }
@@ -688,10 +754,10 @@ namespace MyFootballCareer
         void OnTackle(ReplayEvent ev)
         {
             yourTackles++;
-            // 경기마다 두 번까지 내 수비 장면: 첫 수비, 그리고 60분 뒤 첫 수비. 나머지는 짧은 카드만
-            bool scene = celebration != null && (defenseShown == 0 || (defenseShown == 1 && clock >= 60f));
-            var kind = DefenseFor(youPosition, clock, yourTackles);
-            Feed(Minute(), DefenseFeed(kind), TackleColor);
+            // 결정적인 태클만 장면으로: 우리 골문 앞 30m 안에서 막았을 때. 나머지는 짧은 카드만
+            bool scene = celebration != null && engine.OurBallDepth < 30f / MatchReplayEngine.L;
+            var kind = ev.defense >= 0 ? (TrainingStageDrills.DefenseScene)ev.defense : DefenseFor(youPosition, clock, yourTackles);   // 실제 경기: 실제로 한 수비
+            Feed(Minute(), playerName + " " + GoalCelebration.DefenseCaption(kind), TackleColor);
             if (scene)
             {
                 defenseShown++;
@@ -706,7 +772,7 @@ namespace MyFootballCareer
             }
             SoundFx.Play(Sfx.Tackle, 0.8f);
             Crowd.Cheer(.55f);
-            ShowEvent("태클!", Minute() + "  공을 빼앗았다", TackleColor, 0.9f);
+            ShowCall(playerName + " · 수비", 0);   // 작은 판정 상자로 (큰 카드 없이)
         }
 
         // 골키퍼인 내 선방: 경기마다 두 번까지 선방 장면 (첫 선방, 그리고 페널티킥 선방은 언제나). 나머지는 짧은 카드만
@@ -716,8 +782,7 @@ namespace MyFootballCareer
             var kind = ev.setPiece == SetPiece.Penalty ? TrainingStageDrills.DefenseScene.PenaltySave
                      : ev.setPiece == SetPiece.Corner ? TrainingStageDrills.DefenseScene.CornerCatch
                      : (Mathf.Abs((int)(clock * 7.3f)) + yourTackles) % 3 == 0 ? TrainingStageDrills.DefenseScene.OneOnOne : TrainingStageDrills.DefenseScene.Save;
-            string feed = kind == TrainingStageDrills.DefenseScene.PenaltySave ? "페널티킥 선방!" : kind == TrainingStageDrills.DefenseScene.CornerCatch ? "코너킥을 잡아냈다!"
-                        : kind == TrainingStageDrills.DefenseScene.OneOnOne ? "1대1 선방!" : "선방! 몸을 날려 막았다";
+            string feed = playerName + " " + GoalCelebration.DefenseCaption(kind);
             Feed(Minute(), feed, TackleColor);
             bool scene = celebration != null && (defenseShown == 0 || kind == TrainingStageDrills.DefenseScene.PenaltySave || (defenseShown == 1 && clock >= 60f));
             if (scene)
@@ -734,7 +799,7 @@ namespace MyFootballCareer
             }
             SoundFx.Play(Sfx.Tackle, 0.8f);
             Crowd.Cheer(.8f);
-            ShowEvent("선방!", Minute() + "  " + feed, TackleColor, 0.9f);
+            ShowEvent(feed, Minute(), TackleColor, 0.9f);
         }
 
         // 수비 장면 종류: 포지션마다 자주 나오는 수비가 다름 (수비수는 블록·걷어내기, 미드필더는 가로채기, 공격수는 전방 압박 태클)
@@ -747,16 +812,6 @@ namespace MyFootballCareer
             return TrainingStageDrills.DefenseScene.Tackle;
         }
 
-        static string DefenseFeed(TrainingStageDrills.DefenseScene k)
-        {
-            switch (k)
-            {
-                case TrainingStageDrills.DefenseScene.Block: return "슈팅 블록! 몸으로 막았다";
-                case TrainingStageDrills.DefenseScene.Clearance: return "골라인 앞에서 걷어냈다!";
-                case TrainingStageDrills.DefenseScene.Interception: return "패스를 가로챘다!";
-                default: return "태클! 공을 빼앗았다";
-            }
-        }
 
         // 골 장면 종류: 세트피스면 그 장면, 헤딩이면 크로스 헤딩, 도움이 있으면 패스 받아 슈팅, 아니면 드리블 돌파
         static TrainingStageDrills.GoalScene SceneFor(ReplayEvent ev)
@@ -808,32 +863,58 @@ namespace MyFootballCareer
             });
         }
 
-        // 사건 카드: 팀 색 띠에 큰 제목과 한 줄 설명. 위에서 톡 떨어지듯 나타났다가 흐려지며 사라집니다.
-        void ShowEvent(string title, string sub, Color color, float seconds)
+        // 사건 카드: 띠가 가운데에서 양옆으로 쫙 펼쳐지고, 제목이 크게 찍히듯 들어온 뒤, 끝에 얇아지며 사라집니다.
+        // score: 점수 줄 (없으면 숨김)
+        void ShowEvent(string title, string sub, Color color, float seconds, string score = null)
         {
             eventTitle.text = title; eventSub.text = sub;
-            eventEdge.color = Color.Lerp(color, Color.white, 0.35f);
-            eventFill.color = new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 0.92f);
+            eventScore.text = score ?? "";
+            eventSub.rectTransform.anchorMin = new Vector2(.06f, string.IsNullOrEmpty(score) ? .1f : .25f);   // 점수가 없으면 설명이 아래로
+            Color line = Color.Lerp(color, Color.white, 0.3f);
+            eventEdge.color = line; eventEdge2.color = line;
+            eventAccentL.color = color; eventAccentR.color = color;
+            eventFill.color = new Color(color.r, color.g, color.b, .28f);
             bannerDur = seconds; bannerT = seconds;
             eventCard.gameObject.SetActive(true);
             UpdateBanner(0f);
         }
+
+        // 시간 막대 위 골 표시: 골이 난 시간에 팀 색 눈금 (막대 위아래로 조금 튀어나옴)
+        void MarkGoal(bool ours)
+        {
+            if (clockBar == null) return;
+            var m = NewRect("GoalMark", clockBar);
+            float x = Mathf.Clamp01(clock / 90f);
+            m.anchorMin = new Vector2(x, 0f); m.anchorMax = new Vector2(x, 1f);
+            m.pivot = new Vector2(.5f, .5f); m.anchoredPosition = Vector2.zero; m.sizeDelta = new Vector2(5f, 10f);
+            var img = m.gameObject.AddComponent<Image>(); img.raycastTarget = false;
+            img.color = ours ? new Color(.45f, .7f, 1f, 1f) : new Color(1f, .45f, .45f, 1f);
+            var ol = m.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0f, 0f, 0f, .85f); ol.effectDistance = new Vector2(1.5f, -1.5f);
+            m.SetAsLastSibling();   // 채워지는 막대보다 앞에
+            // 눈금 아래 골 시간
+            var label = TextNode(Minute().Replace("'", ""), m, 14, TextAnchor.UpperCenter, img.color);
+            var lr = label.rectTransform; lr.anchorMin = new Vector2(.5f, 0f); lr.anchorMax = new Vector2(.5f, 0f); lr.pivot = new Vector2(.5f, 1f);
+            lr.sizeDelta = new Vector2(60f, 18f); lr.anchoredPosition = new Vector2(0f, -1f);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
+        }
+
+        string ScoreLine() { return ownName + "    " + goalsFor + " - " + goalsAgainst + "    " + oppName; }
 
         void UpdateBanner(float dt)
         {
             if (bannerT <= 0f || eventCard == null) return;
             bannerT -= dt;
             if (bannerT <= 0f) { eventCard.gameObject.SetActive(false); return; }
-            float elapsed = bannerDur - bannerT;
-            float k = Mathf.Clamp01(elapsed / 0.2f);
-            float s = 1f + 0.25f * (1f - k);                                  // 처음엔 크게
-            eventCard.localScale = new Vector3(s, s, 1f);
-            eventCard.anchoredPosition = new Vector2(0f, 30f * (1f - k));     // 위에서 내려옴
-            float a = Mathf.Clamp01(bannerT / 0.3f);                          // 끝에 흐려짐
-            SetAlpha(eventEdge, a); SetAlpha(eventFill, a * 0.92f); SetAlpha(eventTitle, a); SetAlpha(eventSub, a);
+            float e = bannerDur - bannerT;
+            float open = Mathf.Clamp01(e / 0.22f); open = 1f - (1f - open) * (1f - open) * (1f - open);   // 펼쳐짐 (빠르게 시작해 부드럽게 멈춤)
+            float close = Mathf.Clamp01(bannerT / 0.25f);                                                // 끝에 얇아짐
+            eventCard.localScale = new Vector3(open, Mathf.Lerp(0.2f, 1f, close), 1f);
+            float punch = Mathf.Clamp01((e - 0.08f) / 0.22f);                                            // 제목: 크게 찍힌 뒤 제자리
+            float ts = 1f + 0.5f * (1f - punch) * (1f - punch);
+            eventTitleRect.localScale = new Vector3(ts, ts, 1f);
+            eventGroup.alpha = Mathf.Clamp01(e / 0.08f) * close;
         }
-
-        static void SetAlpha(Graphic g, float a) { var c = g.color; c.a = a; g.color = c; }
 
         // 진행 기록에 한 줄 추가 (분 배지 색 = 사건 종류)
         void Feed(string minute, string text, Color color)
@@ -888,79 +969,18 @@ namespace MyFootballCareer
             Close();
         }
 
-        // 건너뛴 경기: 남은 시간을 화면·소리 없이 빠르게 진행 (결과는 이미 정해져 있고 장면 순서도 같음)
+        // 건너뛴 경기: 남은 시간을 화면·소리 없이 빠르게 진행 (결과는 이미 계산한 그 경기)
         void FastForward()
         {
             if (engine == null) return;
-            engine.GoalScored = engine.AssistMade = engine.ShotResolved = engine.TackleWon = engine.ShotTaken = null;
-            engine.SetPieceCalled = null; engine.HalfTime = null; engine.YouPassed = null;
+            engine.GoalScored = engine.ShotResolved = engine.TackleWon = engine.ShotTaken = null;
+            engine.SetPieceCalled = null; engine.HalfTime = null; engine.YouPassed = null; engine.Whistle = null;
             engine.TeamPassed = engine.TeamTackled = engine.TeamShot = null; engine.KeeperSaved = null;
-            float c = clock;
-            for (int n = 0; n < 8000 && (c < 90f || engine.Busy); n++)
-            {
-                engine.Step(0.05f, c);
-                c = Mathf.Min(90f, c + 0.05f * MinutesPerSecond / SimSpeed);
-                if (!engine.SecondHalf) c = Mathf.Min(c, 45f);
-            }
-        }
-
-        // 경기 영상에서 센 기록으로 우리 팀 기록과 MVP(두 팀에서 평점이 가장 높은 선수)를 만듭니다.
-        MatchBox BuildBox()
-        {
-            if (engine == null || record == null) return null;
-            var e = engine;
-            int shots = 0, on = 0, pa = 0, pc = 0, ta = 0, tw = 0;
-            for (int i = 0; i < 11; i++) { shots += e.PShotsOn[i] + e.PShotsOff[i]; on += e.PShotsOn[i]; pa += e.PPassAtt[i]; pc += e.PPassComp[i]; ta += e.PTackleAtt[i]; tw += e.PTackleWon[i]; }
-            var box = new MatchBox
-            {
-                statNames = new[] { "슈팅", "유효슈팅", "패스", "태클", "선방" },
-                statValues = new[] { shots.ToString(), on.ToString(), pc + "/" + pa, tw + "/" + ta, e.PSaves[0].ToString() }
-            };
-            int best = -1; float bestR = -1f;
-            for (int i = 0; i < 22; i++)
-            {
-                int team = i < 11 ? 0 : 1, s = i % 11;
-                var names = team == 0 ? OwnNames : OppNames;
-                bool me = team == 0 && s == youSlot && youSlot >= 0;
-                if (!me && (names == null || s >= names.Length || string.IsNullOrEmpty(names[s]))) continue;
-                float r = me && record.rating > 0f ? record.rating : PlayerRating(i);
-                if (r > bestR || (r == bestR && best >= 0 && e.PGoals[i] > e.PGoals[best])) { bestR = r; best = i; }
-            }
-            if (best >= 0)
-            {
-                int team = best < 11 ? 0 : 1, s = best % 11;
-                bool me = team == 0 && s == youSlot && youSlot >= 0;
-                box.mvpName = me ? playerName : (team == 0 ? OwnNames : OppNames)[s];
-                box.mvpOurs = team == 0; box.mvpTeam = team == 0 ? ownName : oppName; box.mvpRating = bestR;
-                var parts = new List<string>();
-                if (e.PGoals[best] > 0) parts.Add(e.PGoals[best] + "골");
-                if (e.PAssists[best] > 0) parts.Add(e.PAssists[best] + "도움");
-                if (e.PSaves[best] > 0) parts.Add("선방 " + e.PSaves[best]);
-                if (e.PTackleWon[best] > 0) parts.Add("태클 " + e.PTackleWon[best]);
-                if (parts.Count == 0 && e.PPassAtt[best] > 0) parts.Add("패스 " + e.PPassComp[best] + "/" + e.PPassAtt[best]);
-                box.mvpLine = string.Join(" · ", parts);
-            }
-            return box;
-        }
-
-        // 경기 영상 속 기록으로 매긴 평점 (6.0 기준, 3~10)
-        float PlayerRating(int i)
-        {
-            var e = engine; var d = e.dots[i];
-            int team = i < 11 ? 0 : 1;
-            int gf = team == 0 ? record.goalsFor : record.goalsAgainst, ga = team == 0 ? record.goalsAgainst : record.goalsFor;
-            float r = 6f + e.PGoals[i] * 1.0f + e.PAssists[i] * 0.7f + e.PShotsOn[i] * 0.2f - e.PShotsOff[i] * 0.05f
-                    + e.PPassComp[i] * 0.04f - (e.PPassAtt[i] - e.PPassComp[i]) * 0.08f
-                    + e.PTackleWon[i] * 0.2f - (e.PTackleAtt[i] - e.PTackleWon[i]) * 0.05f + e.PSaves[i] * 0.4f;
-            r += gf > ga ? 0.4f : gf < ga ? -0.3f : 0f;
-            bool back = d.slot == 0 || d.def.role == SquadRole.DF;
-            if (back) r += ga == 0 ? 0.5f : -(d.slot == 0 ? 0.25f : 0.15f) * Mathf.Max(0, ga - 1);
-            return Mathf.Round(Mathf.Clamp(r, 3f, 10f) * 10f) / 10f;
+            engine.RunToEnd();   // 남은 경기를 그대로 끝까지 (기록은 이미 같은 경기로 계산됨)
         }
 
         void Close()
         {
-            LastBox = BuildBox();
             Active = false;
             if (celebration != null) { celebration.Dispose(); celebration = null; }
             foreach (var obj in kitObjects) if (obj != null) UnityEngine.Object.Destroy(obj);

@@ -13,8 +13,7 @@ namespace MyFootballCareer
         {
             int team = victim.team;
             float x = ballX, y = ballY;
-            if (InBox(team, x, y)) y = DepthY(team, 0.83f);   // 경기 중 파울은 상자 바로 밖 프리킥 (페널티킥은 득점 장면에서만)
-            StartRestart(Restart.FreeKick, team, x, y, false);
+            StartRestart(InBox(team, x, y) ? Restart.Penalty : Restart.FreeKick, team, x, y);   // 상자 안 반칙은 페널티킥
         }
 
         // team이 공격하는 골문 앞 페널티 박스 안인가
@@ -30,9 +29,10 @@ namespace MyFootballCareer
 
         void Call(string text, int team = -1, bool foul = false) { CallText = text; CallTeam = team; CallFoul = foul; CallId++; }
 
-        void StartRestart(Restart kind, int team, float x, float y, bool scripted)
+        void StartRestart(Restart kind, int team, float x, float y)
         {
-            restart = kind; rTeam = team; rScripted = scripted; rDanger = false;
+            restart = kind; rTeam = team; rDanger = false;
+            assistTo = -1;   // 재개 전의 패스는 도움이 아님 (프리킥·페널티킥을 직접 차 넣으면 도움 없음)
             RestartCount[(int)kind]++;
             flying = false; carrier = -1; lastPoss = team; finalPasses = 0; badPass = false;
             counterT[0] = 0f; counterT[1] = 0f;
@@ -51,19 +51,20 @@ namespace MyFootballCareer
             rStage = 0; ballZ = 0f;
             rDeadT = kind == Restart.Kickoff ? 0.3f : (kind == Restart.FreeKick || kind == Restart.Penalty) ? 0.6f : 0.9f;
             float depth = team == 0 ? 1f - rY / L : rY / L;
-            if (kind == Restart.FreeKick) rDanger = scripted || (depth > 0.7f && Mathf.Abs(rX - 34f) < 22f);
+            if (kind == Restart.FreeKick) rDanger = depth > 0.7f && Mathf.Abs(rX - 34f) < 22f;
             rTaker = PickTaker(kind);
+            string note = outNote; outNote = null;
             switch (kind)
             {
                 case Restart.Kickoff: rT = 1.4f; break;
-                case Restart.ThrowIn: rT = 2.6f; Call("스로인", team); break;
-                case Restart.GoalKick: rT = 3f; Call("골킥", team); break;
-                case Restart.Corner: rT = 3.8f; Call("코너킥", team); break;
-                case Restart.Penalty: rT = 4.6f; Call("파울! 페널티킥", team, true); break;
+                case Restart.ThrowIn: rT = 2.6f; Call(WithNote(note, "스로인"), team); break;
+                case Restart.GoalKick: rT = 3f; Call(WithNote(note, "골킥"), team); break;
+                case Restart.Corner: rT = 3.8f; Call(WithNote(note, "코너킥"), team); break;
+                case Restart.Penalty: rT = 4.6f; Call("파울 · 페널티킥", team, true); if (SetPieceCalled != null) SetPieceCalled(new ReplayEvent { minute = clockNow, type = team == 0 ? ReplayEventType.GoalOurs : ReplayEventType.GoalTheirs, setPiece = SetPiece.Penalty }); break;
                 default:
                     rT = rDanger ? 3.6f : 2.6f;
-                    if (offsideCall) { offsideCall = false; Call("오프사이드", team, true); }
-                    else Call(rDanger ? "파울! 골문 앞 프리킥" : "파울 · 프리킥", team, true);
+                    if (offsideCall) { offsideCall = false; Call("오프사이드 · " + Mathf.Max(0.1f, offAhead).ToString("0.0") + "m 앞섬", team, true); }
+                    else Call("파울 · 프리킥", team, true);
                     break;
             }
             PlanRestartSpots(kind);
@@ -76,7 +77,7 @@ namespace MyFootballCareer
             for (int s = 1; s <= 10; s++)
             {
                 int i = Idx(rTeam, s);
-                if (i == YouIdx || i == skip) continue;   // 내 선수는 기록에 없는 슈팅·도움이 생기지 않게 빼고
+                if (i == skip) continue;
                 float score = skill[i] * 100f - DistTo(dots[i], rX, rY) * 0.05f;
                 if (score > bs) { bs = score; best = i; }
             }
@@ -85,8 +86,6 @@ namespace MyFootballCareer
 
         int PickTaker(Restart kind)
         {
-            if (rScripted && script != null)   // 득점 장면: 경기 계획에서 이미 능력치로 키커를 정함 (득점 기록의 이름과 같음)
-                return Idx(rTeam, kind == Restart.Corner && script.assisterSlot >= 0 ? script.assisterSlot : script.scorerSlot);
             if (kind == Restart.Kickoff) return Idx(rTeam, kickSlot[rTeam]);
             if (kind == Restart.GoalKick) return Idx(rTeam, 0);
             if (kind == Restart.Corner) { int k = BestKicker(SkillPass, -1); if (k >= 0) return k; }   // 코너킥: 패스가 가장 좋은 선수
@@ -97,7 +96,6 @@ namespace MyFootballCareer
             for (int s = 1; s <= 10; s++)
             {
                 int i = Idx(rTeam, s); var d = dots[i];
-                if (setKick && i == YouIdx) continue;   // 기록에 없는 슈팅·도움이 생기지 않게
                 float score = DistTo(d, rX, rY);
                 if (setKick)
                 {
@@ -204,8 +202,6 @@ namespace MyFootballCareer
             float extra = corner ? 0f : -1f, spread = corner ? 1f : 1.8f;   // 프리킥: 수비벽을 피해 양옆으로 벌려 섬
             int maxN = corner ? 6 : 5;
             var att = new List<int>();
-            int scorer = rScripted && script != null ? Idx(atk, script.scorerSlot) : -1;
-            if (scorer >= 0 && !rUse[scorer]) { Spot(scorer, 34f + scorerOffset * 0.6f, gY + s * (corner ? 8f : 12f)); att.Add(scorer); }
             foreach (int i in cand)
             {
                 if (att.Count >= maxN) break;
@@ -339,7 +335,8 @@ namespace MyFootballCareer
 
         void ExecuteRestart()
         {
-            var kind = restart; restart = Restart.None; execKind = kind;
+            var kind = restart; restart = Restart.None; execKind = kind; goalKickoff = false;
+            if (kind == Restart.Corner || kind == Restart.FreeKick || kind == Restart.Penalty) setPieceT = 0f;   // 세트피스 뒤 두 번째 공까지는 휘슬을 미룸
             for (int i = 0; i < 22; i++) rUse[i] = false;
             int team = rTeam;
             carrier = rTaker; var c = dots[carrier];
@@ -388,21 +385,19 @@ namespace MyFootballCareer
                     break;
                 case Restart.Corner:
                     // 코너킥 크로스는 강하게 감아 올려 보통 패스보다 빠르게 날아감
-                    if (rScripted && script != null) { StartPass(carrier, Idx(team, script.scorerSlot), 3.5f, CornerSpeed); phase = Phase.Pass; break; }
-                    { var box = BoxMates(team); if (box.Count > 0) StartPass(carrier, box[rng.Next(box.Count)], 3.5f, CornerSpeed); }
+                    { var box = BoxMates(team); if (box.Count > 0) { StartPass(carrier, box[rng.Next(box.Count)], 3.5f, CornerSpeed); cornerBall = flying && fKind == KindPass; } }
                     break;
                 case Restart.Penalty:
-                    if (rScripted && script != null) ShootScript(0.8f);
+                    TakeShot(c, false, 0.8f, SetPiece.Penalty);
                     break;
                 default:   // 프리킥
-                    if (rScripted && script != null) { ShootScript(2.4f); break; }   // 수비벽을 넘겨 감아 차기
                     if (rDanger && rng.NextDouble() < 0.55)
                     {
                         double r = rng.NextDouble();
                         var wall = Nearest(1 - team, rX, rY, 1);
                         if (r < 0.25 && wall.Count > 0)   // 수비벽에 맞음
                         { var w = dots[wall[0]]; StartFlight(w.x, w.y, 0.25f, KindPass, wall[0], 0.8f); }
-                        else StartShot(c, OnTarget(c) ? KindSaved : KindWide, 2.4f);
+                        else TakeShot(c, false, 2.4f, SetPiece.FreeKick);   // 수비벽을 넘겨 감아 차기
                         break;
                     }
                     if (rDanger) { var box = BoxMates(team); if (box.Count > 0) { StartPass(carrier, box[rng.Next(box.Count)], 3.2f); break; } }
@@ -415,7 +410,7 @@ namespace MyFootballCareer
         List<int> BoxMates(int team)
         {
             var box = new List<int>();
-            for (int s = 1; s <= 10; s++) { int i = Idx(team, s); if (i != carrier && i != YouIdx && InBox(team, dots[i].x, dots[i].y)) box.Add(i); }
+            for (int s = 1; s <= 10; s++) { int i = Idx(team, s); if (i != carrier && InBox(team, dots[i].x, dots[i].y)) box.Add(i); }
             return box;
         }
     }

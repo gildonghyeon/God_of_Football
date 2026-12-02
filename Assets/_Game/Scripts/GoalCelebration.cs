@@ -329,9 +329,9 @@ namespace MyFootballCareer
             {
                 case TrainingStageDrills.GoalScene.Penalty: return "페널티킥!";
                 case TrainingStageDrills.GoalScene.FreeKick: return "프리킥!";
-                case TrainingStageDrills.GoalScene.Corner: return "코너킥!";
-                case TrainingStageDrills.GoalScene.Cross: return "크로스!";
-                case TrainingStageDrills.GoalScene.Pass: return "패스를 받아 슈팅!";
+                case TrainingStageDrills.GoalScene.Corner: return "코너킥을 받아 슛!";
+                case TrainingStageDrills.GoalScene.Cross: return "크로스를 받아 슛!";
+                case TrainingStageDrills.GoalScene.Pass: return "패스를 받아 슛!";
                 case TrainingStageDrills.GoalScene.LongShot: return "중거리 슛!";
                 default: return "드리블 돌파!";
             }
@@ -351,18 +351,19 @@ namespace MyFootballCareer
             }
         }
 
-        static string DefenseCaption(TrainingStageDrills.DefenseScene d)
+        // 수비 장면 글자: 이름 뒤에 붙음 ("이소현 슈팅 블록!"). 경기 진행 기록·카드도 같은 글자
+        public static string DefenseCaption(TrainingStageDrills.DefenseScene d)
         {
             switch (d)
             {
-                case TrainingStageDrills.DefenseScene.Block: return "슈팅을 몸으로 막는다!";
-                case TrainingStageDrills.DefenseScene.Clearance: return "골문 앞 위기!";
-                case TrainingStageDrills.DefenseScene.Interception: return "패스 길을 읽었다!";
-                case TrainingStageDrills.DefenseScene.Save: return "골문 구석으로 향하는 슈팅!";
-                case TrainingStageDrills.DefenseScene.PenaltySave: return "페널티킥! 끝까지 기다린다";
-                case TrainingStageDrills.DefenseScene.CornerCatch: return "코너킥! 크로스가 올라온다";
-                case TrainingStageDrills.DefenseScene.OneOnOne: return "1대1 위기!";
-                default: return "상대 돌파를 막는다!";
+                case TrainingStageDrills.DefenseScene.Block: return "슈팅 블록!";
+                case TrainingStageDrills.DefenseScene.Clearance: return "골라인 걷어내기!";
+                case TrainingStageDrills.DefenseScene.Interception: return "가로채기!";
+                case TrainingStageDrills.DefenseScene.Save: return "다이빙 선방!";
+                case TrainingStageDrills.DefenseScene.PenaltySave: return "페널티킥 선방!";
+                case TrainingStageDrills.DefenseScene.CornerCatch: return "코너킥 캐칭!";
+                case TrainingStageDrills.DefenseScene.OneOnOne: return "1대1 선방!";
+                default: return "태클!";
             }
         }
 
@@ -387,7 +388,7 @@ namespace MyFootballCareer
             {
                 case TrainingStageDrills.GoalScene.Cross: return "크로스!";
                 case TrainingStageDrills.GoalScene.Corner: return "코너킥!";
-                case TrainingStageDrills.GoalScene.LongShot: return "슈팅 자리로 내준 패스!";
+                case TrainingStageDrills.GoalScene.LongShot: return "패스!";
                 case TrainingStageDrills.GoalScene.KeeperKick: return "롱킥 한 방으로 역습!";
                 case TrainingStageDrills.GoalScene.KeeperRoll: return "빠른 배급으로 역습!";
                 default: return "스루 패스!";

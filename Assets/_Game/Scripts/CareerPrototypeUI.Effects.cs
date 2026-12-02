@@ -20,7 +20,6 @@ namespace MyFootballCareer
         public int ReplaySeasonAssists = -1;                  // 다음 경기 영상 전까지의 시즌 도움 수
         public int ReplayOwnKit, ReplayOppKit;                // 다음 경기 영상의 두 팀 유니폼 (PlayerLook.Kits 번호)
         public string[] ReplayOwnNames, ReplayOppNames;        // 다음 경기 영상의 두 팀 주전 이름 (MVP)
-        public float[][] ReplayOwnSkills, ReplayOppSkills;      // 다음 경기 영상의 두 팀 선수 능력치 (자리 순서)
         public string[] ReplayOwnLabels;                      // 다음 경기 영상의 우리 팀 이름표 (나만의 팀)
         public int ReplayYouKit;                              // 내 선수 유니폼 (골키퍼 유니폼일 수 있음)
         public int CreationKit;                               // 새 선수 만들기 미리보기의 유니폼 (시작 팀)
@@ -33,7 +32,6 @@ namespace MyFootballCareer
                 matchView.SeasonAssistsBefore = ReplaySeasonAssists; ReplaySeasonAssists = -1;
                 matchView.OwnKit = ReplayOwnKit; matchView.OppKit = ReplayOppKit; matchView.YouKit = ReplayYouKit; matchView.TeamMode = ReplayTeamMode;
                 matchView.OwnLabels = ReplayOwnLabels; ReplayOwnLabels = null;
-                matchView.OwnSkills = ReplayOwnSkills; matchView.OppSkills = ReplayOppSkills; ReplayOwnSkills = ReplayOppSkills = null;
                 matchView.OwnNames = ReplayOwnNames; matchView.OppNames = ReplayOppNames; ReplayOwnNames = ReplayOppNames = null;
             }
             if (matchView == null || !matchView.Show(safeRoot, record, player, ownTeamName, settings.attributeCap, onFinished, ownTactic ?? ReplayOwnTactic, oppTactic ?? ReplayOppTactic))
@@ -42,7 +40,37 @@ namespace MyFootballCareer
             }
         }
 
-        public void SetStatus(string message) { if (status != null) status.text = message; }
+        public void SetStatus(string message)
+        {
+            if (status == null) return;
+            status.text = message;
+            if (status == stripText) PopStrip(message);
+        }
+
+        // 아래 알림 띠 ("저장했습니다." 등): 탭 막대 위로 잠깐 올라왔다가 내려가며 사라짐
+        CanvasGroup stripGroup;
+        float stripT = -1f;
+        const float StripIn = 0.2f, StripHold = 1.5f, StripOut = 0.3f;   // 올라오고 머물고 내려가는 데 모두 2초
+        void PopStrip(string message) { stripT = string.IsNullOrEmpty(message) ? -1f : 0f; TickStrip(0f); }
+
+        void TickStrip(float dt)
+        {
+            if (statusStrip == null) return;
+            if (stripGroup == null) { stripGroup = statusStrip.gameObject.AddComponent<CanvasGroup>(); stripGroup.blocksRaycasts = false; stripGroup.interactable = false; }
+            float show = 0f;
+            if (stripT >= 0f)
+            {
+                stripT += dt;
+                if (stripT < StripIn) show = stripT / StripIn;
+                else if (stripT < StripIn + StripHold) show = 1f;
+                else if (stripT < StripIn + StripHold + StripOut) show = 1f - (stripT - StripIn - StripHold) / StripOut;
+                else stripT = -1f;
+            }
+            float ease = 1f - (1f - show) * (1f - show);
+            stripGroup.alpha = ease;
+            float y = TabHeight - StatusHeight * 0.6f * (1f - ease);   // 아래(탭 막대 쪽)에서 올라옴
+            statusStrip.offsetMin = new Vector2(0, y); statusStrip.offsetMax = new Vector2(0, y + StatusHeight);
+        }
 
         // 시즌 끝 트로피 수여 연출. 다 보면 done을 부릅니다.
         public void ShowTrophyCeremony(List<TrophyRecord> trophies, string heading, Action done)
@@ -53,9 +81,17 @@ namespace MyFootballCareer
         }
 
         // 돌아왔을 때의 보상 창: 받은 노력 포인트가 0부터 올라가는 숫자로 보이고, COLLECT로 닫습니다.
+        // 경기 영상·시상식·다른 창이 떠 있으면 미뤘다가, 끝난 뒤 화면이 비면 보여 줌 (포인트는 이미 받음)
+        OfflineResult pendingOffline;
         public void ShowOfflineReward(OfflineResult r)
         {
             if (r == null || !r.Granted) return;
+            if (IsMatchPlaying || overlay != null || (ceremony != null && ceremony.Active))
+            {
+                if (pendingOffline == null) pendingOffline = r;
+                else { pendingOffline.AwaySeconds += r.AwaySeconds; pendingOffline.CreditedSeconds += r.CreditedSeconds; pendingOffline.Points += r.Points; pendingOffline.Total = r.Total; pendingOffline.Capped |= r.Capped; }
+                return;
+            }
             float rate = r.CreditedSeconds > 0f ? r.Points / r.CreditedSeconds : 0f;
             var inner = BuildDialog("다시 오셨군요!", "자리를 비운 시간 " + IdleRewardSystem.FormatDuration(r.AwaySeconds) + "\n그동안 선수는 계속 훈련했습니다.", 70f);
             var caption = TextNode("얻은 노력 포인트", inner, 22); caption.alignment = TextAnchor.MiddleCenter; caption.color = PixelTheme.TextDim; Height(caption.gameObject, 30);

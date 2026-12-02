@@ -69,6 +69,7 @@ namespace MyFootballCareer
             PixelButton("팀관리/전술", () => { if (OnClubTeam != null) OnClubTeam(); }, Parent, 72f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);   // 선수단 기록과 1군·전술 관리를 한 화면에서
             currentParent = Section(content, "순위표 · " + v.division, true);
             ClubModeScreen.Table(Parent, font, v);
+            PixelButton("이번 시즌 전적 보기", () => ShowClubResults(v), Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
             PixelButton("팀 선수단 보기", () => { if (OnOpenSquads != null) OnOpenSquads(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
             if (v.leaders != null)   // 우리 팀 선수들끼리의 개인 순위 (선수 키우기 개인 순위와 같은 모양)
             {
@@ -133,6 +134,26 @@ namespace MyFootballCareer
             viewport.offsetMax = Vector2.zero;
             content.anchoredPosition = Vector2.zero;
         }
+
+        // 이번 시즌 전적 창: 치른 경기 전부 (최근 경기부터). 승·무·패, 홈/원정, 상대, 점수, 우리 팀 득점자
+        void ShowClubResults(ClubModeView v)
+        {
+            var inner = BuildDialog("시즌 " + v.season + " 전적", v.w + "승 " + v.d + "무 " + v.l + "패  ·  득점 " + v.gf + "  ·  실점 " + v.ga, 34f, 20);
+            if (v.results.Count == 0) { var t = TextNode("아직 치른 경기가 없습니다.", inner, 20); t.alignment = TextAnchor.MiddleCenter; t.color = PixelTheme.TextDim; Height(t.gameObject, 50); }
+            for (int i = 0; i < v.results.Count; i++)
+            {
+                var row = ClubModeScreen.ResultRow(inner, font, v.results[i], i);
+                int idx = v.results[i].index;
+                var bg = row.GetComponent<Image>(); bg.raycastTarget = true;
+                var btn = row.gameObject.AddComponent<Button>(); btn.targetGraphic = bg;
+                var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f, 1f); cb.fadeDuration = .05f; btn.colors = cb;
+                btn.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (OnClubResult != null) OnClubResult(idx); });   // 그 경기의 결과 창
+            }
+            PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+        }
+
+        // 경기 결과 창을 닫으면 전적 창으로 돌아옴
+        public void ReopenClubResults() { if (lastClubView != null) ShowClubResults(lastClubView); }
 
         // 시즌별 트로피 창: 한 번에 한 시즌, ◀ ▶로 앞뒤 시즌 (index 0이 가장 최근 시즌)
         void ShowTrophySeasons(List<TrophyRecord> list, int index)
