@@ -220,11 +220,14 @@ namespace MyFootballCareer
             // MATCH: 시즌, 경기, 순위표
             matchPage = new MatchPageView(font);
             matchPage.OnBestEleven = ShowBestEleven;
-            currentParent = Section(pages[1], "시즌", true);
+            currentParent = Section(pages[1], "", true);
+            var seasonHead = NewRect("SeasonHead", Parent); Height(seasonHead.gameObject, 44);   // 왼쪽 '시즌', 오른쪽 위 경기 체력
+            var seasonTitle = TextNode("시즌", seasonHead, 26); Stretch(seasonTitle.rectTransform); seasonTitle.color = PixelTheme.Accent;
+            staminaText = TextNode("", seasonHead, 18); Stretch(staminaText.rectTransform);
+            staminaText.alignment = TextAnchor.MiddleRight; staminaText.lineSpacing = .9f;
             matchPage.BuildNext(Parent);
-            var play = PixelButton("다음 경기", () => onPlayMatch(), Parent, 84f);   // 나만의 팀의 경기 시작 버튼과 같은 높이
+            var play = PixelButton("다음 경기", () => onPlayMatch(), Parent, 68f);   // 친선 경기 버튼과 같은 높이
             playLabel = play.GetComponentInChildren<Text>(); playButton = play;
-            staminaText = Label("", 21, 40); staminaText.alignment = TextAnchor.MiddleCenter;   // 경기 체력 ■■■□□
             // 시즌이 끝나고 이적 제안이 들어왔으면: 알림과 '이적 제안 확인하기' (커리어 탭의 이적 제안으로)
             offerNotice = Label("", 21, 40); offerNotice.color = PixelTheme.Accent; offerNotice.alignment = TextAnchor.MiddleCenter;
             offerButton = PixelButton("이적 제안 확인하기", () => OpenTransferOffers(), Parent, 68f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge).gameObject;

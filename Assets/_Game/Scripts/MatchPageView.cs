@@ -103,13 +103,13 @@ namespace MyFootballCareer
             Clear(nextRoot);
             if (v.done)
             {
-                Height(nextRoot, 128);
+                Height(nextRoot, 144);
                 Text(nextRoot, v.header, 16, PixelTheme.TextDim, 0f, .78f, 1f, .97f, TextAnchor.MiddleCenter);
                 Text(nextRoot, v.doneTitle, 28, PixelTheme.Accent, 0f, .5f, 1f, .78f, TextAnchor.MiddleCenter);
                 Fit(Text(nextRoot, v.doneBody, 17, PixelTheme.Text, .03f, .04f, .97f, .5f, TextAnchor.MiddleCenter), 11);
                 return;
             }
-            Height(nextRoot, 132);
+            Height(nextRoot, 150);
             Text(nextRoot, "다음 경기", 16, PixelTheme.Accent, .03f, .8f, .5f, .97f, TextAnchor.MiddleLeft);
             Text(nextRoot, v.header, 16, PixelTheme.TextDim, .3f, .8f, .97f, .97f, TextAnchor.MiddleRight);
             Fit(Text(nextRoot, v.own, 22, PixelTheme.Text, .02f, .4f, .43f, .78f, TextAnchor.MiddleRight), 13);

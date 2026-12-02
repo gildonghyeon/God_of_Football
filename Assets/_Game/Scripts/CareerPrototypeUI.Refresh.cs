@@ -60,14 +60,13 @@ namespace MyFootballCareer
         public void SetStamina(int have, int max, string next, bool canPlay)
         {
             if (staminaText == null) return;
-            var sb = new System.Text.StringBuilder("경기 체력  ");
+            var sb = new System.Text.StringBuilder("경기 체력 ");
             for (int i = 0; i < max; i++) sb.Append(i < have ? "<color=#FFD23F>■</color>" : "<color=#4A5570>■</color>");
-            sb.Append("  ").Append(have).Append('/').Append(max).Append("\n<size=17><color=#9AA6C0>").Append(next).Append("</color></size>");
+            sb.Append(" ").Append(have).Append('/').Append(max).Append("\n<size=14><color=#9AA6C0>").Append(next).Append("</color></size>");
             string text = sb.ToString();
             if (text == lastStamina) return;
             lastStamina = text;
             staminaText.text = text;
-            staminaText.GetComponent<LayoutElement>().preferredHeight = 58f;
             if (playButton != null) ((Image)playButton.targetGraphic).color = canPlay ? PixelTheme.ButtonFill : PixelTheme.QuietFill;
         }
 
