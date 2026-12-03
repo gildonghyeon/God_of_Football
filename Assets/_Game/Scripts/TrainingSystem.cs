@@ -39,12 +39,12 @@ namespace MyFootballCareer
 
         public float DivisionMultiplier => training.DivisionMultiplier(save.season != null ? save.season.division : 0);
 
-        // 초당 노력 포인트: 기본 × 증가량 업그레이드 × 리그 보너스(뛰는 부) × 훈련장 × 환생 보너스
+        // 초당 노력 포인트: 기본 × 증가량 업그레이드 × 리그 보너스(뛰는 부) × 훈련장
         public static float PerSecond(SaveData save, TrainingSettings training)
         {
             float division = training.DivisionMultiplier(save.season != null ? save.season.division : 0);
             return training.effortPerSecond * training.RateMultiplier(save.effortRateLevel) * division
-                 * FacilitySystem.EffortMultiplier(save, training) * RebirthSystem.TrainingMultiplier(save);
+                 * FacilitySystem.EffortMultiplier(save, training);
         }
 
         // ---------- 친선 경기 보상 ----------

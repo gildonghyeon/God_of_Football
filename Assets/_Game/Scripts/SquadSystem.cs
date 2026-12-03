@@ -368,7 +368,7 @@ namespace MyFootballCareer
             {
                 var team = ms.FindTeam(squad.teamId);
                 if (team == null || squad.teamId == ClubSystem.ClubId) continue;   // 나만의 팀(은퇴 선수)은 나이를 먹지 않음
-                var rng = new System.Random(StableHash(squad.teamId) ^ (save.squadSeason * 7919) ^ save.rebirthCount);
+                var rng = new System.Random(StableHash(squad.teamId) ^ (save.squadSeason * 7919) ^ save.retireCount);
                 float target = team.requiredRating + 5f;   // 팀 수준 (주전 평균 정도)
                 for (int i = 0; i < squad.players.Count; i++)
                 {

@@ -54,7 +54,7 @@ namespace MyFootballCareer
             save.dailyDate = today;
             save.dailyBonusClaimed = false;
             save.dailyMissions.Clear();
-            var rng = new System.Random(int.Parse(today) * 31 + save.rebirthCount);
+            var rng = new System.Random(int.Parse(today) * 31 + save.retireCount);
             foreach (var group in Groups)
             {
                 var pick = group[rng.Next(group.Length)];

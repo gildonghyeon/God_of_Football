@@ -72,7 +72,6 @@ namespace MyFootballCareer
             if (data.teamId == null || data.season == null || data.season.matches == null || data.seasonHistory == null) return false;
             if (data.season.nextMatchIndex < 0 || data.season.nextMatchIndex > data.season.matches.Count) return false;
             if (data.offers == null || data.transfers == null || data.pendingTeamId == null || data.careers == null) return false;
-            if (data.rebirthCount < 0 || float.IsNaN(data.rebirthBonusPercent) || float.IsInfinity(data.rebirthBonusPercent) || data.rebirthBonusPercent < 0) return false;
             return true;
         }
 
@@ -114,7 +113,7 @@ namespace MyFootballCareer
             }
             if (data.version == 6)
             {
-                data.version = 7;   // 환생 횟수·영구 보너스·커리어 기록 추가
+                data.version = 7;   // 커리어 기록 추가 (예전의 환생 값은 지금은 쓰지 않음)
                 upgraded = true;
             }
             if (data.version == 7)

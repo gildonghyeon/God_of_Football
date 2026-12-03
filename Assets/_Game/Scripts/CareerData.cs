@@ -8,7 +8,7 @@ namespace MyFootballCareer
     public enum AttributeKind { Shooting, Passing, Dribbling, Defending, Stamina, Goalkeeping }   // Goalkeeping: 골키퍼의 다이빙·위치 선정 등을 합친 'GK 능력'
     public enum TrophyKind { LeagueTitle, Promotion, TopScorer, TopAssists, TopDefender, BestEleven, PlayerOfTheYear }
 
-    // 받은 트로피 하나. 환생해도 지우지 않습니다.
+    // 받은 트로피 하나. 은퇴해도 지우지 않습니다.
     [Serializable] public class TrophyRecord
     {
         public TrophyKind kind;
@@ -66,8 +66,8 @@ namespace MyFootballCareer
     [Serializable] public class SecureValues
     {
         public long money;
-        public float effortPoints, rebirthBonusPercent;
-        public int effortRateLevel, weeklyWage, rebirthCount;
+        public float effortPoints;
+        public int effortRateLevel, weeklyWage;
         public float[] attributes = new float[0];   // AttributeKind 순서
     }
 
@@ -76,8 +76,8 @@ namespace MyFootballCareer
     {
         [Serializable] public class LegacyPlayer { public float shooting, passing, dribbling, defending, stamina, goalkeeping; }
         public long money;
-        public float effortPoints, rebirthBonusPercent;
-        public int effortRateLevel, weeklyWage, rebirthCount;
+        public float effortPoints;
+        public int effortRateLevel, weeklyWage;
         public LegacyPlayer player;
     }
 
@@ -87,21 +87,21 @@ namespace MyFootballCareer
         public SecureValues secure = new SecureValues();
         public long clockMark;              // 지금까지 본 가장 늦은 시각 (GameClock: 시계를 되돌려 보상을 다시 받지 못하게)
         public float clockBehindSeconds;    // 시계가 과거인 채로 플레이한 시간
-        GuardedLong gMoney; GuardedFloat gEffort, gBonus; GuardedInt gRate, gWage, gRebirth;
+        GuardedLong gMoney; GuardedFloat gEffort; GuardedInt gRate, gWage;
 
         // 파일에 쓰기 직전: 가려 둔 값을 secure로
         public void PackSecure()
         {
-            secure = new SecureValues { money = money, effortPoints = effortPoints, rebirthBonusPercent = rebirthBonusPercent,
-                                        effortRateLevel = effortRateLevel, weeklyWage = weeklyWage, rebirthCount = rebirthCount };
+            secure = new SecureValues { money = money, effortPoints = effortPoints,
+                                        effortRateLevel = effortRateLevel, weeklyWage = weeklyWage };
             if (player != null) secure.attributes = new[] { player.shooting, player.passing, player.dribbling, player.defending, player.stamina, player.goalkeeping };
         }
         // 파일에서 읽은 직후: secure의 값을 가려 둔 곳으로
         public void UnpackSecure()
         {
             if (secure == null) secure = new SecureValues();
-            money = secure.money; effortPoints = secure.effortPoints; rebirthBonusPercent = secure.rebirthBonusPercent;
-            effortRateLevel = secure.effortRateLevel; weeklyWage = secure.weeklyWage; rebirthCount = secure.rebirthCount;
+            money = secure.money; effortPoints = secure.effortPoints;
+            effortRateLevel = secure.effortRateLevel; weeklyWage = secure.weeklyWage;
             var a = secure.attributes;
             if (player != null && a != null && a.Length >= 6)
             { player.shooting = a[0]; player.passing = a[1]; player.dribbling = a[2]; player.defending = a[3]; player.stamina = a[4]; player.goalkeeping = a[5]; }
@@ -111,8 +111,8 @@ namespace MyFootballCareer
         public void UnpackLegacy(LegacyValues v)
         {
             if (v == null) return;
-            money = v.money; effortPoints = v.effortPoints; rebirthBonusPercent = v.rebirthBonusPercent;
-            effortRateLevel = v.effortRateLevel; weeklyWage = v.weeklyWage; rebirthCount = v.rebirthCount;
+            money = v.money; effortPoints = v.effortPoints;
+            effortRateLevel = v.effortRateLevel; weeklyWage = v.weeklyWage;
             if (player != null && v.player != null)
             {
                 player.shooting = v.player.shooting; player.passing = v.player.passing; player.dribbling = v.player.dribbling;
@@ -142,16 +142,14 @@ namespace MyFootballCareer
         public string pendingTeamId = "";                                // 다음 시즌에 합류하기로 한 팀
         public bool transferDecided;                                     // 이번 제안에 대한 선택(이적 또는 잔류)을 확정했는지. 확정하면 바꿀 수 없음
         public List<TransferRecord> transfers = new List<TransferRecord>();
-        public int rebirthCount { get { return gRebirth.Value; } set { gRebirth.Value = value; } }
-        public float rebirthBonusPercent { get { return gBonus.Value; } set { gBonus.Value = value; } }   // 영구 보너스: 훈련 성장 속도 증가율(%)
-        public List<CareerSummary> careers = new List<CareerSummary>();    // 환생 전에 마친 커리어 기록
+        public List<CareerSummary> careers = new List<CareerSummary>();    // 지난 커리어 기록 (은퇴로 마친 커리어)
         public List<TeamDivision> league = new List<TeamDivision>();       // 지금 각 팀이 속한 부 (승강제로 바뀜)
         public int leagueSeason;                                           // 승강을 마지막으로 반영한 시즌 번호
         public long money { get { return gMoney.Value; } set { gMoney.Value = value; } }                   // 가진 돈
         public int weeklyWage { get { return gWage.Value; } set { gWage.Value = value; } }                                             // 지금 계약의 주급 (경기 한 번에 1주치)
         public List<int> facilityLevels = new List<int>();                 // 시설 레벨 (FacilityKind 순서)
         public List<int> failStacks = new List<int>();                     // 능력치별 연속 실패 횟수 (강화 천장, AttributeKind 순서)
-        public List<TrophyRecord> trophies = new List<TrophyRecord>();     // 받은 트로피 (환생해도 남음)
+        public List<TrophyRecord> trophies = new List<TrophyRecord>();     // 받은 트로피 (은퇴해도 남음)
         public int awardsSeason;                                           // 시상을 마친 시즌 번호
         public List<string> awardLines = new List<string>();               // 그 시즌 시상 결과 안내
         public string dailyDate = "";                                      // 일일 미션을 뽑은 날짜 (yyyyMMdd, 현지)
@@ -159,14 +157,14 @@ namespace MyFootballCareer
         public bool dailyBonusClaimed;                                     // 오늘 미션 보너스를 받았는지
         public int attendanceCount;                                        // 지금까지 출석한 날 수 (7일마다 보상 순환)
         public string attendanceLastDate = "";                             // 마지막 출석 날짜 (yyyyMMdd, 현지)
-        public List<TeamSquad> squads = new List<TeamSquad>();             // 모든 팀의 선수단 (환생해도 이어짐)
+        public List<TeamSquad> squads = new List<TeamSquad>();             // 모든 팀의 선수단 (은퇴해도 이어짐)
         public int squadSeason;                                            // 선수단이 나이를 먹은 횟수
         public int nextSquadPlayerId;                                      // 새 선수 번호
         public int multiTrainingLevel;                                     // v11의 동시 훈련 레벨 (변환할 때 돈으로 돌려줌)
         public List<string> extraTrainingIds = new List<string>();         // v11의 함께 하던 훈련 (지금은 쓰지 않음)
         public bool noActivePlayer;                                        // 은퇴한 뒤 아직 새 선수를 만들지 않음 (player는 은퇴한 선수 그대로, 쓰지 않음)
         public bool teamMode;                                              // 나만의 팀 모드의 저장 (내 선수 없이 팀으로 경기)
-        public int retireCount;                                            // 은퇴한 횟수 (환생처럼 커리어를 끝냄)
+        public int retireCount;                                            // 은퇴한 횟수 (커리어를 끝냄)
         public List<RetiredPlayer> legends = new List<RetiredPlayer>();    // 내가 키운 선수 (은퇴한 선수들)
         public bool secretLegendsClaimed;                                  // 숨은 보상(은퇴 선수 5명)을 받았는지 (한 번만)
         public bool hasClub;                                               // 나만의 팀을 창단했는지
@@ -262,13 +260,12 @@ namespace MyFootballCareer
         public string fromTeamName, toTeamName;
     }
 
-    // 환생해도 유지되는 한 커리어의 대표 기록
+    // 끝난 커리어 하나의 대표 기록
     [Serializable] public class CareerSummary
     {
         public int careerNumber, seasons, goals, assists;
         public int bestPosition;            // 최고 순위 (0이면 기록 없음). bestDivision에서의 순위
         public int bestDivision;            // 가장 높이 올라간 부 (0이면 기록 없음)
-        public float bonusGainedPercent;    // 이 환생으로 얻은 영구 보너스(%)
-        public string teamName;             // 환생 직전 소속 팀
+        public string teamName;             // 마지막 소속 팀
     }
 }

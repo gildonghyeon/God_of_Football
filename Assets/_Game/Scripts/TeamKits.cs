@@ -133,6 +133,25 @@ namespace MyFootballCareer
             Kit("보라·금색 줄무늬", KitPattern.Stripes, Purple, Gold, 5, Black, Purple, Gold),
             Solid("회색·분홍 장식", Grey, Grey, Grey, Pink),
             Kit("하늘·남색 후프", KitPattern.Hoops, Sky, Navy, 5, Navy, Sky, None),
+            // 9~ : 프리미어리그·라리가·세리에 A의 유명한 유니폼 색과 무늬를 참고 (뒤에 붙여 예전에 고른 번호는 그대로)
+            Solid("빨강·흰색 하의 (잉글랜드풍)", Red, White, Red, None),
+            Solid("하늘색·흰색 하의 (잉글랜드풍)", Sky, White, Sky, Navy),
+            Solid("로열 블루·흰색 하의 (잉글랜드풍)", Royal, White, White, None),
+            Kit("흑백 세로줄 (잉글랜드풍)", KitPattern.Stripes, Black, White, 4, Black, Black, None),
+            Solid("클라렛·하늘 장식 (잉글랜드풍)", Claret, White, Sky, Sky),
+            Kit("파랑·흰색 후프 (잉글랜드풍)", KitPattern.Hoops, Royal, White, 5, White, White, None),
+            Solid("올 화이트 (스페인풍)", White, White, White, Gold),
+            Kit("파랑·자주 줄무늬 (스페인풍)", KitPattern.Stripes, BlauBlue, BlauRed, 5, Navy, Navy, Gold),
+            Kit("빨강·흰색 줄무늬·남색 하의 (스페인풍)", KitPattern.Stripes, Red, White, 4, Navy, Red, None),
+            Kit("초록·흰색 줄무늬 (스페인풍)", KitPattern.Stripes, Green, White, 4, White, Green, None),
+            Solid("올 옐로 (스페인풍)", Yellow, Yellow, Yellow, Royal),
+            Kit("파랑·흰색 줄무늬 (스페인풍)", KitPattern.Stripes, Royal, White, 4, White, White, None),
+            Kit("파랑·검정 줄무늬 (이탈리아풍)", KitPattern.Stripes, Royal, Black, 3, Black, Black, Gold),
+            Kit("빨강·검정 줄무늬 (이탈리아풍)", KitPattern.Stripes, Red, Black, 4, White, Black, None),
+            Kit("흑백 줄무늬·흰색 하의 (이탈리아풍)", KitPattern.Stripes, Black, White, 4, White, White, Gold),
+            Solid("아주리 블루 (이탈리아풍)", new Color32(84, 166, 228, 255), White, new Color32(84, 166, 228, 255), None),
+            Solid("보라 (이탈리아풍)", Purple, White, Purple, None),
+            Solid("버건디·주황 장식 (이탈리아풍)", new Color32(140, 26, 44, 255), White, new Color32(140, 26, 44, 255), Orange),
         };
         public static int ClubDesignCount { get { return ClubDesigns.Length; } }
         public static string ClubDesignName(int i) { return ClubDesigns[Mathf.Clamp(i, 0, ClubDesigns.Length - 1)].name; }

@@ -34,14 +34,14 @@ namespace MyFootballCareer.Tests
             return new SaveData
             {
                 player = new PlayerData { playerName = "Tester", shooting = 63, passing = 42, dribbling = 48, defending = 19, stamina = 40, goalkeeping = 10 },
-                money = 10500, effortPoints = 87810f, effortRateLevel = 15, weeklyWage = 2640, rebirthCount = 2, rebirthBonusPercent = 12.5f
+                money = 10500, effortPoints = 87810f, effortRateLevel = 15, weeklyWage = 2640
             };
         }
 
         static void Check(SaveData d)
         {
             Assert.AreEqual(10500, d.money); Assert.AreEqual(87810f, d.effortPoints); Assert.AreEqual(15, d.effortRateLevel);
-            Assert.AreEqual(2640, d.weeklyWage); Assert.AreEqual(2, d.rebirthCount); Assert.AreEqual(12.5f, d.rebirthBonusPercent);
+            Assert.AreEqual(2640, d.weeklyWage);
             Assert.AreEqual(63f, d.player.shooting); Assert.AreEqual(42f, d.player.passing); Assert.AreEqual(48f, d.player.dribbling);
             Assert.AreEqual(19f, d.player.defending); Assert.AreEqual(40f, d.player.stamina); Assert.AreEqual(10f, d.player.goalkeeping);
         }
@@ -63,7 +63,7 @@ namespace MyFootballCareer.Tests
         {
             var s = new CareerSaveSystem(Name);
             string json = JsonUtility.ToJson(NewData());   // secure를 채우지 않은 모습 + 예전 이름의 값들
-            json = json.Replace("\"version\":21", "\"version\":20,\"money\":10500,\"effortPoints\":87810.0,\"effortRateLevel\":15,\"weeklyWage\":2640,\"rebirthCount\":2,\"rebirthBonusPercent\":12.5");
+            json = json.Replace("\"version\":21", "\"version\":20,\"money\":10500,\"effortPoints\":87810.0,\"effortRateLevel\":15,\"weeklyWage\":2640");
             json = json.Replace("\"playerName\":\"Tester\"", "\"playerName\":\"Tester\",\"shooting\":63.0,\"passing\":42.0,\"dribbling\":48.0,\"defending\":19.0,\"stamina\":40.0,\"goalkeeping\":10.0");
             File.WriteAllText(s.FilePath, json);
             Assert.IsTrue(s.TryLoad(out var d, out string m), m);

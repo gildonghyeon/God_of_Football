@@ -21,8 +21,8 @@ namespace MyFootballCareer
         public static readonly Color QuietEdge = new Color(.33f, .40f, .55f, 1);
         public static readonly Color AccentFill = new Color(.48f, .38f, .10f, 1);
         public static readonly Color Accent = new Color(.98f, .80f, .28f, 1);
-        public static readonly Color RebirthFill = new Color(.42f, .24f, .52f, 1);
-        public static readonly Color RebirthEdge = new Color(.78f, .55f, .90f, 1);
+        public static readonly Color PurpleFill = new Color(.42f, .24f, .52f, 1);
+        public static readonly Color PurpleEdge = new Color(.78f, .55f, .90f, 1);
         public static readonly Color DangerFill = new Color(.45f, .16f, .16f, 1);
         public static readonly Color DangerEdge = new Color(.92f, .45f, .45f, 1);
         public static readonly Color TabActive = new Color(.20f, .45f, .75f, 1);

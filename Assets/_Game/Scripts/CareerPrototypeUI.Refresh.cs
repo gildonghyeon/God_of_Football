@@ -94,12 +94,12 @@ namespace MyFootballCareer
 
         public void SetTrophies(string text) { if (trophyText != null) SetLines(trophyText, text, 2); }
 
-        // 커리어 탭 카드 (프로필, 트로피, 시즌 기록, 환생 조건)
+        // 커리어 탭 카드 (프로필, 트로피, 시즌 기록, 은퇴, 내가 키운 선수)
         public void SetCareer(CareerPageData data)
         {
             if (careerPage != null) careerPage.Set(data);
             if (data == null) return;
-            if (retireFill != null) retireFill.color = data.canRetire ? PixelTheme.RebirthFill : PixelTheme.QuietFill;
+            if (retireFill != null) retireFill.color = data.canRetire ? PixelTheme.PurpleFill : PixelTheme.QuietFill;
             if (clubSquadButton != null && clubSquadButton.activeSelf != data.clubActive) clubSquadButton.SetActive(data.clubActive);
         }
     }

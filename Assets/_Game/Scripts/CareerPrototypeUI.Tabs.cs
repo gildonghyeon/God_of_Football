@@ -280,10 +280,5 @@ namespace MyFootballCareer
             ((Image)facilityButtons[index].targetGraphic).color = affordable ? PixelTheme.AccentFill : PixelTheme.QuietFill;
         }
 
-        public void SetRebirth(string text, bool available)
-        {
-            if (rebirthText != null) SetLines(rebirthText, text, 4);
-            if (rebirthFill != null) rebirthFill.color = available ? PixelTheme.RebirthFill : PixelTheme.QuietFill;
-        }
     }
 }

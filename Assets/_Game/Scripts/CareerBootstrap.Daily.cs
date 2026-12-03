@@ -160,16 +160,11 @@ namespace MyFootballCareer
             ui.RefreshTraining(current.player, training);
         }
 
-        void RefreshRebirthUI()
-        {
-            ui.SetRebirth(RebirthSystem.DescribeStatus(current, rebirthSettings), RebirthSystem.CanRebirth(current, rebirthSettings));
-            RefreshCareerUI();
-        }
-
-        // 커리어 탭 카드: 프로필, 트로피 룸, 시즌 기록, 환생 조건 (바뀐 게 없으면 화면은 그대로)
+        // 커리어 탭 카드: 프로필, 트로피 룸, 시즌 기록, 은퇴 선수 (바뀐 게 없으면 화면은 그대로)
         void RefreshCareerUI()
         {
             if (current == null || current.player == null || current.season == null) return;
+            FixGiftLooks();
             var team = matchSettings.FindTeam(current.teamId);
             var d = new CareerPageData
             {
@@ -179,9 +174,6 @@ namespace MyFootballCareer
                 season = current.season.seasonNumber, career = ClubSystem.CareerNumber(current),
                 money = current.money, pay = FacilitySystem.MatchPay(current, matchSettings),
                 agentPercent = Mathf.RoundToInt((FacilitySystem.WageMultiplier(current, matchSettings) - 1f) * 100f), wage = current.weeklyWage,
-                rebirthCount = current.rebirthCount, bonus = current.rebirthBonusPercent, speed = RebirthSystem.TrainingMultiplier(current),
-                canRebirth = RebirthSystem.CanRebirth(current, rebirthSettings),
-                conditions = RebirthSystem.Conditions(current, rebirthSettings),
                 canRetire = ClubSystem.CanRetire(current), legendNeed = ClubSystem.FoundLegends,
                 hasClub = club != null, clubActive = club != null
             };

@@ -31,14 +31,6 @@ namespace MyFootballCareer
         public string note;               // 부가 처음 생길 때의 안내
     }
 
-    // 환생 확인 팝업에 보여 줄 데이터
-    public class RebirthPreviewData
-    {
-        public float gain, total, speedBefore, speedAfter;
-        public int keepPercent; public bool capped;
-        public string[] reset, keep;
-    }
-
     // 글자만 늘어놓던 팝업을 카드 모양으로 보여 줍니다: 큰 숫자 머리, 배지, 숫자 타일, 줄 목록.
     public static class PopupCards
     {
@@ -123,23 +115,6 @@ namespace MyFootballCareer
             if (!string.IsNullOrEmpty(d.note)) Note(p, f, d.note, PixelTheme.TextDim);
         }
 
-        public static void RebirthPreview(Transform p, Font f, RebirthPreviewData d)
-        {
-            Hero(p, f, "이번 환생으로 얻는 보너스", "+" + d.gain.ToString("0.#") + "%", PixelTheme.RebirthEdge,
-                 d.capped ? "보너스가 상한에 도달했습니다" : "누적 보너스 +" + d.total.ToString("0.#") + "%");
-            Change(p, f, "노력 포인트 속도", "x" + d.speedBefore.ToString("0.00"), "x" + d.speedAfter.ToString("0.00"), UpText);
-            Chips(p, f, "초기화", d.reset, DownFill, DownText);
-            if (d.keepPercent > 0) Note(p, f, "능력치는 오른 만큼의 " + d.keepPercent + "%를 남깁니다", PixelTheme.TextDim, 16, 24);
-            Chips(p, f, "유지", d.keep, UpFill, UpText);
-        }
-
-        public static void RebirthDone(Transform p, Font f, int count, float gain, float total, float speed)
-        {
-            Hero(p, f, "새 커리어가 시작됩니다", "환생 " + count + "회", PixelTheme.RebirthEdge, "");
-            Tiles(p, f, new[] { ("이번 보너스", "+" + gain.ToString("0.#") + "%", 1), ("누적 보너스", "+" + total.ToString("0.#") + "%", 0),
-                                ("노력 속도", "x" + speed.ToString("0.00"), 2) });
-        }
-
         // 한 선수의 커리어: 포지션·평점, 통산 기록, 트로피, 거쳐 간 팀, 시즌별 기록
         public static void CareerRecord(Transform p, Font f, CareerRecordView v, string top)
         {
@@ -195,7 +170,7 @@ namespace MyFootballCareer
             Note(p, f, "내가 키운 선수 " + (legends + 1) + "명이 됩니다", PixelTheme.Text);
             Note(p, f, need > 0 ? "은퇴 선수는 나만의 팀 모드의 선수가 됩니다" : "나만의 팀 모드에서 무료로 영입할 수 있습니다", PixelTheme.TextDim, 15);
             Note(p, f, "새 선수를 만들어 처음부터 시작합니다.", PixelTheme.Text);
-            Note(p, f, "환생 보너스 · 트로피 · 리그 상황은 그대로", PixelTheme.TextDim, 15);
+            Note(p, f, "트로피 · 리그 상황은 그대로", PixelTheme.TextDim, 15);
             if (need > 0)
                 Note(p, f, legends + 1 >= need ? "나만의 팀을 창단할 수 있게 됩니다!" : "나만의 팀 창단까지 " + (need - legends - 1) + "명 더", PixelTheme.Accent, 15);
         }

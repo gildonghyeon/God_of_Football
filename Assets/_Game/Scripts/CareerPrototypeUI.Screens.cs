@@ -215,7 +215,6 @@ namespace MyFootballCareer
                 facilityButtons[i] = PixelButton("", () => { if (OnBuyFacility != null) OnBuyFacility(index); }, Parent, 112f);
                 facilityButtons[i].GetComponentInChildren<Text>().fontSize = 20;
             }
-            Label("환생하면 시설은 초기화됩니다.", 20, 30).color = PixelTheme.TextDim;
 
             // MATCH: 시즌, 경기, 순위표
             matchPage = new MatchPageView(font);
@@ -230,7 +229,7 @@ namespace MyFootballCareer
             playLabel = play.GetComponentInChildren<Text>(); playButton = play;
             // 시즌이 끝나고 이적 제안이 들어왔으면: 알림과 '이적 제안 확인하기' (커리어 탭의 이적 제안으로)
             offerNotice = Label("", 21, 40); offerNotice.color = PixelTheme.Accent; offerNotice.alignment = TextAnchor.MiddleCenter;
-            offerButton = PixelButton("이적 제안 확인하기", () => OpenTransferOffers(), Parent, 68f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge).gameObject;
+            offerButton = PixelButton("이적 제안 확인하기", () => OpenTransferOffers(), Parent, 68f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).gameObject;
             offerNotice.gameObject.SetActive(false); offerButton.SetActive(false);
             matchPage.BuildResult(Parent);
             currentParent = Section(pages[1], "친선 경기", true);
@@ -244,7 +243,7 @@ namespace MyFootballCareer
             currentParent = Section(pages[1], "개인 순위", true);
             matchPage.BuildLeaders(Parent);
 
-            // CAREER: 선수 프로필, 이적 제안, 트로피 룸, 시즌 기록, 환생 (카드와 표로 보여 줌)
+            // CAREER: 선수 프로필, 이적 제안, 트로피 룸, 시즌 기록, 은퇴, 내가 키운 선수 (카드와 표로 보여 줌)
             careerPage = new CareerPageView(font);
             careerPage.OnLegend = n => { if (OnShowLegend != null) OnShowLegend(n); };
             currentParent = Section(pages[3], "", true);
@@ -266,14 +265,12 @@ namespace MyFootballCareer
             careerPage.BuildTrophies(Parent);
             currentParent = Section(pages[3], "시즌 기록", true);
             careerPage.BuildHistory(Parent);
-            currentParent = Section(pages[3], "환생", true);
-            careerPage.BuildRebirth(Parent);
-            var rebirth = PixelButton("환생하기", () => onRebirth(), Parent, 72f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);
-            rebirthFill = (Image)rebirth.targetGraphic;
             currentParent = Section(pages[3], "은퇴", true);
             careerPage.BuildRetire(Parent);
             var retire = PixelButton("은퇴하기", () => { if (OnRetire != null) OnRetire(); }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             retireFill = (Image)retire.targetGraphic;
+            currentParent = Section(pages[3], "내가 키운 선수 · 나만의 팀", true);   // 은퇴 선수 목록 (누르면 커리어 기록)
+            careerPage.BuildLegends(Parent);
 
             // 미션: 출석 보상, 일일 미션
             currentParent = Section(pages[2], "출석 보상", true);

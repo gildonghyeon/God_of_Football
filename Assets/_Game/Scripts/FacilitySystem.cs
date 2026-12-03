@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace MyFootballCareer
 {
-    // 돈으로 레벨을 올리는 시설. 환생하면 돈과 함께 처음으로 돌아갑니다.
+    // 돈으로 레벨을 올리는 시설. 은퇴하면 돈과 함께 처음으로 돌아갑니다.
     //  Training Ground : 노력 포인트 초당 획득량 증가
     //  Personal Coach  : 능력치 강화 비용 할인
     //  Agent           : 받는 주급 증가 + 시즌 성적 점수(이적 제안) 보너스

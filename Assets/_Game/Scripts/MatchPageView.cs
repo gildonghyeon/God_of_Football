@@ -275,10 +275,10 @@ namespace MyFootballCareer
             if (lBest == null) return;
             Height(NewRect("Space", leadersRoot), 8);
             var edge = NewRect("BestElevenButton", leadersRoot);
-            edge.gameObject.AddComponent<Image>().color = PixelTheme.RebirthEdge;
+            edge.gameObject.AddComponent<Image>().color = PixelTheme.PurpleEdge;
             Height(edge, 64);
             var fill = NewRect("Fill", edge); fill.anchorMin = Vector2.zero; fill.anchorMax = Vector2.one; fill.offsetMin = new Vector2(3, 3); fill.offsetMax = new Vector2(-3, -3);
-            var fi = fill.gameObject.AddComponent<Image>(); fi.color = PixelTheme.RebirthFill;
+            var fi = fill.gameObject.AddComponent<Image>(); fi.color = PixelTheme.PurpleFill;
             var bb = edge.gameObject.AddComponent<Button>(); bb.targetGraphic = fi;
             var best = lBest;
             bb.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (OnBestEleven != null) OnBestEleven(best); });

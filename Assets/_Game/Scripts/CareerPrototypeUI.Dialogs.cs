@@ -99,7 +99,7 @@ namespace MyFootballCareer
             var body = NewRect("CardBody", inner);
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 8);
             build(body, font);
-            PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);
+            PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
             PixelButton("취소", () => CloseDialog(), inner, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
@@ -187,7 +187,7 @@ namespace MyFootballCareer
         public void ShowConfirm(string title, string body, float bodyHeight, string yesLabel, Action onYes)
         {
             var inner = BuildDialog(title, body, bodyHeight);
-            PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);
+            PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
             PixelButton("취소", () => CloseDialog(), inner, 76f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
     }

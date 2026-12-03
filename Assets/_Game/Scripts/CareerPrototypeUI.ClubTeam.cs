@@ -60,8 +60,8 @@ namespace MyFootballCareer
             var tacticRow = NewRect("TacticRow", Parent); Height(tacticRow.gameObject, 60);
             var th = tacticRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             th.spacing = 8; th.childControlWidth = true; th.childControlHeight = true; th.childForceExpandWidth = true; th.childForceExpandHeight = true;
-            PixelButton(TacticSystem.FormationName(v.formation) + "  ▾", () => ShowFormationPicker(v), tacticRow, 60f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge).GetComponentInChildren<Text>().fontSize = 24;
-            PixelButton(TacticSystem.StyleName(v.style) + "  ▾", () => ShowStylePicker(v), tacticRow, 60f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge).GetComponentInChildren<Text>().fontSize = 24;
+            PixelButton(TacticSystem.FormationName(v.formation) + "  ▾", () => ShowFormationPicker(v), tacticRow, 60f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 24;
+            PixelButton(TacticSystem.StyleName(v.style) + "  ▾", () => ShowStylePicker(v), tacticRow, 60f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 24;
             HintBar(v.selected == int.MinValue ? 0 : v.selected2 == int.MinValue ? 1 : 2);
             // 포메이션 그림 (선수단 창과 같은 그림, 점을 눌러도 고를 수 있음)
             var pv = new SquadView { layout = TacticSystem.Layout(v.formation) };
@@ -120,7 +120,7 @@ namespace MyFootballCareer
             else                // 두 명: 비교·교체
             {
                 PixelButton("비교", () => { if (OnClubCompare != null) OnClubCompare(); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
-                PixelButton("교체", () => { if (OnClubSwap != null) OnClubSwap(); }, row, 0f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge).GetComponentInChildren<Text>().fontSize = 22;
+                PixelButton("교체", () => { if (OnClubSwap != null) OnClubSwap(); }, row, 0f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 22;
             }
             PixelButton("취소", () => { if (OnClubClearSelection != null) OnClubClearSelection(); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
             viewport.offsetMin = new Vector2(0, SelectionBarHeight);   // 내용이 막대에 가리지 않게
@@ -142,7 +142,7 @@ namespace MyFootballCareer
             {
                 var item = it;
                 bool sel = on(item);
-                var b = PixelButton(label(item), () => pick(item), row, 0f, sel ? PixelTheme.RebirthFill : PixelTheme.QuietFill, sel ? PixelTheme.RebirthEdge : PixelTheme.QuietEdge);
+                var b = PixelButton(label(item), () => pick(item), row, 0f, sel ? PixelTheme.PurpleFill : PixelTheme.QuietFill, sel ? PixelTheme.PurpleEdge : PixelTheme.QuietEdge);
                 var t = b.GetComponentInChildren<Text>(); t.fontSize = 18; t.color = sel ? PixelTheme.Accent : PixelTheme.Text;
             }
         }

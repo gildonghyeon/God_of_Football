@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace MyFootballCareer
 {
-    // 게임 흐름: 환생, 이적, 리그·친선 경기
+    // 게임 흐름: 이적, 리그·친선 경기
     public partial class CareerBootstrap
     {
         // 경기 영상용: 한 팀 1군 11명의 세부 능력치 (포메이션 자리 순서). 나만의 팀은 1군 명단, 다른 팀은 선수단의 주전
@@ -34,26 +34,6 @@ namespace MyFootballCareer
             var n = new string[xi.Length];
             for (int i = 0; i < xi.Length; i++) n[i] = xi[i] != null ? xi[i].name : null;
             return n;
-        }
-
-        void Rebirth()
-        {
-            if (blocked || current == null) return;
-            if (!RebirthSystem.CanRebirth(current, rebirthSettings)) { ui.SetStatus("아직 환생 조건을 채우지 못했습니다."); return; }
-            var preview = RebirthSystem.PreviewView(current, settings, rebirthSettings);
-            ui.ShowCardsConfirm("환생할까요?", (body, font) => PopupCards.RebirthPreview(body, font, preview), "환생", DoRebirth);
-        }
-
-        void DoRebirth()
-        {
-            if (blocked || current == null || !RebirthSystem.CanRebirth(current, rebirthSettings)) return;
-            RebirthSystem.Perform(current, settings, rebirthSettings, matchSettings);
-            saves.TrySave(current, out _);
-            StartPlayer("환생 완료.", false);   // 새 커리어 화면으로 다시 만듭니다.
-            int count = current.rebirthCount;
-            float total = current.rebirthBonusPercent, speed = RebirthSystem.TrainingMultiplier(current);
-            float gain = current.careers.Count > 0 ? current.careers[current.careers.Count - 1].bonusGainedPercent : 0f;
-            ui.ShowCards("환생 완료", (body, font) => PopupCards.RebirthDone(body, font, count, gain, total, speed));
         }
 
         // 이적 제안을 고르면 한 번 더 묻고, 확정하면 저장합니다. 확정한 뒤에는 바꿀 수 없습니다.

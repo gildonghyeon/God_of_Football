@@ -355,7 +355,7 @@ namespace MyFootballCareer
             return ms.WeeklyWage(ms.FindTeam(teamId), DivisionOf(save, ms, teamId), PlayerRating(save, ms, career));
         }
 
-        // 계약이 없으면(새 선수, 예전 저장, 환생 직후) 지금 팀과 능력치로 주급을 정합니다.
+        // 계약이 없으면(새 선수, 예전 저장) 지금 팀과 능력치로 주급을 정합니다.
         public static void EnsureContract(SaveData save, MatchSettings ms, CareerSettings career)
         {
             if (save.weeklyWage <= 0) save.weeklyWage = WageFor(save, ms, career, save.teamId);

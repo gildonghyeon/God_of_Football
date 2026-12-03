@@ -72,8 +72,14 @@ namespace MyFootballCareer
         public static int LegendCount(SaveData s) { return s != null && s.legends != null ? s.legends.Count : 0; }
         public static bool CanFound(SaveData career) { return career != null && !career.hasClub && LegendCount(career) >= FoundLegends; }
 
-        // 몇 번째 커리어인지 (환생과 은퇴 모두 커리어를 끝냄)
-        public static int CareerNumber(SaveData s) { return s.rebirthCount + s.retireCount + 1; }
+        // 몇 번째 커리어인지
+        // (예전 저장의 커리어 기록 수·은퇴 횟수, 직접 키운 은퇴 선수 번호 중 가장 큰 것의 다음. 깜짝 선물 선수 9001번~는 제외)
+        public static int CareerNumber(SaveData s)
+        {
+            int n = Mathf.Max(s.careers != null ? s.careers.Count : 0, s.retireCount);
+            if (s.legends != null) foreach (var lg in s.legends) if (lg.careerNumber < 9000) n = Mathf.Max(n, lg.careerNumber);
+            return n + 1;
+        }
 
         // ---------- 은퇴 ----------
         public static bool CanRetire(SaveData s) { return s != null && SeasonSystem.IsComplete(s); }
@@ -94,7 +100,7 @@ namespace MyFootballCareer
                 lastTeam = SeasonSystem.TeamName(save, ms), seasons = done.Count, age = 18 + done.Count,
                 history = done
             };
-            var summary = new CareerSummary { careerNumber = careerNo, seasons = done.Count, teamName = lg.lastTeam, bonusGainedPercent = 0f };
+            var summary = new CareerSummary { careerNumber = careerNo, seasons = done.Count, teamName = lg.lastTeam };
             foreach (var s in done)
             {
                 lg.goals += s.playerGoals; lg.assists += s.playerAssists; lg.apps += s.appearances;
@@ -112,7 +118,7 @@ namespace MyFootballCareer
             save.careers.Add(summary);
             save.retireCount++;
 
-            // 커리어 정리: 선수·시즌·돈·시설은 처음부터, 리그 상황과 환생 보너스·트로피·내가 키운 선수는 그대로
+            // 커리어 정리: 선수·시즌·돈·시설은 처음부터, 리그 상황과 트로피·내가 키운 선수는 그대로
             save.noActivePlayer = true;
             save.trainingId = ""; save.trainingCarrySeconds = 0f;
             save.teamId = "";

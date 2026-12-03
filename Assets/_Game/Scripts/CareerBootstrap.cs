@@ -7,7 +7,6 @@ namespace MyFootballCareer
         [SerializeField] CareerSettings settings;
         [SerializeField] TrainingSettings trainingSettings;
         [SerializeField] MatchSettings matchSettings;
-        [SerializeField] RebirthSettings rebirthSettings;
         [Tooltip("Optional font with Korean glyphs. Blank uses the built-in prototype font.")]
         [SerializeField] Font uiFont;
         CareerSaveSystem saves;
@@ -18,7 +17,6 @@ namespace MyFootballCareer
         bool temporarySettings;
         bool temporaryTraining;
         bool temporaryMatch;
-        bool temporaryRebirth;
         bool clonedMatch;      // 실행 중 팀 목록(나만의 팀)을 바꾸므로 설정의 복사본을 씁니다
         bool retiring;         // 은퇴 후 새 선수 만들기 화면
         // 나만의 팀 모드: 따로 저장되는 팀·리그 (선수 키우기와 다른 모드)
@@ -48,17 +46,11 @@ namespace MyFootballCareer
                 temporaryMatch = true;
                 Debug.LogWarning("Match Settings is not assigned on GameRoot. Using temporary default values.");
             }
-            if (rebirthSettings == null)
-            {
-                rebirthSettings = ScriptableObject.CreateInstance<RebirthSettings>();
-                temporaryRebirth = true;
-                Debug.LogWarning("Rebirth Settings is not assigned on GameRoot. Using temporary default values.");
-            }
             if (!temporaryMatch) { matchSettings = Instantiate(matchSettings); clonedMatch = true; }   // 원본 설정 파일은 바꾸지 않음
             GameClock.Sync();
             saves = new CareerSaveSystem();
             ui = gameObject.AddComponent<CareerPrototypeUI>();
-            ui.Initialize(uiFont, settings, trainingSettings, Create, Save, UpgradeAttribute, PlayMatch, ChooseOffer, StayWithTeam, Rebirth);
+            ui.Initialize(uiFont, settings, trainingSettings, Create, Save, UpgradeAttribute, PlayMatch, ChooseOffer, StayWithTeam);
             ui.OnRetry = RetryLoad;
             ui.OnRestoreBackup = RestoreBackup;
             ui.OnStartNew = StartNewGame;
@@ -173,7 +165,7 @@ namespace MyFootballCareer
         void ResetSave()
         {
             if (blocked || current == null) return;
-            ui.ShowConfirm("선수 키우기를 초기화할까요?", "지금 선수와 진행 상황은 지우지 않고 옆으로 옮겨 두고, 새 선수로 처음부터 시작합니다. 환생 보너스는 남지 않습니다.\n나만의 팀과 은퇴한 선수들은 그대로 남습니다.", 230f, "초기화", DoResetSave);
+            ui.ShowConfirm("선수 키우기를 초기화할까요?", "지금 선수와 진행 상황은 지우지 않고 옆으로 옮겨 두고, 새 선수로 처음부터 시작합니다.\n나만의 팀과 은퇴한 선수들은 그대로 남습니다.", 230f, "초기화", DoResetSave);
         }
 
         List<RetiredPlayer> carryLegends; int carryRetireCount;   // 선수 키우기 초기화 뒤 새 선수에게 넘길 은퇴 선수
@@ -231,7 +223,6 @@ namespace MyFootballCareer
                 if (!saves.TrySave(current, out string saveMessage)) message = saveMessage;   // 보상과 새 기준 시각을 바로 저장
                 else if (offline.ClockRewound) message = "기기 시계가 뒤로 돌아가 오프라인 보상이 없습니다.";
             }
-            ui.TrainingMultiplier = RebirthSystem.TrainingMultiplier(current);
             ui.ShowPlayer(current.player, message);
             ui.RefreshTraining(current.player, training);
             RefreshSeasonUI();
@@ -270,7 +261,7 @@ namespace MyFootballCareer
             ui.SetTransfer(current.offers, current.pendingTeamId, team != null ? team.displayName : current.teamId, SeasonSystem.DescribeOffers(current),
                            SeasonSystem.TransferDecided(current));
             RefreshMoneyUI();
-            RefreshRebirthUI();
+            RefreshCareerUI();
             RefreshFriendlyUI();
             RefreshStaminaUI();
         }
@@ -351,7 +342,7 @@ namespace MyFootballCareer
             ui.SetStatus(r.Outcome == UpgradeOutcome.Fail ? Ko.Attr(kind) + " 강화 실패." : Ko.Attr(kind) + " +" + (r.After - r.Before).ToString("0") + "!");
             ui.RefreshTraining(current.player, training);   // 새 값을 먼저 그린 뒤 연출
             ui.ShowUpgradeResult(r);
-            RefreshRebirthUI();
+            RefreshCareerUI();
         }
 
         // 노력 포인트로 노력 포인트 증가량을 올립니다.

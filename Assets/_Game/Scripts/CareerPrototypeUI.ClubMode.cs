@@ -28,7 +28,7 @@ namespace MyFootballCareer
             ClubModeScreen.ModeCard(Parent, font, "나만의 팀", v.hasClub ? v.clubName : "창단 전", v.hasClub ? v.clubLine
                 : "은퇴 선수 " + Mathf.Min(v.legends, v.legendNeed) + " / " + v.legendNeed + "명" + (v.legends >= v.legendNeed ? " · 창단할 수 있습니다!" : " · 모이면 창단"), null, v.hasClub ? v.clubKit : 0, v.hasClub);
             if (v.hasClub) PixelButton("나만의 팀 시작", () => { if (OnPickClub != null) OnPickClub(); }, Parent, 84f);
-            else if (v.legends >= v.legendNeed) PixelButton("나만의 팀 만들기", () => ShowFoundDialog(), Parent, 84f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);   // 나만의 팀이 없을 때 여기서 창단
+            else if (v.legends >= v.legendNeed) PixelButton("나만의 팀 만들기", () => ShowFoundDialog(), Parent, 84f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);   // 나만의 팀이 없을 때 여기서 창단
             else
             {
                 var locked = PixelButton("나만의 팀 만들기 · 은퇴 선수 " + v.legends + "/" + v.legendNeed, () => SetStatus("은퇴 선수 " + v.legendNeed + "명이 모이면 나만의 팀을 만들 수 있습니다."), Parent, 84f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
@@ -66,7 +66,7 @@ namespace MyFootballCareer
             currentParent = Section(content, "다음 경기", true);
             ClubModeScreen.Next(Parent, font, v, v.nextOpponentId != null ? (Action)(() => { if (OnShowSquad != null) OnShowSquad(v.nextOpponentId); }) : null);
             PixelButton(v.complete ? "다음 시즌 시작" : "경기 시작", () => { if (OnClubPlay != null) OnClubPlay(); }, Parent, 84f);
-            PixelButton("팀관리/전술", () => { if (OnClubTeam != null) OnClubTeam(); }, Parent, 72f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);   // 선수단 기록과 1군·전술 관리를 한 화면에서
+            PixelButton("팀관리/전술", () => { if (OnClubTeam != null) OnClubTeam(); }, Parent, 72f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);   // 선수단 기록과 1군·전술 관리를 한 화면에서
             currentParent = Section(content, "순위표 · " + v.division, true);
             ClubModeScreen.Table(Parent, font, v);
             PixelButton("이번 시즌 전적 보기", () => ShowClubResults(v), Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
@@ -92,7 +92,7 @@ namespace MyFootballCareer
                 var lg = v.free[i];
                 var row = ClubModeScreen.FreeRow(Parent, font, lg, i);
                 int careerNo = lg.careerNumber;
-                var b = PixelButton("영입", () => { if (OnClubSign != null) OnClubSign(careerNo); }, row, 0f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);
+                var b = PixelButton("영입", () => { if (OnClubSign != null) OnClubSign(careerNo); }, row, 0f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
                 var br = (RectTransform)b.transform;
                 var le = b.GetComponent<LayoutElement>(); if (le != null) le.ignoreLayout = true;
                 br.anchorMin = new Vector2(.72f, .14f); br.anchorMax = new Vector2(.98f, .86f); br.offsetMin = br.offsetMax = Vector2.zero;
@@ -243,12 +243,26 @@ namespace MyFootballCareer
             var kitRow = NewRect("KitRow", inner); Height(kitRow.gameObject, 130);
             kitRow.gameObject.AddComponent<Image>().color = PixelTheme.BarBack;
             var kitImage = TeamKits.PreviewImage(kitRow, TeamKits.ClubPreview(kit), .38f, .04f, .62f, .96f);
-            Button kitButton = null, formationButton = null, styleButton = null;
-            kitButton = PixelButton("유니폼: " + TeamKits.ClubDesignName(kit), () => {
-                kit = (kit + 1) % TeamKits.ClubDesignCount;
-                kitButton.GetComponentInChildren<Text>().text = "유니폼: " + TeamKits.ClubDesignName(kit);
+            Button formationButton = null, styleButton = null;
+            // 유니폼: ◀ 이름 (번호/개수) ▶ 로 앞뒤로 넘겨 고름
+            var kitNav = NewRect("KitNav", inner); Height(kitNav.gameObject, 64);
+            var kh = kitNav.gameObject.AddComponent<HorizontalLayoutGroup>();
+            kh.spacing = 8; kh.childControlWidth = true; kh.childControlHeight = true; kh.childForceExpandWidth = false; kh.childForceExpandHeight = true;
+            Text kitLabel = null;
+            Action<int> pickKit = step =>
+            {
+                kit = (kit + step + TeamKits.ClubDesignCount) % TeamKits.ClubDesignCount;
+                kitLabel.text = TeamKits.ClubDesignName(kit) + "  (" + (kit + 1) + "/" + TeamKits.ClubDesignCount + ")";
                 if (kitImage != null) kitImage.sprite = TeamKits.Preview(TeamKits.ClubPreview(kit));
-            }, inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            };
+            var prevKit = PixelButton("◀", () => pickKit(-1), kitNav, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            var mid = NewRect("KitName", kitNav); mid.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            mid.gameObject.AddComponent<Image>().color = PixelTheme.QuietFill;
+            kitLabel = TextNode("", mid, 20); kitLabel.alignment = TextAnchor.MiddleCenter; Stretch(kitLabel.rectTransform);
+            kitLabel.resizeTextForBestFit = true; kitLabel.resizeTextMinSize = 12; kitLabel.resizeTextMaxSize = 20;   // 긴 이름은 작게
+            var nextKit = PixelButton("▶", () => pickKit(1), kitNav, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            foreach (var b in new[] { prevKit, nextKit }) { var le = b.GetComponent<LayoutElement>() ?? b.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 90f; le.flexibleWidth = 0f; }
+            pickKit(0);
             formationButton = PixelButton("포메이션: " + TacticSystem.FormationName(formation), () => {
                 formation = (Formation)(((int)formation + 1) % System.Enum.GetValues(typeof(Formation)).Length);
                 formationButton.GetComponentInChildren<Text>().text = "포메이션: " + TacticSystem.FormationName(formation);
@@ -262,7 +276,7 @@ namespace MyFootballCareer
                 if (name.Length == 0) name = "Legends FC";
                 CloseDialog();
                 if (OnFoundClub != null) OnFoundClub(name, kit, formation, style);
-            }, inner, 76f, PixelTheme.RebirthFill, PixelTheme.RebirthEdge);
+            }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
             PixelButton("취소", () => CloseDialog(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 

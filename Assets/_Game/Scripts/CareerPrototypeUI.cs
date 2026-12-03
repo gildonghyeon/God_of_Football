@@ -19,7 +19,7 @@ namespace MyFootballCareer
         CareerSettings settings;
         TrainingSettings trainingSettings;
         Action<string, Position, Trait, int, int, int, int> onCreate;   // 이름, 포지션, 특성, 머리색, 피부색, 유니폼, 축구화
-        Action onSave, onPlayMatch, onStay, onRebirth;
+        Action onSave, onPlayMatch, onStay;
         Action<string> onChooseOffer;
         Action<AttributeKind> onUpgrade;
         public Action<int, int, int, int> OnApplyLook;   // 외형(머리색, 피부색, 유니폼, 축구화)을 바꾸면 부르는 동작
@@ -47,7 +47,6 @@ namespace MyFootballCareer
         public Action OnAccount;                    // 계정·클라우드 저장 창 (null이면 버튼을 만들지 않음)
         public Action OnResetClub;                  // 나만의 팀만 초기화
         public Action OnRetry, OnRestoreBackup, OnStartNew, OnResetSave;   // 저장 복구·초기화 버튼이 부르는 동작
-        public float TrainingMultiplier = 1f;   // 환생 보너스가 반영된 훈련 속도 배율
 
         RectTransform safeRoot, viewport, content, tabBar, statusStrip;
         Transform currentParent;
@@ -74,12 +73,11 @@ namespace MyFootballCareer
         Button[] upgradeButtons = new Button[6];
         Button rateButton;
         RectTransform[] statBars = new RectTransform[6];
-        Text trainingText, seasonText, resultText, playLabel, standingsText, historyText, rebirthText, friendlyText, trophyText, leadersText;
+        Text trainingText, seasonText, resultText, playLabel, standingsText, historyText, friendlyText, trophyText, leadersText;
         Button friendlyButton;
         Button[] facilityButtons = new Button[FacilitySystem.Count];
         Text moneyText, facilityMoneyText;
         RectTransform transferRoot;
-        Image rebirthFill;
         TrainingStageView stage;   // 훈련장 장면
         MatchReplayView matchView; // 경기 영상 화면
         UpgradeEffects upgradeFx;  // 강화 결과 연출
@@ -96,7 +94,7 @@ namespace MyFootballCareer
         public void Initialize(Font customFont, CareerSettings config, TrainingSettings training,
             Action<string, Position, Trait, int, int, int, int> create, Action save,
             Action<AttributeKind> upgrade, Action playMatch,
-            Action<string> chooseOffer, Action stay, Action rebirth)
+            Action<string> chooseOffer, Action stay)
         {
             font = customFont != null ? customFont : Resources.Load<Font>("Fonts/Galmuri11");
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -107,7 +105,7 @@ namespace MyFootballCareer
             matchView.SceneArt = stage;   // 내 골 장면은 훈련장 그림(내 외형 포함)을 같이 씁니다.
             onCreate = create; onSave = save;
             onUpgrade = upgrade; onPlayMatch = playMatch;
-            onChooseOffer = chooseOffer; onStay = stay; onRebirth = rebirth;
+            onChooseOffer = chooseOffer; onStay = stay;
 
             var canvasGO = new GameObject("CareerCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGO.transform.SetParent(transform, false);

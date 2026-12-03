@@ -46,7 +46,7 @@ namespace MyFootballCareer
         public float homeAdvantage = 1.1f;    // 홈 팀 전력 배율
 
         [Header("리그")]
-        public string startTeamId = "harbor-town";   // 새 선수(그리고 환생한 선수)가 시작하는 팀
+        public string startTeamId = "harbor-town";   // 새 선수가 시작하는 팀
         [Min(0)] public int promotionSpots = 2;      // 시즌이 끝나면 각 부의 상위 몇 팀이 올라가고, 하위 몇 팀이 내려가는지
         [Header("주급 (1부부터). 평점이 팀이 요구하는 수준보다 높을수록 더 받습니다 (0.5~2배)")]
         public float[] weeklyWageByDivision = { 25000f, 10000f, 4000f, 1500f, 500f };

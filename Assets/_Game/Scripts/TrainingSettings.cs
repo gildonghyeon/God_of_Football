@@ -44,7 +44,7 @@ namespace MyFootballCareer
         [Min(0)] public float friendlyRewardUpgrades = 2f;       // 보상 = 평균 능력치 레벨에서 강화 몇 번 할 수 있는 양인지
         [Min(0)] public float friendlyCooldownMinutes = 5f;      // 친선 경기 사이 대기 시간 (경기는 바로 끝나므로 연달아 모으지 못하게). 0이면 제한 없음
 
-        [Header("시설: 돈으로 레벨업 (환생하면 초기화). 에이전트 효과는 MatchSettings")]
+        [Header("시설: 돈으로 레벨업 (은퇴하면 초기화). 에이전트 효과는 MatchSettings")]
         [Min(0)] public int facilityMaxLevel = 10;
         [Min(0)] public float facilityBaseCost = 3000f;        // Lv0 → Lv1 가격
         [Min(1)] public float facilityCostGrowth = 2.2f;       // 레벨이 오를 때마다 가격 배율 (3,000 → Lv9→10 약 362만)

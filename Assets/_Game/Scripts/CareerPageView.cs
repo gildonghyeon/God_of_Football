@@ -5,8 +5,6 @@ using UnityEngine.UI;
 using Object = UnityEngine.Object;
 namespace MyFootballCareer
 {
-    // 환생 조건 한 줄
-    [Serializable] public class RebirthCondition { public string label, value; public float progress; public bool ok; }
 
     // 지금 뛰는 팀 정보 (이적 제안 카드와 같은 숫자로 비교)
     [Serializable] public class TeamInfoView
@@ -26,8 +24,6 @@ namespace MyFootballCareer
         public int[] trophyCounts = new int[0]; public int trophyTotal;
         public List<TrophyRecord> recent = new List<TrophyRecord>();        // 최근 트로피부터
         public List<SeasonSummary> history = new List<SeasonSummary>();     // 최근 시즌부터
-        public int rebirthCount; public float bonus, speed; public bool canRebirth;
-        public List<RebirthCondition> conditions = new List<RebirthCondition>();
         public bool hasLastCareer; public CareerSummary lastCareer;
         // 은퇴 · 내가 키운 선수 · 나만의 팀
         public bool canRetire;
@@ -38,7 +34,7 @@ namespace MyFootballCareer
         public int clubKit; public float clubStrength;
     }
 
-    // 커리어 탭의 카드들: 선수 프로필, 트로피 룸, 시즌 기록 표, 환생 조건.
+    // 커리어 탭의 카드들: 선수 프로필, 트로피 룸, 시즌 기록 표, 은퇴, 내가 키운 선수.
     // CareerPrototypeUI가 칸(Section) 안에 자리를 만들고, 데이터가 바뀔 때만 다시 그립니다.
     public class CareerPageView
     {
@@ -50,7 +46,7 @@ namespace MyFootballCareer
         static readonly Color BarBack = new Color(.04f, .06f, .10f, 1f);
 
         readonly Font font;
-        RectTransform profileRoot, trophyRoot, historyRoot, rebirthRoot, retireRoot, legendRoot;
+        RectTransform profileRoot, trophyRoot, historyRoot, retireRoot, legendRoot;
         string lastKey;
 
         public Action<int> OnLegend;   // 내가 키운 선수 줄을 누르면 (커리어 번호)
@@ -60,7 +56,6 @@ namespace MyFootballCareer
         public void BuildProfile(Transform parent) { profileRoot = Stack(parent, "Profile", 8); }
         public void BuildTrophies(Transform parent) { trophyRoot = Stack(parent, "Trophies", 6); }
         public void BuildHistory(Transform parent) { historyRoot = Stack(parent, "History", 2); }
-        public void BuildRebirth(Transform parent) { rebirthRoot = Stack(parent, "Rebirth", 6); }
         public void BuildRetire(Transform parent) { retireRoot = Stack(parent, "Retire", 6); }
         public void BuildLegends(Transform parent) { legendRoot = Stack(parent, "Legends", 4); }
 
@@ -71,7 +66,7 @@ namespace MyFootballCareer
             string key = JsonUtility.ToJson(d);
             if (key == lastKey) return;
             lastKey = key;
-            SetProfile(d); SetTrophies(d); SetHistory(d); SetRebirth(d); SetRetire(d); SetLegends(d);
+            SetProfile(d); SetTrophies(d); SetHistory(d); SetRetire(d); SetLegends(d);
         }
 
         // ---------- 프로필 ----------
@@ -157,38 +152,6 @@ namespace MyFootballCareer
             }
         }
 
-        // ---------- 환생 ----------
-        void SetRebirth(CareerPageData d)
-        {
-            if (rebirthRoot == null) return;
-            Clear(rebirthRoot);
-            Tiles(rebirthRoot, new[] {
-                ("환생", d.rebirthCount + "회", 0),
-                ("노력 보너스", "+" + d.bonus.ToString("0.#") + "%", d.bonus > 0f ? 1 : 0),
-                ("노력 속도", "x" + d.speed.ToString("0.00"), 0) });
-            var cap = Block(rebirthRoot, 26);
-            Label(cap, "환생 조건", 16, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleLeft);
-            if (d.conditions.Count == 0) Note(rebirthRoot, "조건 없음", PixelTheme.TextDim);
-            foreach (var c in d.conditions)
-            {
-                var r = Box(rebirthRoot, RowA, 40);
-                Fit(Label(r, c.label, 17, PixelTheme.Text, .03f, 0f, .36f, 1f, TextAnchor.MiddleLeft), 11);
-                Img(r, BarBack, .38f, .34f, .74f, .66f);
-                Img(r, c.ok ? PixelTheme.Bar : PixelTheme.RebirthEdge, .38f, .34f, .38f + .36f * Mathf.Clamp01(c.progress), .66f);
-                Fit(Label(r, c.ok ? "달성" : c.value, 16, c.ok ? GoodText : PixelTheme.TextDim, .76f, 0f, .98f, 1f, TextAnchor.MiddleRight), 10);
-            }
-            Note(rebirthRoot, d.canRebirth ? "환생할 수 있습니다! 보너스를 받고 새 커리어를 시작하세요." : "조건을 모두 채우면 환생할 수 있습니다.",
-                 d.canRebirth ? PixelTheme.Accent : PixelTheme.TextDim);
-            if (d.hasLastCareer)
-            {
-                var c = d.lastCareer;
-                string best = c.bestPosition > 0 ? "최고 " + (c.bestDivision > 0 ? c.bestDivision + "부 " : "") + c.bestPosition + "위 · " : "";
-                Note(rebirthRoot, "지난 커리어 " + c.careerNumber + ": " + c.seasons + "시즌 · " + best + "골 " + c.goals + " 도움 " + c.assists
-                     + " · +" + c.bonusGainedPercent.ToString("0.#") + "%", PixelTheme.TextDim, 15);
-            }
-        }
-
-        // ---------- 은퇴 ----------
         void SetRetire(CareerPageData d)
         {
             if (retireRoot == null) return;
