@@ -78,7 +78,7 @@ namespace MyFootballCareer
             {
                 int i = Idx(rTeam, s);
                 if (i == skip) continue;
-                float score = skill[i] * 100f - DistTo(dots[i], rX, rY) * 0.8f;   // 능력치 좋은 선수 중 가까운 선수 (멀리서 한참 걸어오지 않게)
+                float score = skill[i] * 100f - DistTo(dots[i], rX, rY) * 0.01f;   // 전담 키커: 그 능력치가 가장 좋은 선수 (거리는 같을 때만). 멀리 있으면 달려올 때까지 기다림
                 if (score > bs) { bs = score; best = i; }
             }
             return best;
