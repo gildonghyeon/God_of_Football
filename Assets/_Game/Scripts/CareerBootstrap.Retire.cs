@@ -17,6 +17,40 @@ namespace MyFootballCareer
         }
 
         // 내가 키운 선수 한 명의 커리어 기록
+        // 깜짝 선물: 은퇴 선수 5명 (모든 능력치 70). 나만의 팀을 바로 창단해 볼 수 있게. 한 번만 받음
+        void GiveSecretLegends()
+        {
+            if (current == null) return;
+            if (current.secretLegendsClaimed) { ui.ShowPopup("이미 받은 선물입니다", "깜짝 선물(은퇴 선수 5명)은 한 번만 받을 수 있습니다.", 70f); return; }
+            var picks = new[]
+            {
+                ("이경민", Position.Forward, Trait.Finisher), ("길동현", Position.Midfielder, Trait.Playmaker), ("조용현", Position.Defender, Trait.Stopper),
+                ("임경율", Position.Defender, Trait.BallPlaying), ("D. Raya", Position.Goalkeeper, Trait.ShotStopper)
+            };
+            if (current.legends == null) current.legends = new List<RetiredPlayer>();
+            int no = 9001;
+            var cards = new List<CareerPrototypeUI.GiftCard>(); var lines = new List<string>();
+            foreach (var (name, pos, trait) in picks)
+            {
+                while (current.legends.Exists(l => l.careerNumber == no)) no++;   // 커리어 번호가 겹치지 않게 (내가 키운 선수는 1부터)
+                current.legends.Add(new RetiredPlayer
+                {
+                    name = name, position = pos, trait = trait,
+                    shooting = 70f, passing = 70f, dribbling = 70f, defending = 70f, stamina = 70f, goalkeeping = 70f,
+                    rating = 70f, careerNumber = no++, age = 30, lastTeam = "깜짝 선물"
+                });
+                cards.Add(new CareerPrototypeUI.GiftCard { name = name, position = pos, overall = 70 });
+                lines.Add(Ko.Pos(pos) + " " + name + "\n   슈팅 70 · 패스 70 · 드리블 70\n   수비 70 · 체력 70 · GK 70");   // 한 줄이 길어 잘리지 않게 두 줄로
+            }
+            current.secretLegendsClaimed = true;
+            saves.TrySave(current, out _);
+            CloudSoon();
+            RefreshCareerUI();
+            // 선물 상자가 열리는 화면을 보여 준 뒤 알림창 (선수마다 능력치)
+            ui.ShowGiftOpening(cards.ToArray(), () =>
+                ui.ShowPopup("깜짝 선물!", "은퇴 선수 5명이 선물로 추가되었습니다.\n\n" + string.Join("\n", lines) + "\n\n커리어 탭에서 볼 수 있습니다.", 520f, null, 19));
+        }
+
         void ShowLegend(int careerNumber)
         {
             if (blocked || current == null || current.legends == null) return;

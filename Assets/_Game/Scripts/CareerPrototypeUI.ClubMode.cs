@@ -173,6 +173,15 @@ namespace MyFootballCareer
             PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
+        // 깜짝 선물: 배경음악 버튼을 4번, 이어서 효과음 버튼을 4번 (마지막 8번 누름이 이 순서일 때)
+        string secretSeq = "";
+        void SecretPress(char c)
+        {
+            secretSeq += c;
+            if (secretSeq.Length > 8) secretSeq = secretSeq.Substring(secretSeq.Length - 8);
+            if (secretSeq == "MMMMSSSS") { secretSeq = ""; if (OnSecretLegends != null) OnSecretLegends(); }
+        }
+
         // 설정 칸 (선수 키우기 설정 탭과 나만의 팀 설정 탭이 함께 씀): 모드 선택으로 나가기, 효과음, 저장 안내, 저장 초기화
         void BuildSettings(Transform page, bool clubMode)
         {
@@ -186,9 +195,11 @@ namespace MyFootballCareer
             }, Parent, 72f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             currentParent = Section(page, "소리", true);
             Button musicButton = null;
+            secretSeq = "";
             musicButton = PixelButton(Bgm.Enabled ? "배경음악 켬" : "배경음악 끔", () =>
             {
                 Bgm.Enabled = !Bgm.Enabled;
+                if (!clubMode) SecretPress('M');
                 musicButton.GetComponentInChildren<Text>().text = Bgm.Enabled ? "배경음악 켬" : "배경음악 끔";
             }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             Button soundButton = null;
@@ -197,6 +208,7 @@ namespace MyFootballCareer
                 SoundFx.Enabled = !SoundFx.Enabled;
                 soundButton.GetComponentInChildren<Text>().text = SoundFx.Enabled ? "효과음 켬" : "효과음 끔";
                 SoundFx.Play(Sfx.Click);
+                if (!clubMode) SecretPress('S');
             }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             currentParent = Section(page, "저장", true);
             Label("진행 상황은 자동으로 저장됩니다.\n(행동할 때마다, 30초마다, 앱을 닫거나 내릴 때)", 20, 64).color = PixelTheme.TextDim;

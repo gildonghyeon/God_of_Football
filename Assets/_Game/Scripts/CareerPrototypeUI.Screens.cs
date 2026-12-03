@@ -355,6 +355,13 @@ namespace MyFootballCareer
                 // 경기 체력 채우기: 테스트할 때 회복을 기다리지 않게
                 currentParent = Section(pages[4], "경기 체력 (개발용)", true);
                 PixelButton("경기 체력 가득 채우기", () => { if (OnDevFillStamina != null) OnDevFillStamina(); }, Parent, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+                // 깜짝 선물 화면 미리보기: 선수를 주지 않고 화면만 (이미 받은 저장에서도 볼 수 있게)
+                currentParent = Section(pages[4], "깜짝 선물 미리보기 (개발용)", true);
+                PixelButton("깜짝 선물 화면 보기", () => ShowGiftOpening(new[] {
+                    new GiftCard { name = "이경민", position = Position.Forward, overall = 70 }, new GiftCard { name = "길동현", position = Position.Midfielder, overall = 70 },
+                    new GiftCard { name = "조용현", position = Position.Defender, overall = 70 }, new GiftCard { name = "임경율", position = Position.Defender, overall = 70 },
+                    new GiftCard { name = "D. Raya", position = Position.Goalkeeper, overall = 70 } }, null),
+                            Parent, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             }
 
             currentParent = null;

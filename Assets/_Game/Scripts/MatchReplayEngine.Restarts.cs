@@ -78,7 +78,7 @@ namespace MyFootballCareer
             {
                 int i = Idx(rTeam, s);
                 if (i == skip) continue;
-                float score = skill[i] * 100f - DistTo(dots[i], rX, rY) * 0.05f;
+                float score = skill[i] * 100f - DistTo(dots[i], rX, rY) * 0.8f;   // 능력치 좋은 선수 중 가까운 선수 (멀리서 한참 걸어오지 않게)
                 if (score > bs) { bs = score; best = i; }
             }
             return best;
@@ -316,7 +316,7 @@ namespace MyFootballCareer
             if ((restart == Restart.Penalty || (restart == Restart.FreeKick && rDanger)) && rT < 0.5f)
             { rSx[rTaker] = rX; rSy[rTaker] = rY + Inward(rTeam) * 0.4f; }
             bool ready = DistTo(dots[rTaker], rSx[rTaker], rSy[rTaker]) < 1.5f;
-            float giveUp = -2.5f;
+            float giveUp = -12f;   // 차는 선수가 공 앞에 올 때까지 기다림 (걸어오는 중에 공이 날아가지 않게)
             if (restart == Restart.Kickoff)   // 킥오프: 모두 중앙선 기준 자기 진영에 들어오고, 상대는 센터 서클 밖으로 나갈 때까지
             {
                 giveUp = -15f;
@@ -330,6 +330,7 @@ namespace MyFootballCareer
                 }
             }
             if (rT > 0f || (!ready && rT > giveUp)) return;
+            if (!ready) { var tk = dots[rTaker]; tk.x = rSx[rTaker]; tk.y = rSy[rTaker]; tk.vx = 0f; tk.vy = 0f; }   // 끝내 못 오면 공 앞에 세우고 참
             ExecuteRestart();
         }
 

@@ -25,6 +25,7 @@ namespace MyFootballCareer
         public Action<int, int, int, int> OnApplyLook;   // 외형(머리색, 피부색, 유니폼, 축구화)을 바꾸면 부르는 동작
         public Action OnBuyEffortRate;              // 노력 포인트 증가량을 올리는 동작
         public Action OnPlayFriendly;               // 친선 경기를 하는 동작
+        public Action OnSecretLegends;              // 깜짝 선물: 선수 키우기 설정에서 배경음악 버튼 4번 → 효과음 버튼 4번
         public Action OnDevFillStamina;             // 개발용: 경기 체력을 가득 채움 (에디터·개발용 빌드에서만 버튼이 보임)
         public Action<int> OnBuyFacility;           // 시설 레벨을 올리는 동작 (FacilityKind 번호)
         public Action OnClaimAttendance, OnClaimBonus;   // 출석 보상, 일일 미션 보너스 받기
@@ -198,6 +199,7 @@ namespace MyFootballCareer
             if (attendCards != null) attendCards.Tick(Time.unscaledDeltaTime);
             TickOfflineCount(Time.unscaledDeltaTime);
             TickStrip(Time.unscaledDeltaTime);
+            TickGift(Time.unscaledDeltaTime);
             // 배경음악: 처음 화면 / 그 밖의 화면 (시상식 동안은 작게). 경기 영상에서는 음악 없이 관중 소리
             if (safeRoot != null)
             {

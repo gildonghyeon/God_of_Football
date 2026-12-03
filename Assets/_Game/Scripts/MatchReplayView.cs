@@ -49,7 +49,8 @@ namespace MyFootballCareer
         ReplayEvent countedAssist;             // 도움을 이미 센 장면 (패스할 때 세고, 코너킥처럼 패스 신호가 없으면 골 때 셈)
         Position youPosition;                  // 내 포지션 (수비 장면 종류를 고를 때)
         int defenseShown;                      // 이번 경기에 보여 준 수비 장면 수 (전반 첫 수비, 60분 뒤 첫 수비 - 최대 2번)   // 이번 경기 전까지 시즌 골 수 (-1이면 '시즌 N호 골'을 보여 주지 않음, 친선 경기 등)
-        RectTransform pitchRect, youLabel, clockFill, clockBar;
+        RectTransform pitchRect, youLabel, clockFill, clockBar, possFill;
+        Text possOurs, possTheirs; float possShown;
         readonly RectTransform[] dotRects = new RectTransform[22];
         RectTransform ballRect;
         Text callLabel;   // 공 옆에 뜨는 판정 (스로인, 코너킥, 프리킥…): 어두운 상자에 큰 글자 + 어느 팀 공인지
@@ -214,21 +215,32 @@ namespace MyFootballCareer
             root = rootRect.gameObject;
 
             // 위쪽: 점수와 시계
-            const float HudBottom = 136f;   // 화면 위쪽에서 점수판 아래 끝까지의 거리
+            const float HudBottom = 166f;   // 화면 위쪽에서 점수판 아래 끝까지의 거리
             var hud = Box(rootRect, PixelTheme.PanelEdge, new Color(PixelTheme.Panel.r, PixelTheme.Panel.g, PixelTheme.Panel.b, .86f));
             hud.anchorMin = new Vector2(0, 1); hud.anchorMax = new Vector2(1, 1); hud.pivot = new Vector2(.5f, 1);
             hud.offsetMin = new Vector2(16, -HudBottom); hud.offsetMax = new Vector2(-16, -12);
             var hudInner = hud.GetChild(0) as RectTransform;
             var left = TextNode(ownName, hudInner, 22, TextAnchor.MiddleLeft, new Color(.55f, .75f, 1f));
-            Anchored(left.rectTransform, .03f, .45f, .38f, .95f);
+            Anchored(left.rectTransform, .03f, .60f, .38f, .96f);
             scoreText = TextNode("0 - 0", hudInner, 44, TextAnchor.MiddleCenter, PixelTheme.Text);
-            Anchored(scoreText.rectTransform, .38f, .42f, .62f, .98f);
+            Anchored(scoreText.rectTransform, .38f, .56f, .62f, .99f);
             var right = TextNode(oppName, hudInner, 22, TextAnchor.MiddleRight, new Color(1f, .6f, .6f));
-            Anchored(right.rectTransform, .62f, .45f, .97f, .95f);
+            Anchored(right.rectTransform, .62f, .60f, .97f, .96f);
+            // 점유율 막대: 왼쪽 우리 팀 색, 오른쪽 상대 팀 색. 공을 가진 시간만큼 늘어나고 줄어듦
+            var posBack = NewRect("Possession", hudInner);
+            Anchored(posBack, .03f, .40f, .97f, .52f);
+            posBack.gameObject.AddComponent<Image>().color = new Color(.70f, .28f, .28f, 1f);
+            possFill = NewRect("Ours", posBack); Anchored(possFill, 0f, 0f, .5f, 1f);
+            possFill.gameObject.AddComponent<Image>().color = new Color(.28f, .48f, .85f, 1f);
+            possOurs = TextNode("50%", posBack, 13, TextAnchor.MiddleLeft, Color.white); Anchored(possOurs.rectTransform, .01f, 0f, .4f, 1f);
+            possTheirs = TextNode("50%", posBack, 13, TextAnchor.MiddleRight, Color.white); Anchored(possTheirs.rectTransform, .6f, 0f, .99f, 1f);
+            var posLabel = TextNode("점유율", posBack, 12, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, .85f)); Anchored(posLabel.rectTransform, .3f, 0f, .7f, 1f);
+            foreach (var t in new[] { possOurs, possTheirs, posLabel }) t.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .8f);
+            possShown = .5f;
             clockText = TextNode("0'", hudInner, 26, TextAnchor.MiddleLeft, PixelTheme.Accent);
-            Anchored(clockText.rectTransform, .03f, .04f, .2f, .42f);
+            Anchored(clockText.rectTransform, .03f, .02f, .2f, .36f);
             var barBack = NewRect("ClockBack", hudInner); clockBar = barBack;
-            Anchored(barBack, .22f, .19f, .69f, .26f);   // 얇은 시간 막대 (아래에 골 시간 글자 자리)
+            Anchored(barBack, .22f, .17f, .69f, .23f);   // 얇은 시간 막대 (아래에 골 시간 글자 자리)
             barBack.gameObject.AddComponent<Image>().color = PixelTheme.BarBack;
             clockFill = NewRect("ClockFill", barBack);
             Anchored(clockFill, 0, 0, 0, 1);
@@ -238,7 +250,7 @@ namespace MyFootballCareer
             {
                 int value = i + 1;
                 var b = Box(hudInner, PixelTheme.QuietEdge, PixelTheme.QuietFill);
-                Anchored(b, i == 0 ? .71f : .845f, .03f, i == 0 ? .835f : .97f, .42f);
+                Anchored(b, i == 0 ? .71f : .845f, .02f, i == 0 ? .835f : .97f, .36f);
                 speedEdges[i] = b.GetComponent<Image>();
                 speedFills[i] = b.GetChild(0).GetComponent<Image>();
                 speedTexts[i] = Fit(TextNode(value + "배속", b.GetChild(0), 18, TextAnchor.MiddleCenter, PixelTheme.Text), 12);
@@ -607,6 +619,13 @@ namespace MyFootballCareer
             UpdateStatsLine(Mathf.Clamp01(clock / 90f));
             clockText.text = Minute();
             clockFill.anchorMax = new Vector2(Mathf.Clamp01(clock / 90f), 1f);
+            if (possFill != null)   // 점유율: 부드럽게 따라감
+            {
+                possShown = Mathf.MoveTowards(possShown, engine.PossessionOurs, Time.unscaledDeltaTime * 0.25f);
+                possFill.anchorMax = new Vector2(Mathf.Clamp(possShown, .02f, .98f), 1f);
+                int po = Mathf.RoundToInt(engine.PossessionOurs * 100f);
+                possOurs.text = po + "%"; possTheirs.text = (100 - po) + "%";
+            }
         }
 
         // 미터 좌표를 코트 그림 위의 위치로 바꿉니다. z는 공이 뜬 높이입니다.

@@ -35,6 +35,8 @@ MonoBehaviour:
   friendlyRewardEvery: 1
   friendlyRewardUpgrades: 2
   friendlyCooldownMinutes: 5
+  matchStaminaMax: 8
+  matchStaminaMinutes: 10
   facilityMaxLevel: 10
   facilityBaseCost: 3000
   facilityCostGrowth: 2.2

@@ -85,6 +85,7 @@ namespace MyFootballCareer
             ui.OnBuyEffortRate = BuyEffortRate;
             ui.OnPlayFriendly = PlayFriendly;
             ui.OnDevFillStamina = DevFillStamina;
+            ui.OnSecretLegends = GiveSecretLegends;
             ui.OnBuyFacility = BuyFacility;
             ui.OnClaimAttendance = ClaimAttendance; ui.OnClaimMission = ClaimMission; ui.OnClaimBonus = ClaimDailyBonus;
             ui.OnOpenSquads = OpenSquads; ui.OnShowSquad = ShowSquad; ui.OnPickLeague = OpenLeague;

@@ -65,8 +65,21 @@ namespace MyFootballCareer
                 if (!SecondHalf) c = Mathf.Min(c, 45f);   // 전반 추가 시간: 진영을 바꿀 때까지 45분에서 기다림
             }
             Clock = c;
+            CountPossession();
             if (Clock >= 90f && !fullBlown && coastKind == 0 && FullTimeReady) { fullBlown = true; BeginCoast(2); }   // 경기 종료 휘슬
         }
+
+        // ---------- 점유율 ----------
+        // 공을 가진 팀(패스가 날아가는 동안은 패스한 팀)의 시간. 재개 준비·세리머니·휘슬 뒤는 세지 않음
+        readonly int[] possTicks = new int[2];
+        void CountPossession()
+        {
+            if (coastKind != 0 || script != null || restart != Restart.None) return;
+            int team = carrier >= 0 ? dots[carrier].team : flying && fKind == KindPass ? lastPoss : -1;
+            if (team >= 0) possTicks[team]++;
+        }
+        // 우리 팀 점유율 (0~1). 아직 센 것이 없으면 0.5
+        public float PossessionOurs { get { int t = possTicks[0] + possTicks[1]; return t > 0 ? possTicks[0] / (float)t : 0.5f; } }
 
         // ---------- 휘슬 뒤 멈춤 ----------
         // 휘슬이 울리면 선수들은 하던 동작을 서서히 늦추며 멈추고(공도 굴러가다 멈춤), 그 뒤 하프타임·경기 종료
