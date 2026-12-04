@@ -223,6 +223,7 @@ namespace MyFootballCareer
                 if (!saves.TrySave(current, out string saveMessage)) message = saveMessage;   // 보상과 새 기준 시각을 바로 저장
                 else if (offline.ClockRewound) message = "기기 시계가 뒤로 돌아가 오프라인 보상이 없습니다.";
             }
+            earnedUntil = GameClock.Now(current);   // 여기부터 실시간으로 쌓음 (그 전 시간은 오프라인 보상으로)
             ui.ShowPlayer(current.player, message);
             ui.RefreshTraining(current.player, training);
             RefreshSeasonUI();
@@ -240,6 +241,7 @@ namespace MyFootballCareer
         {
             if (blocked || current == null || training == null || retiring || inClub || inMenu) return;
             var offline = IdleRewardSystem.Apply(current, settings, trainingSettings, GameClock.Now(current));
+            earnedUntil = GameClock.Now(current);   // 앱을 내려 둔 시간은 오프라인 보상으로 줬으므로 두 번 쌓지 않게
             saves.TrySave(current, out _);
             if (offline.ClockRewound) ui.SetStatus("기기 시계가 뒤로 돌아가 오프라인 보상이 없습니다.");
             ui.RefreshTraining(current.player, training);

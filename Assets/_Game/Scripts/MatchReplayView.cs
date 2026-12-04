@@ -154,14 +154,120 @@ namespace MyFootballCareer
             yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; lastStatsLine = "";
             feedItems.Clear(); scorePulse = 0f; lastCallId = 0; callTimer = 0f; callText = "";
             try { speed = Mathf.Clamp(PlayerPrefs.GetInt(SpeedPref, 2), 1, 2); } catch { speed = 2; }
-            BuildUi(parent);
-            Feed("0'", m.playerPlayed || TeamMode ? "킥오프" : "킥오프 (벤치 대기)", NeutralColor);
-            SoundFx.Play(Sfx.Whistle);
+            // 먼저 가벼운 대결 화면을 띄우고, 무거운 경기 화면·장면 그림은 그 뒤에서 만듦 (화면이 멈칫하지 않게)
+            introParent = parent;
+            BuildIntro(parent);
             Active = true;
-            Crowd.Want(true, 0f); Crowd.Cheer(.45f);   // 킥오프 함성
-            Tick(0f);
+            Crowd.Want(true, 0f);
             return true;
         }
+
+        // ---------- 경기 전 대결 화면 ----------
+        // 1) "우리 팀 VS 상대 팀" (어두운 경기장 배경), "선수 입장 중..." → 그동안 뒤에서 경기 화면과 장면 그림을 만듦
+        // 2) 다 되면 "경기 시작!" + 휘슬 → 3) 화면이 걷히며 킥오프
+        const int IntroEnter = 0, IntroBuilt = 1, IntroKickoff = 2, IntroDone = 3;
+        int introPhase = IntroDone, introFrames;
+        float introT, introPhaseT;
+        GameObject introRoot; RectTransform introParent, introVs, introOwn, introOpp, introBar;
+        Text introStatus, introKick; CanvasGroup introGroup;
+
+        void BuildIntro(RectTransform parent)
+        {
+            introPhase = IntroEnter; introFrames = 0; introT = 0f; introPhaseT = 0f;
+            var r = NewRect("MatchIntro", parent); Anchored(r, 0, 0, 1, 1);
+            introRoot = r.gameObject;
+            r.gameObject.AddComponent<Image>().color = new Color(.02f, .03f, .05f, 1f);   // 뒤를 가림 (클릭도 막음)
+            introGroup = r.gameObject.AddComponent<CanvasGroup>();
+            // 배경: 경기장 그림을 어둡게
+            var bg = NewRect("Stadium", r); Anchored(bg, 0, 0, 1, 1);
+            var bgi = bg.gameObject.AddComponent<Image>(); bgi.sprite = pitchSprite; bgi.preserveAspect = false; bgi.color = new Color(.22f, .24f, .30f, 1f); bgi.raycastTarget = false;
+            var shade = NewRect("Shade", r); Anchored(shade, 0, 0, 1, 1);
+            shade.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, .45f);
+            // 가운데 띠
+            var band = NewRect("Band", r); Anchored(band, 0f, .40f, 1f, .64f);
+            band.gameObject.AddComponent<Image>().color = new Color(.03f, .05f, .09f, .88f);
+            var top = NewRect("Top", band); Anchored(top, 0, 1, 1, 1); top.offsetMin = new Vector2(0, -4); top.offsetMax = Vector2.zero; top.gameObject.AddComponent<Image>().color = PixelTheme.Accent;
+            var bot = NewRect("Bottom", band); Anchored(bot, 0, 0, 1, 0); bot.offsetMax = new Vector2(0, 4); bot.gameObject.AddComponent<Image>().color = PixelTheme.Accent;
+            // 두 팀: 유니폼 그림 + 이름 (우리 팀 파랑, 상대 빨강)
+            introOwn = NewRect("Own", band); Anchored(introOwn, 0f, 0f, .42f, 1f);
+            if (OwnKit > 0) TeamKits.PreviewImage(introOwn, OwnKit, .30f, .40f, .70f, .98f);
+            var on = Fit(TextNode(ownName, introOwn, 30, TextAnchor.MiddleCenter, new Color(.62f, .80f, 1f)), 14); Anchored(on.rectTransform, .03f, .04f, .97f, .40f);
+            on.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
+            introOpp = NewRect("Opp", band); Anchored(introOpp, .58f, 0f, 1f, 1f);
+            if (OppKit > 0) TeamKits.PreviewImage(introOpp, OppKit, .30f, .40f, .70f, .98f);
+            var op = Fit(TextNode(oppName, introOpp, 30, TextAnchor.MiddleCenter, new Color(1f, .66f, .66f)), 14); Anchored(op.rectTransform, .03f, .04f, .97f, .40f);
+            op.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
+            var vs = TextNode("VS", band, 64, TextAnchor.MiddleCenter, PixelTheme.Accent);
+            introVs = vs.rectTransform; Anchored(introVs, .40f, .1f, .60f, .9f);
+            var vo = vs.gameObject.AddComponent<Outline>(); vo.effectColor = new Color(.3f, .15f, 0f, 1f); vo.effectDistance = new Vector2(3f, -3f);
+            // 아래: 선수 입장 중... + 진행 막대
+            introStatus = TextNode("선수 입장 중", r, 24, TextAnchor.MiddleCenter, Color.white);
+            Anchored(introStatus.rectTransform, 0f, .30f, 1f, .36f);
+            var barBack = NewRect("Bar", r); Anchored(barBack, .25f, .275f, .75f, .285f); barBack.gameObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, .15f);
+            introBar = NewRect("Fill", barBack); Anchored(introBar, 0, 0, 0, 1); introBar.gameObject.AddComponent<Image>().color = PixelTheme.Accent;
+            introKick = TextNode("경기 시작!", r, 64, TextAnchor.MiddleCenter, PixelTheme.Accent);
+            Anchored(introKick.rectTransform, 0f, .68f, 1f, .80f);
+            var ko = introKick.gameObject.AddComponent<Outline>(); ko.effectColor = new Color(.3f, .15f, 0f, 1f); ko.effectDistance = new Vector2(4f, -4f);
+            introKick.gameObject.SetActive(false);
+            foreach (var g in r.GetComponentsInChildren<Graphic>()) if (g.gameObject != introRoot) g.raycastTarget = false;
+            TickIntro(0f);
+        }
+
+        void TickIntro(float dt)
+        {
+            introT += dt; introPhaseT += dt;
+            // 두 팀이 양옆에서 미끄러져 들어오고 VS가 찍힘
+            float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(introT / 0.45f), 3f);
+            if (introOwn != null) introOwn.anchoredPosition = new Vector2(-400f * (1f - slide), 0f);
+            if (introOpp != null) introOpp.anchoredPosition = new Vector2(400f * (1f - slide), 0f);
+            float vk = Mathf.Clamp01((introT - 0.3f) / 0.25f);
+            if (introVs != null) introVs.localScale = Vector3.one * (vk <= 0f ? 0f : 1f + 0.6f * (1f - vk) * (1f - vk));
+            if (introPhase == IntroEnter)
+            {
+                introFrames++;
+                if (introFrames >= 3)   // 대결 화면이 그려진 뒤 무거운 경기 화면을 그 뒤에 만듦
+                {
+                    BuildUi(introParent);
+                    Feed("0'", record.playerPlayed || TeamMode ? "킥오프" : "킥오프 (벤치 대기)", NeutralColor);
+                    Tick0();
+                    introRoot.transform.SetAsLastSibling();
+                    introPhase = IntroBuilt; introPhaseT = 0f;
+                }
+            }
+            else if (introPhase == IntroBuilt)
+            {
+                bool warming = warmStage != null && warmStage.WarmStep(.012f);   // 장면 그림을 넉넉히 (한 프레임 12ms)
+                if (!warming) warmStage = null;
+                if ((!warming && introT > 1.8f) || introT > 6f)
+                {
+                    introPhase = IntroKickoff; introPhaseT = 0f;
+                    introKick.gameObject.SetActive(true);
+                    introStatus.text = "";
+                    SoundFx.Play(Sfx.Whistle);
+                    Crowd.Cheer(.6f);   // 킥오프 함성
+                }
+            }
+            else if (introPhase == IntroKickoff)
+            {
+                float k = Mathf.Clamp01(introPhaseT / 0.25f);
+                introKick.rectTransform.localScale = Vector3.one * (1f + 0.5f * (1f - k) * (1f - k));
+                if (introPhaseT > 0.9f) introGroup.alpha = Mathf.Clamp01(1f - (introPhaseT - 0.9f) / 0.35f);   // 걷힘
+                if (introPhaseT > 1.25f)
+                {
+                    introPhase = IntroDone;
+                    UnityEngine.Object.Destroy(introRoot); introRoot = null;
+                    return;
+                }
+            }
+            if (introPhase != IntroKickoff && introStatus != null)
+            {
+                introStatus.text = "선수 입장 중" + new string('.', 1 + (int)(introT * 3f) % 3);
+                introBar.anchorMax = new Vector2(Mathf.Clamp01(introT / 1.8f), 1f);
+            }
+        }
+
+        // 경기 화면을 만든 직후 한 번 그려 둠 (대결 화면이 걷혔을 때 바로 보이게)
+        void Tick0() { Render(); clockText.text = Minute(); }
 
         // ---------- 화면 만들기 ----------
         static RectTransform NewRect(string name, Transform parent)
@@ -470,6 +576,7 @@ namespace MyFootballCareer
         public void Tick(float deltaSeconds)
         {
             if (!Active) return;
+            if (introPhase < IntroDone) { TickIntro(Mathf.Min(deltaSeconds, 0.1f)); return; }
             if (warmStage != null && !warmStage.WarmStep(.004f)) warmStage = null;   // 한 프레임에 4ms까지만
             float dt = Mathf.Min(deltaSeconds, 0.1f);
             UpdateBanner(dt);
@@ -1116,6 +1223,7 @@ namespace MyFootballCareer
         void Close()
         {
             Active = false;
+            if (introRoot != null) { UnityEngine.Object.Destroy(introRoot); introRoot = null; }
             if (celebration != null) { celebration.Dispose(); celebration = null; }
             foreach (var obj in kitObjects) if (obj != null) UnityEngine.Object.Destroy(obj);
             kitObjects.Clear();

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59619a246680eac4ab8f08b8f8b8ff8d, type: 3}
   m_Name: TrainingSettings
   m_EditorClassIdentifier: Assembly-CSharp::MyFootballCareer.TrainingSettings
-  offlineCapHours: 10
+  offlineCapHours: 12
   minOfflineSeconds: 30
   effortPerSecond: 1
   upgradeBaseCost: 110

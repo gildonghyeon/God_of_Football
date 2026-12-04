@@ -23,7 +23,7 @@ namespace MyFootballCareer
             TickCloud();
             if (blocked || training == null || current == null || retiring || inClub || inMenu) return;   // 은퇴 후 새 선수 만들기·나만의 팀 화면에서는 멈춤
 
-            if (Application.isFocused && !ui.IsMatchPlaying) training.Tick(Time.unscaledDeltaTime);   // 경기 영상 중에는 훈련 중지
+            EarnUntilNow();   // 노력 포인트: 실제로 흐른 시간만큼 (창을 내려 둔 동안도). 경기 영상 중에는 훈련 중지
 
             if (GameClock.Tick(current, Time.unscaledDeltaTime, trainingSettings.offlineCapHours)) saves.TrySave(current, out _);   // 잘못돼 있던 시계를 다시 맞춤
 
@@ -32,6 +32,20 @@ namespace MyFootballCareer
 
             refreshTimer += Time.unscaledDeltaTime;
             if (refreshTimer >= 0.2f) { refreshTimer = 0f; ui.RefreshTraining(current.player, training); RefreshCareerUI(); RefreshFriendlyUI(); RefreshStaminaUI(); RefreshDailyUI(); }
+        }
+
+        // 노력 포인트를 마지막으로 쌓은 시각부터 지금까지 실제로 흐른 시간만큼 쌓음
+        // (예전에는 화면이 포커스를 가진 프레임만 셌는데, PC에서 창을 내려 두면 쌓이지 않으면서 자동 저장이 '마지막 접속 시각'을 계속 갱신해 오프라인 보상도 사라졌음)
+        long earnedUntil;
+        void EarnUntilNow()
+        {
+            long now = GameClock.Now(current);
+            if (earnedUntil <= 0 || now < earnedUntil) { earnedUntil = now; return; }
+            float sec = (now - earnedUntil) / (float)System.TimeSpan.TicksPerSecond;
+            if (sec < 0.05f) return;
+            earnedUntil = now;
+            if (ui.IsMatchPlaying) return;   // 경기 영상 중에는 훈련 중지
+            TrainingSystem.Earn(current, trainingSettings, Mathf.Min(sec, Mathf.Max(0f, trainingSettings.offlineCapHours) * 3600f));
         }
 
         void Save()

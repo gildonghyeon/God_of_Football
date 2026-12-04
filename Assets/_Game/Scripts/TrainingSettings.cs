@@ -8,7 +8,7 @@ namespace MyFootballCareer
     [CreateAssetMenu(menuName = "Football Career/Training Settings", fileName = "TrainingSettings")]
     public class TrainingSettings : ScriptableObject
     {
-        [Min(0)] public float offlineCapHours = 10f;         // 오프라인 보상으로 인정하는 최대 시간 (잠자는 동안을 덮도록)
+        [Min(0)] public float offlineCapHours = 12f;         // 오프라인 보상으로 인정하는 최대 시간 (잠자는 동안을 덮도록)
         [Min(0)] public float minOfflineSeconds = 30f;       // 이보다 짧은 부재는 보상 없음
 
         [Header("노력 포인트")]
