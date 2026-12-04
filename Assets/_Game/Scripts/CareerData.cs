@@ -166,7 +166,8 @@ namespace MyFootballCareer
         public bool teamMode;                                              // 나만의 팀 모드의 저장 (내 선수 없이 팀으로 경기)
         public int retireCount;                                            // 은퇴한 횟수 (커리어를 끝냄)
         public List<RetiredPlayer> legends = new List<RetiredPlayer>();    // 내가 키운 선수 (은퇴한 선수들)
-        public bool secretLegendsClaimed;                                  // 숨은 보상(은퇴 선수 5명)을 받았는지 (한 번만)
+        public bool secretLegendsClaimed;
+        public bool offlineFixGiftGiven;                                   // 오프라인 보상 버그 보상(노력 포인트 100만)을 받았는지 (한 번만. 새로 만든 저장은 처음부터 true)                                  // 숨은 보상(은퇴 선수 5명)을 받았는지 (한 번만)
         public bool hasClub;                                               // 나만의 팀을 창단했는지
         public MyClubData myClub = new MyClubData();
         public List<string> droppedTeams = new List<string>();             // 나만의 팀에 자리를 넘기고 리그에서 빠진 팀
