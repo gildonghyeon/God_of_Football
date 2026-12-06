@@ -36,9 +36,17 @@ namespace MyFootballCareer
         Task PublishTeamAsync(string code, string teamJson);       // 내 친구 코드와 팀을 공개로 올림
         Task<OnlineTeam> FindByCodeAsync(string code);             // 친구 코드로 찾기 (없으면 null)
         Task<string> LoadTeamAsync(string playerId);               // 그 친구의 지금 팀 (없으면 null)
+        // 친구 관계 (Unity Friends): 요청을 보내고 상대가 수락하면 서로 친구
+        Task<FriendLists> FriendListsAsync();                       // 친구·받은 요청·보낸 요청 (계정 번호)
+        Task AddFriendAsync(string playerId);                      // 친구 요청 보내기 (상대가 먼저 보냈으면 수락)
+        Task DeclineAsync(string playerId);                        // 받은 요청 거절
+        Task CancelRequestAsync(string playerId);                  // 보낸 요청 취소
+        Task RemoveFriendAsync(string playerId);                   // 친구 끊기
+        event Action FriendsChanged;                               // 서버에서 친구 관계가 바뀜 (요청이 옴 등)
     }
 
     public class OnlineTeam { public string playerId, json; }
+    public class FriendLists { public System.Collections.Generic.List<string> friends = new System.Collections.Generic.List<string>(), incoming = new System.Collections.Generic.List<string>(), outgoing = new System.Collections.Generic.List<string>(); }
 
     // 이 기기의 저장
     public interface ICloudLocal

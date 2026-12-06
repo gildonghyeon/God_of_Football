@@ -56,6 +56,7 @@ namespace MyFootballCareer
         {
             if (cloud == null) return;
             cloud.Tick(Time.unscaledDeltaTime);
+            TickOnline();
             if (accountChanged)
             {
                 accountChanged = false;

@@ -239,6 +239,10 @@ namespace MyFootballCareer
             return Clash(PlayerLook.Kit(own), PlayerLook.Kit(opp)) ? Away(oppId) : opp;
         }
 
+        // 나만의 팀 유니폼 디자인의 홈·원정 (친구 팀 보기)
+        public static int ClubDesignHome(int design) { PlayerLook.EnsureKits(); return clubHome.Count > 0 ? clubHome[Mathf.Clamp(design, 0, clubHome.Count - 1)] : 0; }
+        public static int ClubDesignAway(int design) { PlayerLook.EnsureKits(); return clubAway.Count > 0 ? clubAway[Mathf.Clamp(design, 0, clubAway.Count - 1)] : 0; }
+
         // 온라인 친구 팀의 유니폼 (친구가 고른 디자인): 우리 홈과 색이 겹치면 그 디자인의 원정 유니폼
         public static int Friend(int design)
         {

@@ -40,7 +40,7 @@ namespace MyFootballCareer
                     if (clubTab != 0) { clubTab = 0; ShowClubMode(lastClubView); }
                     else if (OnClubBack != null) OnClubBack();
                     break;
-                case Where.ClubTeam: if (OnClubTeamBack != null) OnClubTeamBack(); break;
+                case Where.ClubTeam: if (teamBack != null) teamBack(); else if (OnClubTeamBack != null) OnClubTeamBack(); break;
                 case Where.RetireCreation: if (OnCancelCreation != null) OnCancelCreation(); break;
                 case Where.Title: case Where.Menu: case Where.Creation:
                     ShowConfirm("게임을 끝낼까요?", "진행 상황은 저장되어 있습니다.", 60f, "끝내기", Application.Quit);

@@ -35,7 +35,7 @@ namespace MyFootballCareer
             if (onTap != null) { var hint = Block(parent, 28); Label(hint, font, "포메이션 그림이나 목록에서 선수를 누르면 세부 능력치를 볼 수 있습니다", 15, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter); }
         }
 
-        // 팀 요약 카드(리그·팀 전력·요구 평점·1군 평균·평균 나이)와 유니폼 (선수단 창, 나만의 팀 팀관리/전술)
+        // 팀 요약 카드(리그·순위·팀 전력·1군 평균·평균 나이)와 유니폼 (선수단 창, 나만의 팀 팀관리/전술)
         public static void Summary(Transform parent, Font font, SquadView v)
         {
             // 팀 요약 카드: 리그 + 숫자 4개
@@ -45,22 +45,24 @@ namespace MyFootballCareer
             h.padding = new RectOffset(8, 8, 8, 8); h.spacing = 6;
             h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
             Stat(card, font, string.IsNullOrEmpty(v.division) ? "-" : v.division, "리그", true);
-            Stat(card, font, v.strength.ToString("0"), "팀 전력", false);
-            Stat(card, font, v.required.ToString("0"), "요구 평점", false);
+            Stat(card, font, v.rank > 0 ? v.rank + "위" : "-", "순위", false);
+            Stat(card, font, v.strength > 0f ? v.strength.ToString("0") : "-", "팀 전력", false);
             Stat(card, font, v.starterAvg.ToString("0"), "1군 평균", false);
-            Stat(card, font, v.avgAge.ToString("0.0"), "평균 나이", false);
+            Stat(card, font, v.avgAge > 0f ? v.avgAge.ToString("0.0") : "-", "평균 나이", false);
 
             // 유니폼: 홈·원정 두 벌
-            if (!string.IsNullOrEmpty(v.teamId) && TeamKits.Home(v.teamId) > 0)
+            int home = v.kitDesign >= 0 ? TeamKits.ClubDesignHome(v.kitDesign) : TeamKits.Home(v.teamId), away = v.kitDesign >= 0 ? TeamKits.ClubDesignAway(v.kitDesign) : TeamKits.Away(v.teamId);
+            string kitName = v.kitDesign >= 0 ? TeamKits.ClubDesignName(v.kitDesign) : TeamKits.Name(v.teamId);
+            if ((v.kitDesign >= 0 || !string.IsNullOrEmpty(v.teamId)) && home > 0)
             {
                 var kit = Block(parent, 128);
                 kit.gameObject.AddComponent<Image>().color = Card;
-                TeamKits.PreviewImage(kit, TeamKits.Home(v.teamId), .02f, .16f, .20f, .98f);
-                TeamKits.PreviewImage(kit, TeamKits.Away(v.teamId), .22f, .16f, .40f, .98f);
+                TeamKits.PreviewImage(kit, home, .02f, .16f, .20f, .98f);
+                TeamKits.PreviewImage(kit, away, .22f, .16f, .40f, .98f);
                 Label(kit, font, "홈", 15, PixelTheme.TextDim, .02f, 0f, .20f, .17f, TextAnchor.MiddleCenter);
                 Label(kit, font, "원정", 15, PixelTheme.TextDim, .22f, 0f, .40f, .17f, TextAnchor.MiddleCenter);
                 Label(kit, font, "유니폼", 15, PixelTheme.TextDim, .44f, .56f, .98f, .86f, TextAnchor.MiddleLeft);
-                Fit(Label(kit, font, TeamKits.Name(v.teamId), 22, PixelTheme.Accent, .44f, .18f, .98f, .58f, TextAnchor.MiddleLeft), 13);
+                Fit(Label(kit, font, kitName, 22, PixelTheme.Accent, .44f, .18f, .98f, .58f, TextAnchor.MiddleLeft), 13);
             }
         }
 

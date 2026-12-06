@@ -16,18 +16,28 @@ namespace MyFootballCareer
         public int role;        // SquadRole
         public int number;
         public float[] a;       // 슈팅·패스·드리블·수비·체력·골키퍼 (10~100)
+        public int age;
+        public float rating;    // 포지션 능력
+        public bool legend;     // 내가 키운 선수 (★)
+        public int goals, assists, apps, defense, saves;   // 이번 시즌 기록
+        public float avg;       // 이번 시즌 평균 평점
     }
 
     [Serializable] public class PublicTeam
     {
-        public int v = 1;
+        public int v;                   // 2: 교체·팀 전력·리그 성적까지 올린 버전 (0·1은 예전 버전)
         public string name;
         public int kit;                 // TeamKits.ClubDesigns 번호
         public int formation, style;    // Formation, TacticStyle
         public float level;             // 주전 평균 (보여 주기용)
         public string division;         // 지금 리그 (보여 주기용)
         public long updated;            // 올린 때 (UTC ticks)
-        public List<PublicPlayer> xi = new List<PublicPlayer>();
+        public List<PublicPlayer> xi = new List<PublicPlayer>();       // 주전 11명 (포메이션 자리 순서). 경기에 씀
+        // v2: 팀관리/전술 화면에 보이는 내용
+        public List<PublicPlayer> bench = new List<PublicPlayer>();    // 교체 선수
+        public float strength, required, avgAge;                       // 팀 전력, 요구 평점, 평균 나이
+        public int season, position, teams, w, d, l, gf, ga, pts;      // 이번 시즌 리그: 몇 시즌째, 순위 / 팀 수, 전적, 승점
+        public int trophies;                                           // 받은 트로피 수
 
         public TeamTactic Tactic { get { return new TeamTactic { formation = (Formation)formation, style = (TacticStyle)style }; } }
     }
@@ -79,25 +89,51 @@ namespace MyFootballCareer
             return sb.Length == 8 ? sb.ToString() : null;
         }
 
-        // 내 팀을 공개용으로 (지금 주전 11명과 전술)
-        public static PublicTeam Build(SaveData club, MatchSettings ms)
+        // 내 팀을 공개용으로: 주전·교체 선수(능력치·이번 시즌 기록), 전술, 유니폼, 리그 성적 (팀관리/전술 화면에 보이는 내용)
+        public static PublicTeam Build(SaveData club, MatchSettings ms, CareerSettings career)
         {
+            var own = ms.FindTeam(ClubSystem.ClubId);
+            var s = club.season;
             var t = new PublicTeam
             {
-                name = club.myClub.name, kit = club.myClub.kit, formation = (int)club.myClub.formation, style = (int)club.myClub.style,
-                level = Mathf.Round(ClubSystem.TeamLevel(club)), division = club.season != null && club.season.division > 0 ? ms.DivisionName(club.season.division) : "",
-                updated = DateTime.UtcNow.Ticks
+                v = 2, name = club.myClub.name, kit = club.myClub.kit, formation = (int)club.myClub.formation, style = (int)club.myClub.style,
+                level = Mathf.Round(ClubSystem.TeamLevel(club)), division = s != null && s.division > 0 ? ms.DivisionName(s.division) : "",
+                updated = DateTime.UtcNow.Ticks, strength = own != null ? Mathf.Round(own.strength) : 0f, required = own != null ? Mathf.Round(own.requiredRating) : 0f,
+                season = s != null ? s.seasonNumber : 0, trophies = club.trophies != null ? club.trophies.Count : 0
             };
-            var xi = ClubSystem.Lineup(club);
-            for (int i = 0; i < xi.Length; i++)
+            if (s != null)
             {
-                var p = xi[i];
-                if (p == null) { t.xi.Add(null); continue; }
+                foreach (var m in s.matches) if (m.played && m.round > 0) { t.gf += m.goalsFor; t.ga += m.goalsAgainst; }
+                var table = SeasonSystem.TableView(club, ms);
+                t.teams = table.Count;
+                foreach (var r in table) if (r.me) { t.position = r.pos; t.w = r.w; t.d = r.d; t.l = r.l; t.pts = r.pts; }
+            }
+            var lines = ClubSystem.SeasonLines(club, ms, career);
+            PublicPlayer Make(SquadPlayer p)
+            {
                 var a = ClubSystem.Attrs(club, p);
                 var copy = new float[6];
                 for (int k = 0; k < 6; k++) copy[k] = Mathf.Round(Mathf.Clamp(k < a.Length ? a[k] : 50f, MinAttr, MaxAttr));
-                t.xi.Add(new PublicPlayer { name = p.name, role = (int)p.role, number = p.number, a = copy });
+                var pp = new PublicPlayer { name = p.name, role = (int)p.role, number = p.number, a = copy, age = p.age, rating = Mathf.Round(p.rating), legend = ClubSystem.IsLegend(p) };
+                if (lines.TryGetValue(p.name, out var line) && line != null)
+                { pp.goals = line.goals; pp.assists = line.assists; pp.apps = line.apps; pp.defense = line.defense; pp.saves = line.saves; pp.avg = Mathf.Round(line.avg * 10f) / 10f; }
+                return pp;
             }
+            var xi = ClubSystem.Lineup(club);
+            var inXi = new HashSet<int>();
+            for (int i = 0; i < xi.Length; i++)
+            {
+                if (xi[i] == null) { t.xi.Add(null); continue; }
+                inXi.Add(xi[i].id);
+                t.xi.Add(Make(xi[i]));
+            }
+            float ages = 0f; int count = 0;
+            foreach (var p in ClubSystem.Squad(club).players)
+            {
+                ages += p.age; count++;
+                if (!inXi.Contains(p.id)) t.bench.Add(Make(p));
+            }
+            t.avgAge = count > 0 ? Mathf.Round(ages / count * 10f) / 10f : 0f;
             return Sanitize(t);
         }
 
@@ -115,7 +151,7 @@ namespace MyFootballCareer
         // 서버에서 받은 팀: 누가 고쳐 올렸을 수도 있으므로 범위를 모두 바로잡음. 읽을 수 없으면 null
         public static PublicTeam Parse(string json)
         {
-            if (string.IsNullOrEmpty(json) || json.Length > 20000) return null;
+            if (string.IsNullOrEmpty(json) || json.Length > 60000) return null;
             PublicTeam t;
             try { t = JsonUtility.FromJson<PublicTeam>(json); } catch (ArgumentException) { return null; }
             return t == null ? null : Sanitize(t);
@@ -131,28 +167,37 @@ namespace MyFootballCareer
             if (t.style < 0 || t.style >= styles) t.style = 0;
             if (float.IsNaN(t.level) || float.IsInfinity(t.level)) t.level = 0f;
             t.level = Mathf.Clamp(t.level, 0f, MaxAttr);
+            t.strength = Num(t.strength, 0f, 200f); t.required = Num(t.required, 0f, 200f); t.avgAge = Num(t.avgAge, 0f, 60f);
+            t.season = Mathf.Clamp(t.season, 0, 9999); t.teams = Mathf.Clamp(t.teams, 0, 99); t.position = Mathf.Clamp(t.position, 0, t.teams);
+            t.w = Mathf.Clamp(t.w, 0, 999); t.d = Mathf.Clamp(t.d, 0, 999); t.l = Mathf.Clamp(t.l, 0, 999);
+            t.gf = Mathf.Clamp(t.gf, 0, 9999); t.ga = Mathf.Clamp(t.ga, 0, 9999); t.pts = Mathf.Clamp(t.pts, 0, 9999); t.trophies = Mathf.Clamp(t.trophies, 0, 9999);
             if (t.xi == null) t.xi = new List<PublicPlayer>();
             var layout = TacticSystem.Layout((Formation)t.formation);
             var fixedXi = new List<PublicPlayer>();
-            for (int i = 0; i < layout.Length; i++)
-            {
-                var p = i < t.xi.Count ? t.xi[i] : null;
-                if (p == null || p.a == null) p = new PublicPlayer { name = "선수 " + (i + 1), role = (int)layout[i].role, number = i + 1, a = new float[6] };
-                var a = new float[6];
-                for (int k = 0; k < 6; k++)
-                {
-                    float x = p.a != null && k < p.a.Length ? p.a[k] : 50f;
-                    a[k] = float.IsNaN(x) || float.IsInfinity(x) ? 50f : Mathf.Clamp(x, MinAttr, MaxAttr);
-                }
-                int roles = Enum.GetValues(typeof(SquadRole)).Length;
-                fixedXi.Add(new PublicPlayer
-                {
-                    name = CleanText(p.name, PlayerNameLimit).Length > 0 ? CleanText(p.name, PlayerNameLimit) : "선수 " + (i + 1),
-                    role = p.role >= 0 && p.role < roles ? p.role : (int)layout[i].role, number = Mathf.Clamp(p.number, 1, 99), a = a
-                });
-            }
+            for (int i = 0; i < layout.Length; i++) fixedXi.Add(CleanPlayer(i < t.xi.Count ? t.xi[i] : null, i, layout[i].role));
             t.xi = fixedXi;
+            var bench = new List<PublicPlayer>();
+            if (t.bench != null) for (int i = 0; i < t.bench.Count && bench.Count < 20; i++) if (t.bench[i] != null) bench.Add(CleanPlayer(t.bench[i], 11 + i, SquadRole.MF));
+            t.bench = bench;
             return t;
+        }
+
+        static float Num(float x, float lo, float hi) { return float.IsNaN(x) || float.IsInfinity(x) ? lo : Mathf.Clamp(x, lo, hi); }
+
+        static PublicPlayer CleanPlayer(PublicPlayer p, int i, SquadRole fallback)
+        {
+            if (p == null || p.a == null) p = new PublicPlayer { name = "선수 " + (i + 1), role = (int)fallback, number = i + 1, a = new float[6] };
+            var a = new float[6];
+            for (int k = 0; k < 6; k++) a[k] = Num(p.a != null && k < p.a.Length ? p.a[k] : 50f, MinAttr, MaxAttr);
+            int roles = Enum.GetValues(typeof(SquadRole)).Length;
+            string name = CleanText(p.name, PlayerNameLimit);
+            return new PublicPlayer
+            {
+                name = name.Length > 0 ? name : "선수 " + (i + 1), role = p.role >= 0 && p.role < roles ? p.role : (int)fallback, number = Mathf.Clamp(p.number, 1, 99), a = a,
+                age = Mathf.Clamp(p.age, 0, 60), rating = Num(p.rating, 0f, MaxAttr), legend = p.legend,
+                goals = Mathf.Clamp(p.goals, 0, 999), assists = Mathf.Clamp(p.assists, 0, 999), apps = Mathf.Clamp(p.apps, 0, 999),
+                defense = Mathf.Clamp(p.defense, 0, 9999), saves = Mathf.Clamp(p.saves, 0, 9999), avg = Num(p.avg, 0f, 10f)
+            };
         }
 
         // 화면에 그대로 쓰는 글: 줄바꿈·제어 문자와 서식 기호(<>)를 빼고 길이 제한

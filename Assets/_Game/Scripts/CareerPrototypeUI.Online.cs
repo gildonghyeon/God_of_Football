@@ -3,14 +3,18 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace MyFootballCareer
 {
-    // 나만의 팀 모드의 '온라인' 탭: 내 친구 코드, 친구 추가, 친구 목록과 친구 대전
+    // 나만의 팀 모드의 '온라인' 탭: 내 친구 코드, 친구 찾기, 받은·보낸 친구 요청, 친구 목록과 친구 대전
     public partial class CareerPrototypeUI
     {
         public Func<OnlineView> OnlineViewSource;        // 온라인 탭을 그릴 때 지금 상태
-        public Action OnOnlineOpen;                      // 온라인 탭을 열었을 때 (내 팀 올리기)
+        public Action OnOnlineOpen;                      // 온라인 탭을 열었을 때 (내 팀 올리기, 친구 목록 새로)
         public Action<string> OnFriendFind;              // 친구 코드로 찾기
-        public Action<string> OnFriendPlay;              // 이 친구와 대전 (계정 번호)
-        public Action<string> OnFriendRemove;            // 친구 목록에서 빼기
+        public Action<string> OnFriendView;              // 이 사람의 팀 보기 (계정 번호)
+        public Action<string> OnFriendPlay;              // 이 친구와 대전
+        public Action<string> OnFriendRemove;            // 친구 끊기
+        public Action<string> OnFriendAccept;            // 받은 요청 수락
+        public Action<string> OnFriendDecline;           // 받은 요청 거절
+        public Action<string> OnFriendCancel;            // 보낸 요청 취소
 
         const int OnlineTab = 1, SettingsTab = 2;
         public bool OnlineTabOpen { get { return place == Where.Club && clubTab == OnlineTab && !DialogOpen && !IsMatchPlaying; } }
@@ -35,48 +39,65 @@ namespace MyFootballCareer
                 return;
             }
 
-            ClubModeScreen.FriendCode(Parent, font, FriendMatch.Pretty(v.code));
             string code = FriendMatch.Pretty(v.code);
+            ClubModeScreen.FriendCode(Parent, font, code);
             PixelButton("코드 복사", () => { GUIUtility.systemCopyBuffer = code; SetStatus("친구 코드를 복사했습니다."); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
             if (!string.IsNullOrEmpty(v.message)) Label(v.message, 17, 46).color = PixelTheme.TextDim;
 
-            currentParent = Section(page, "친구 추가", true);
+            currentParent = Section(page, "친구 찾기", true);
             var input = NameField(Parent, "친구 코드 (예: ABCD-EFGH)", 12);
             var find = PixelButton(v.busy ? "확인하는 중..." : "찾기", () => { if (OnFriendFind != null) OnFriendFind(input.text); }, Parent, 64f);
             find.interactable = !v.busy;
+            Label("찾은 팀을 보고 친구 요청을 보낼 수 있습니다. 상대가 수락하면 서로 친구가 됩니다.", 16, 44).color = PixelTheme.TextDim;
+
+            if (!string.IsNullOrEmpty(v.listsText)) { currentParent = Section(page, "친구", true); Label(v.listsText, 18, 50).color = PixelTheme.TextDim; }
+
+            if (v.incoming.Count > 0)
+            {
+                currentParent = Section(page, "받은 친구 요청 · " + v.incoming.Count, true);
+                for (int i = 0; i < v.incoming.Count; i++)
+                {
+                    var f = v.incoming[i]; string id = f.playerId;
+                    var row = ClubModeScreen.FriendRow(Parent, font, f, i);
+                    Place(PixelButton("수락", () => { if (OnFriendAccept != null) OnFriendAccept(id); }, row, 0f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge), .58f, .52f, .98f, .94f, 21, !v.busy);
+                    Place(PixelButton("팀 보기", () => { if (OnFriendView != null) OnFriendView(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .08f, .775f, .46f, 16, true);
+                    Place(PixelButton("거절", () => { if (OnFriendDecline != null) OnFriendDecline(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .785f, .08f, .98f, .46f, 16, !v.busy);
+                }
+            }
 
             currentParent = Section(page, "친구 목록 · " + v.friends.Count + " / " + FriendMatch.MaxFriends, true);
-            if (v.friends.Count == 0) Label("아직 친구가 없습니다.\n친구에게 내 코드를 알려 주거나, 친구 코드를 넣어 찾아보세요.", 18, 60).color = PixelTheme.TextDim;
+            if (v.friends.Count == 0) Label("아직 친구가 없습니다.\n친구에게 내 코드를 알려 주거나, 친구 코드로 찾아 요청을 보내 보세요.", 18, 60).color = PixelTheme.TextDim;
             for (int i = 0; i < v.friends.Count; i++)
             {
-                var f = v.friends[i];
+                var f = v.friends[i]; string id = f.playerId, name = f.teamName;
                 var row = ClubModeScreen.FriendRow(Parent, font, f, i);
-                string id = f.playerId, name = f.teamName;
-                var play = PixelButton("대전", () => { if (OnFriendPlay != null) OnFriendPlay(id); }, row, 0f);
-                Place(play, .58f, .52f, .98f, .94f, 22);
-                play.interactable = !v.busy;
-                var remove = PixelButton("삭제", () => ShowConfirm("친구 삭제", name + "을(를) 친구 목록에서 뺄까요?\n전적도 함께 지워집니다.", 80f, "삭제", () => { if (OnFriendRemove != null) OnFriendRemove(id); }),
-                    row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
-                Place(remove, .58f, .08f, .98f, .46f, 17);
+                Place(PixelButton("대전", () => { if (OnFriendPlay != null) OnFriendPlay(id); }, row, 0f), .58f, .52f, .98f, .94f, 22, !v.busy);
+                Place(PixelButton("팀 보기", () => { if (OnFriendView != null) OnFriendView(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .08f, .775f, .46f, 16, true);
+                Place(PixelButton("삭제", () => ShowConfirm("친구 삭제", name + "을(를) 친구에서 뺄까요?\n상대의 친구 목록에서도 빠지고, 전적도 지워집니다.", 90f, "삭제", () => { if (OnFriendRemove != null) OnFriendRemove(id); }),
+                    row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .785f, .08f, .98f, .46f, 16, !v.busy);
+            }
+
+            if (v.outgoing.Count > 0)
+            {
+                currentParent = Section(page, "보낸 친구 요청 · " + v.outgoing.Count, true);
+                for (int i = 0; i < v.outgoing.Count; i++)
+                {
+                    var f = v.outgoing[i]; string id = f.playerId;
+                    var row = ClubModeScreen.FriendRow(Parent, font, f, i);
+                    Place(PixelButton("팀 보기", () => { if (OnFriendView != null) OnFriendView(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .52f, .98f, .94f, 18, true);
+                    Place(PixelButton("요청 취소", () => { if (OnFriendCancel != null) OnFriendCancel(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .08f, .98f, .46f, 16, !v.busy);
+                }
             }
         }
 
         // 줄 안의 버튼 자리
-        static void Place(Button b, float x0, float y0, float x1, float y1, int fontSize)
+        static void Place(Button b, float x0, float y0, float x1, float y1, int fontSize, bool on)
         {
             var r = (RectTransform)b.transform;
             var le = b.GetComponent<LayoutElement>(); if (le != null) le.ignoreLayout = true;
             r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
             b.GetComponentInChildren<Text>().fontSize = fontSize;
-        }
-
-        // 친구 코드로 찾은 팀: 보여 주고 친구로 추가할지
-        public void ShowFriendFound(PublicTeam team, int kitIndex, bool already, Action add)
-        {
-            var inner = BuildDialog("친구 팀을 찾았습니다", already ? "이미 친구 목록에 있는 팀입니다." : "이 팀을 친구로 추가할까요?", 34f, 20);
-            ClubModeScreen.FriendTeam(inner, font, team, kitIndex);
-            if (!already) PixelButton("친구로 추가", () => { CloseDialog(); if (add != null) add(); }, inner, 72f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
-            PixelButton(already ? "닫기" : "취소", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            b.interactable = on;
         }
     }
 }

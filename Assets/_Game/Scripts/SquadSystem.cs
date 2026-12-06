@@ -41,8 +41,10 @@ namespace MyFootballCareer
         public string teamId;        // 유니폼 그림용
         public string division;      // 예: "3부 리그"
         public float strength, required, avgAge, starterAvg;
+        public int rank;             // 리그 순위 (0이면 모름)
         public TeamTactic tactic;
         public SlotDef[] layout;     // 포메이션 그림용 (주전 순서와 같음)
+        public int kitDesign = -1;   // 나만의 팀 유니폼 디자인 번호 (친구 팀). -1이면 teamId로
         public List<SquadRowView> starters = new List<SquadRowView>(), subs = new List<SquadRowView>();
     }
 
@@ -396,6 +398,7 @@ namespace MyFootballCareer
             if (team == null || squad == null) return v;
             v.division = division > 0 ? ms.DivisionName(division) : "";
             v.strength = team.strength; v.required = team.requiredRating;
+            if (division > 0 && save.season != null) { var table = SeasonSystem.DivisionStandings(save, ms, division); v.rank = table.FindIndex(r => r.id == teamId) + 1; }
             var xi = Starters(save, ms, teamId);
             var tactic = TacticSystem.Of(team);
             var layout = TacticSystem.Layout(tactic.formation);

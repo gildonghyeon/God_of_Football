@@ -282,24 +282,6 @@ namespace MyFootballCareer
             L(r, f, v.recent, 14, PixelTheme.TextDim, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);
             return r;
         }
-
-        // 친구 팀 카드 (찾았을 때): 유니폼, 이름, 전술, 주전 11명
-        public static void FriendTeam(Transform p, Font f, PublicTeam t, int kitIndex)
-        {
-            var b = Box(p, Tile, 130);
-            if (kitIndex > 0) TeamKits.PreviewImage(b, kitIndex, .03f, .08f, .24f, .92f);
-            L(b, f, t.name, 30, PixelTheme.Accent, .28f, .52f, .97f, .94f, TextAnchor.MiddleLeft, 14);
-            L(b, f, TacticSystem.FormationName((Formation)t.formation) + " · " + TacticSystem.StyleName((TacticStyle)t.style), 17, PixelTheme.Text, .28f, .28f, .97f, .52f, TextAnchor.MiddleLeft, 11);
-            L(b, f, "주전 평균 " + Mathf.RoundToInt(t.level) + (string.IsNullOrEmpty(t.division) ? "" : " · " + t.division), 16, PixelTheme.TextDim, .28f, .05f, .97f, .28f, TextAnchor.MiddleLeft, 10);
-            for (int i = 0; i < t.xi.Count; i++)
-            {
-                var pl = t.xi[i];
-                var r = Box(p, i % 2 == 0 ? RowA : RowB, 34);
-                float ovr = 0f; foreach (float x in pl.a) ovr += x; ovr /= Mathf.Max(1, pl.a.Length);
-                L(r, f, "<color=#" + Ko.RoleHex((SquadRole)pl.role) + ">" + (SquadRole)pl.role + "</color>  " + pl.number + "  " + pl.name, 16, PixelTheme.Text, .03f, 0f, .75f, 1f, TextAnchor.MiddleLeft, 10);
-                L(r, f, "능력 평균 " + Mathf.RoundToInt(ovr), 14, PixelTheme.TextDim, .70f, 0f, .97f, 1f, TextAnchor.MiddleRight, 10);
-            }
-        }
     }
 
     // 친구 목록 한 줄 (화면용)
@@ -312,6 +294,7 @@ namespace MyFootballCareer
         public bool signedIn;
         public bool busy;           // 서버와 주고받는 중
         public string code = "", message = "";
-        public List<FriendRowView> friends = new List<FriendRowView>();
+        public string listsText = "";   // 친구 목록을 불러오는 중이거나 못 불러왔을 때 안내
+        public List<FriendRowView> friends = new List<FriendRowView>(), incoming = new List<FriendRowView>(), outgoing = new List<FriendRowView>();
     }
 }

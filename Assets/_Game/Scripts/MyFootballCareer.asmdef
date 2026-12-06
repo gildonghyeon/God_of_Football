@@ -6,7 +6,8 @@
         "Unity.InputSystem",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
-        "Unity.Services.CloudSave"
+        "Unity.Services.CloudSave",
+        "Unity.Services.Friends"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -20,6 +21,11 @@
             "name": "com.unity.services.cloudsave",
             "expression": "3.0.0",
             "define": "GOF_CLOUD"
+        },
+        {
+            "name": "com.unity.services.friends",
+            "expression": "1.0.0",
+            "define": "GOF_FRIENDS"
         }
     ],
     "noEngineReferences": false

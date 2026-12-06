@@ -174,6 +174,81 @@ namespace MyFootballCareer
             return json;
         }
 
+        // ---------- 친구 관계 (Unity Friends) ----------
+        public event Action FriendsChanged;
+        string friendsFor;   // 친구 서비스를 준비한 계정 (다른 계정으로 바뀌면 다시)
+
+        async Task EnsureFriends()
+        {
+            await EnsureAsync();
+#if GOF_FRIENDS
+            if (friendsFor == Auth.PlayerId) return;
+            if (friendsFor != null) { friendsFor = Auth.PlayerId; return; }   // 이미 준비함: 다른 계정으로 로그인해도 서비스가 따라감 (목록은 새로 받음)
+            try
+            {
+                await Unity.Services.Friends.FriendsService.Instance.InitializeAsync();
+                if (friendsFor == null)
+                {
+                    Unity.Services.Friends.FriendsService.Instance.RelationshipAdded += _ => { var h = FriendsChanged; if (h != null) h(); };
+                    Unity.Services.Friends.FriendsService.Instance.RelationshipDeleted += _ => { var h = FriendsChanged; if (h != null) h(); };
+                }
+                friendsFor = Auth.PlayerId;
+            }
+            catch (Exception e) when (!(e is CloudException))
+            {
+                Debug.LogError("친구 서비스 준비 실패: " + e.GetType().Name + " " + e.Message);   // 대시보드에서 Friends를 켜지 않았으면 여기로
+                throw new CloudException(CloudErrorKind.Setup, "친구 기능 설정이 아직 끝나지 않았습니다.", e);
+            }
+#else
+            throw new CloudException(CloudErrorKind.Setup, "친구 기능이 없는 버전입니다.");
+#endif
+        }
+
+        // 친구 서비스 일: 오류는 기록하고 게임이 아는 오류로
+        async Task Friends(string what, Func<Task> work)
+        {
+            await Guard(async () =>
+            {
+                await EnsureFriends();
+                try { await work(); }
+                catch (Exception e) when (!(e is CloudException) && !(e is RequestFailedException))
+                {
+                    Debug.LogError("친구 " + what + " 실패: " + e.GetType().Name + " " + e.Message);
+                    throw new CloudException(CloudErrorKind.Other, "친구 서버와 주고받지 못했습니다. 잠시 뒤 다시 해 주세요.", e);
+                }
+            });
+        }
+
+        public async Task<FriendLists> FriendListsAsync()
+        {
+            var lists = new FriendLists();
+#if GOF_FRIENDS
+            await Friends("목록", async () =>
+            {
+                var f = Unity.Services.Friends.FriendsService.Instance;
+                await f.ForceRelationshipsRefreshAsync();
+                foreach (var r in f.Friends) if (r != null && r.Member != null) lists.friends.Add(r.Member.Id);
+                foreach (var r in f.IncomingFriendRequests) if (r != null && r.Member != null) lists.incoming.Add(r.Member.Id);
+                foreach (var r in f.OutgoingFriendRequests) if (r != null && r.Member != null) lists.outgoing.Add(r.Member.Id);
+            });
+#else
+            await EnsureFriends();
+#endif
+            return lists;
+        }
+
+#if GOF_FRIENDS
+        public Task AddFriendAsync(string playerId) { return Friends("요청", () => Unity.Services.Friends.FriendsService.Instance.AddFriendAsync(playerId)); }
+        public Task DeclineAsync(string playerId) { return Friends("거절", () => Unity.Services.Friends.FriendsService.Instance.DeleteIncomingFriendRequestAsync(playerId)); }
+        public Task CancelRequestAsync(string playerId) { return Friends("요청 취소", () => Unity.Services.Friends.FriendsService.Instance.DeleteOutgoingFriendRequestAsync(playerId)); }
+        public Task RemoveFriendAsync(string playerId) { return Friends("삭제", () => Unity.Services.Friends.FriendsService.Instance.DeleteFriendAsync(playerId)); }
+#else
+        public Task AddFriendAsync(string playerId) { return EnsureFriends(); }
+        public Task DeclineAsync(string playerId) { return EnsureFriends(); }
+        public Task CancelRequestAsync(string playerId) { return EnsureFriends(); }
+        public Task RemoveFriendAsync(string playerId) { return EnsureFriends(); }
+#endif
+
         // Unity 오류를 게임이 아는 오류로
         static async Task Guard(Func<Task> work)
         {

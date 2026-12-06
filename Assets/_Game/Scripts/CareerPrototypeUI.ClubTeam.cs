@@ -29,6 +29,13 @@ namespace MyFootballCareer
         public List<ClubPlayerView> starters = new List<ClubPlayerView>(), bench = new List<ClubPlayerView>();
         public int selected = int.MinValue;    // 고른 선수 (없으면 MinValue)
         public int selected2 = int.MinValue;   // 두 번째로 고른 선수 (두 명이면 비교·교체)
+        // 읽기 전용 (친구 팀 보기): 고르기·교체·전술 바꾸기 없이 보기만. 선수를 누르면 세부 능력치
+        public bool readOnly;
+        public string title;                    // 화면 제목
+        public List<string> info;               // 리그 성적 등 (한 줄씩)
+        public Action<int> onInfo;              // 선수를 누름 (선수 번호)
+        public Action back;                     // 닫기
+        public List<(string label, Action act, bool primary)> actions;   // 아래 버튼 (친구 요청 보내기 등)
     }
 
     // 나만의 팀 관리 화면과 방출 선수 고르기 창
@@ -42,6 +49,9 @@ namespace MyFootballCareer
         public Action<TacticStyle> OnClubStyle;
         public Action<int, int> OnClubNumber;                // 등번호 변경 (선수 id, 새 번호). 다른 선수가 쓰던 번호면 서로 맞바꿈
 
+        Action teamBack;          // 읽기 전용 화면(친구 팀)의 뒤로 가기
+        Action<int> teamTap;      // 선수 누르기 (내 팀: 고르기, 친구 팀: 세부 능력치)
+
         static readonly Color PitchGreen = new Color(.14f, .42f, .22f, 1f), PitchLine = new Color(1f, 1f, 1f, .35f);
         static readonly Color SelectFill = new Color(.55f, .42f, .10f, 1f), OffFill = new Color(.45f, .16f, .16f, 1f);
 
@@ -52,21 +62,25 @@ namespace MyFootballCareer
             CloseDialog();
             Clear();
             place = Where.ClubTeam;
-            Label(v.name + " (팀관리/전술)", 30, 54).color = PixelTheme.Accent;
+            teamBack = v.readOnly ? v.back : null;
+            teamTap = v.readOnly ? v.onInfo : (id => { if (OnClubTap != null) OnClubTap(id); });
+            Label(v.readOnly ? v.title : v.name + " (팀관리/전술)", 30, 54).color = PixelTheme.Accent;
             currentParent = Section(content, "", true);
             if (v.summary != null) SquadDialog.Summary(Parent, font, v.summary);   // 리그·팀 전력·요구 평점·1군 평균·평균 나이, 유니폼
+            if (v.info != null) foreach (var line in v.info) Label(line, 19, 34).color = PixelTheme.Text;   // 친구 팀: 리그 성적
 
-            // 포메이션 그림 위: 포메이션 · 전술 버튼 (누르면 고를 수 있는 목록)
+            // 포메이션 그림 위: 포메이션 · 전술 버튼 (누르면 고를 수 있는 목록). 친구 팀은 보기만
             var tacticRow = NewRect("TacticRow", Parent); Height(tacticRow.gameObject, 60);
             var th = tacticRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             th.spacing = 8; th.childControlWidth = true; th.childControlHeight = true; th.childForceExpandWidth = true; th.childForceExpandHeight = true;
-            PixelButton(TacticSystem.FormationName(v.formation) + "  ▾", () => ShowFormationPicker(v), tacticRow, 60f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 24;
-            PixelButton(TacticSystem.StyleName(v.style) + "  ▾", () => ShowStylePicker(v), tacticRow, 60f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 24;
-            HintBar(v.selected == int.MinValue ? 0 : v.selected2 == int.MinValue ? 1 : 2);
+            string arrow = v.readOnly ? "" : "  ▾";
+            PixelButton(TacticSystem.FormationName(v.formation) + arrow, () => { if (!v.readOnly) ShowFormationPicker(v); }, tacticRow, 60f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 24;
+            PixelButton(TacticSystem.StyleName(v.style) + arrow, () => { if (!v.readOnly) ShowStylePicker(v); }, tacticRow, 60f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).GetComponentInChildren<Text>().fontSize = 24;
+            HintBar(v.selected == int.MinValue ? 0 : v.selected2 == int.MinValue ? 1 : 2, v.readOnly ? "선수를 누르면 세부 능력치를 볼 수 있습니다" : null);
             // 포메이션 그림 (선수단 창과 같은 그림, 점을 눌러도 고를 수 있음)
             var pv = new SquadView { layout = TacticSystem.Layout(v.formation) };
             foreach (var p in v.starters) pv.starters.Add(new SquadRowView { id = p.id, name = p.name, role = p.slotRole, rating = p.effective, number = p.number });   // 그 자리에서 내는 실력
-            SquadDialog.Pitch(Parent, font, pv, r => { if (OnClubTap != null) OnClubTap(r.id); }, r => Mark(v, r.id),
+            SquadDialog.Pitch(Parent, font, pv, r => { if (teamTap != null) teamTap(r.id); }, r => Mark(v, r.id),
                               r => { var p = v.starters.Find(o => o.id == r.id); return p != null ? p.role : r.role; });   // 본래 포지션
             currentParent = Section(content, "1군  " + TacticSystem.FormationName(v.formation), true);
             ListHeader();
@@ -76,10 +90,16 @@ namespace MyFootballCareer
             ListHeader();
             PlayerGrid(SortByRole(v.bench), v, false);
             currentParent = null;
-            PixelButton("닫기", () => { if (OnClubTeamBack != null) OnClubTeamBack(); }, content, 72f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            if (v.actions != null)   // 친구 팀: 친구 요청 보내기·수락·대전 등
+                foreach (var a in v.actions)
+                {
+                    var act = a.act;
+                    PixelButton(a.label, () => { if (act != null) act(); }, content, 72f, a.primary ? PixelTheme.PurpleFill : PixelTheme.QuietFill, a.primary ? PixelTheme.PurpleEdge : PixelTheme.QuietEdge);
+                }
+            PixelButton("닫기", () => { if (v.readOnly) { if (v.back != null) v.back(); } else if (OnClubTeamBack != null) OnClubTeamBack(); }, content, 72f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             status = Label("", 18, 36); status.color = PixelTheme.TextDim;
 
-            ShowSelectionBar(v);
+            if (v.readOnly) HideSelectionBar(); else ShowSelectionBar(v);
 
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
@@ -175,11 +195,11 @@ namespace MyFootballCareer
         }
 
         // 안내 막대: 고른 선수 수(0·1·2)에 따라 다음에 할 일을 안내
-        void HintBar(int picked)
+        void HintBar(int picked, string text0 = null)
         {
             var bar = NewRect("Hint", Parent); Height(bar.gameObject, 40);
             bar.gameObject.AddComponent<Image>().color = picked > 0 ? SelectFill : new Color(.12f, .16f, .25f, 1f);
-            string text = picked == 0 ? "선수를 누르면 고를 수 있습니다 · 두 명을 고르면 비교·교체"
+            string text = text0 != null ? text0 : picked == 0 ? "선수를 누르면 고를 수 있습니다 · 두 명을 고르면 비교·교체"
                         : picked == 1 ? "한 명 더 고르면 비교하거나 자리를 바꿀 수 있습니다"
                         : "두 선수를 비교하거나 교체할 수 있습니다";
             var t = TextNode(text, bar, 17);
@@ -293,7 +313,7 @@ namespace MyFootballCareer
             bg.color = mark == 1 ? SelectFill : mark == 2 ? SecondFill : even ? RowA : RowB;
             var b = cell.gameObject.AddComponent<Button>(); b.targetGraphic = bg;
             var c = b.colors; c.pressedColor = new Color(.65f, .65f, .65f, 1f); c.fadeDuration = .06f; b.colors = c;
-            b.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (OnClubTap != null) OnClubTap(p.id); });
+            b.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (teamTap != null) teamTap(p.id); });
             if (mark > 0)   // 고른 칸 테두리
             {
                 var edge = mark == 1 ? PixelTheme.Accent : SecondEdge;
