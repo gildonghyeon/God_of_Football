@@ -30,6 +30,16 @@ namespace MyFootballCareer
         Task SaveAsync(byte[] data, string writeLock);   // writeLock이 다르면 Conflict
     }
 
+    // 온라인 친구 대전용 공개 데이터 (Cloud Save 공개 칸). 로그인한 상태에서만
+    public interface IOnlineBackend
+    {
+        Task PublishTeamAsync(string code, string teamJson);       // 내 친구 코드와 팀을 공개로 올림
+        Task<OnlineTeam> FindByCodeAsync(string code);             // 친구 코드로 찾기 (없으면 null)
+        Task<string> LoadTeamAsync(string playerId);               // 그 친구의 지금 팀 (없으면 null)
+    }
+
+    public class OnlineTeam { public string playerId, json; }
+
     // 이 기기의 저장
     public interface ICloudLocal
     {

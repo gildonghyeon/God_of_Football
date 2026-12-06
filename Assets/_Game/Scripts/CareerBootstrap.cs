@@ -92,6 +92,7 @@ namespace MyFootballCareer
                 ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, club, clubMs, null), ui.ReopenClubResults);
             };
             ui.OnCareerResults = ShowCareerResults;
+            WireOnline();
             ui.OnOpenClub = OpenClubMode; ui.OnClubPlay = ClubPlay; ui.OnClubSquad = ClubSquad; ui.OnClubSign = ClubSign; ui.OnClubBack = ClubBack;
             baseTeams = matchSettings.teams != null ? (TeamDefinition[])matchSettings.teams.Clone() : new TeamDefinition[0];
             clubMs = Instantiate(matchSettings);

@@ -172,6 +172,7 @@ namespace MyFootballCareer
         public bool hasClub;                                               // 나만의 팀을 창단했는지
         public MyClubData myClub = new MyClubData();
         public List<string> droppedTeams = new List<string>();             // 나만의 팀에 자리를 넘기고 리그에서 빠진 팀
+        public List<FriendEntry> friends = new List<FriendEntry>();        // 나만의 팀: 온라인 친구 대전의 친구와 전적
     }
 
     // 한 팀의 소속 부 (1부가 가장 높음)

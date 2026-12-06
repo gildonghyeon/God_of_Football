@@ -13,6 +13,7 @@ namespace MyFootballCareer
             if (CareerSaveSystem.TestMode) return;   // 자동 점검은 서버에 접속하지 않음
             var backend = CloudBackends.Create();
             if (backend == null) return;
+            cloudBackend = backend; onlineBackend = backend as IOnlineBackend;
             cloud = new CloudSync(backend, new CloudLocal(saves, clubSaves));
             cloud.Changed += CloudChanged;
             cloud.Imported += CloudImported;
@@ -29,7 +30,7 @@ namespace MyFootballCareer
             CareerSaveSystem.Saved -= CloudSaved;
             if (cloud.Phase == CloudPhase.SigningIn) cloud.CancelSignIn();
             cloud.Close();
-            cloud = null;
+            cloud = null; cloudBackend = null; onlineBackend = null;
         }
 
         bool timedSave;   // 30초 자동 저장처럼 행동이 아닌 저장 (바로 올리지 않고 5분마다 묶어서)
@@ -59,6 +60,7 @@ namespace MyFootballCareer
             {
                 accountChanged = false;
                 ui.RefreshSettingsAccount();
+                if (OnlineReady != onlineShown) { onlineShown = OnlineReady; ui.RefreshOnline(); if (onlineShown && inClub) _ = PublishTeam(); }   // 로그인·로그아웃하면 온라인 탭을 다시 (입력 중인 칸을 지우지 않게 그때만)
                 if (ui.AccountOpen)
                 {
                     if (cloud.Phase == CloudPhase.NeedChoice && CanChoose) ShowCloudChoice(); else OpenAccount();

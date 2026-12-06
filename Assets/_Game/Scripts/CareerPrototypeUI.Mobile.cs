@@ -37,7 +37,7 @@ namespace MyFootballCareer
                     else if (OnExitToMenu != null) OnExitToMenu();
                     break;
                 case Where.Club:
-                    if (clubTab == 1) { clubTab = 0; ShowClubMode(lastClubView); }
+                    if (clubTab != 0) { clubTab = 0; ShowClubMode(lastClubView); }
                     else if (OnClubBack != null) OnClubBack();
                     break;
                 case Where.ClubTeam: if (OnClubTeamBack != null) OnClubTeamBack(); break;

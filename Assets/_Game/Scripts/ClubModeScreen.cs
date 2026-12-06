@@ -262,5 +262,56 @@ namespace MyFootballCareer
             var r = Box(p, RowA, 40);
             L(r, f, "팀 전력 " + before.ToString("0") + " → " + after.ToString("0"), 20, after > before ? new Color(.55f, .95f, .65f, 1f) : PixelTheme.Text, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
         }
+
+        // ---------- 온라인 친구 대전 ----------
+        // 내 친구 코드 (크게)
+        public static void FriendCode(Transform p, Font f, string code)
+        {
+            var b = Box(p, Tile, 110);
+            L(b, f, "내 친구 코드", 16, PixelTheme.TextDim, .03f, .70f, .97f, .96f, TextAnchor.MiddleCenter, 11);
+            L(b, f, code, 46, PixelTheme.Accent, .03f, .06f, .97f, .72f, TextAnchor.MiddleCenter, 20);
+        }
+
+        // 친구 한 줄: 유니폼, 팀 이름, 전적 (오른쪽 버튼은 화면 쪽에서 붙임)
+        public static RectTransform FriendRow(Transform p, Font f, FriendRowView v, int index)
+        {
+            var r = Box(p, index % 2 == 0 ? RowA : RowB, 96);
+            if (v.kitIndex > 0) TeamKits.PreviewImage(r, v.kitIndex, .01f, .08f, .12f, .92f);
+            L(r, f, v.teamName, 21, PixelTheme.Text, .14f, .52f, .56f, .96f, TextAnchor.MiddleLeft, 12);
+            L(r, f, v.record, 15, PixelTheme.TextDim, .14f, .28f, .56f, .54f, TextAnchor.MiddleLeft, 10);
+            L(r, f, v.recent, 14, PixelTheme.TextDim, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);
+            return r;
+        }
+
+        // 친구 팀 카드 (찾았을 때): 유니폼, 이름, 전술, 주전 11명
+        public static void FriendTeam(Transform p, Font f, PublicTeam t, int kitIndex)
+        {
+            var b = Box(p, Tile, 130);
+            if (kitIndex > 0) TeamKits.PreviewImage(b, kitIndex, .03f, .08f, .24f, .92f);
+            L(b, f, t.name, 30, PixelTheme.Accent, .28f, .52f, .97f, .94f, TextAnchor.MiddleLeft, 14);
+            L(b, f, TacticSystem.FormationName((Formation)t.formation) + " · " + TacticSystem.StyleName((TacticStyle)t.style), 17, PixelTheme.Text, .28f, .28f, .97f, .52f, TextAnchor.MiddleLeft, 11);
+            L(b, f, "주전 평균 " + Mathf.RoundToInt(t.level) + (string.IsNullOrEmpty(t.division) ? "" : " · " + t.division), 16, PixelTheme.TextDim, .28f, .05f, .97f, .28f, TextAnchor.MiddleLeft, 10);
+            for (int i = 0; i < t.xi.Count; i++)
+            {
+                var pl = t.xi[i];
+                var r = Box(p, i % 2 == 0 ? RowA : RowB, 34);
+                float ovr = 0f; foreach (float x in pl.a) ovr += x; ovr /= Mathf.Max(1, pl.a.Length);
+                L(r, f, "<color=#" + Ko.RoleHex((SquadRole)pl.role) + ">" + (SquadRole)pl.role + "</color>  " + pl.number + "  " + pl.name, 16, PixelTheme.Text, .03f, 0f, .75f, 1f, TextAnchor.MiddleLeft, 10);
+                L(r, f, "능력 평균 " + Mathf.RoundToInt(ovr), 14, PixelTheme.TextDim, .70f, 0f, .97f, 1f, TextAnchor.MiddleRight, 10);
+            }
+        }
+    }
+
+    // 친구 목록 한 줄 (화면용)
+    public class FriendRowView { public string playerId, teamName, record, recent; public int kitIndex; }
+
+    // 온라인 탭 (화면용)
+    public class OnlineView
+    {
+        public bool available;      // 이 기기에서 온라인을 쓸 수 있는지
+        public bool signedIn;
+        public bool busy;           // 서버와 주고받는 중
+        public string code = "", message = "";
+        public List<FriendRowView> friends = new List<FriendRowView>();
     }
 }

@@ -42,7 +42,7 @@ namespace MyFootballCareer
 
         // ---------- 나만의 팀 모드 ----------
         // 선수 키우기와 다른 모드: 내가 키운 선수들로 꾸린 팀으로 리그를 치릅니다. 위에 '팀'과 '설정' 탭.
-        int clubTab;                // 0 팀, 1 설정
+        int clubTab;                // 0 팀, 1 온라인, 2 설정
         public void ResetClubTab() { clubTab = 0; }   // 나만의 팀 모드에 새로 들어올 때는 팀 탭부터
         ClubModeView lastClubView;
 
@@ -53,8 +53,15 @@ namespace MyFootballCareer
             Clear();
             place = Where.Club;
             Label("나만의 팀 모드", 30, 54).color = PixelTheme.Accent;
-            ShowClubBar();   // 아래쪽 탭: 팀 / 설정 (선수 키우기 탭과 같은 자리·모양)
-            if (clubTab == 1)
+            ShowClubBar();   // 아래쪽 탭: 팀 / 온라인 / 설정 (선수 키우기 탭과 같은 자리·모양)
+            if (clubTab == OnlineTab)
+            {
+                BuildOnline(content);
+                currentParent = null;
+                status = Label("", 18, 36); status.color = PixelTheme.TextDim;
+                return;
+            }
+            if (clubTab == SettingsTab)
             {
                 BuildSettings(content, true);
                 currentParent = null;
@@ -119,12 +126,17 @@ namespace MyFootballCareer
                 layout.padding = new RectOffset(10, 10, 12, 10); layout.spacing = 10;
                 layout.childControlWidth = true; layout.childControlHeight = true;
                 layout.childForceExpandWidth = true; layout.childForceExpandHeight = true;
-                string[] names = { "팀", "설정" };
+                string[] names = { "팀", "온라인", "설정" };
                 clubTabFills = new Image[names.Length];
                 for (int i = 0; i < names.Length; i++)
                 {
                     int index = i;
-                    var tab = PixelButton(names[i], () => { if (clubTab == index) return; clubTab = index; ShowClubMode(lastClubView); }, clubBar, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+                    var tab = PixelButton(names[i], () =>
+                    {
+                        if (clubTab == index) return;
+                        clubTab = index; ShowClubMode(lastClubView);
+                        if (index == OnlineTab && OnOnlineOpen != null) OnOnlineOpen();   // 내 팀을 서버에 올리고 친구 목록을 새로
+                    }, clubBar, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
                     clubTabFills[i] = (Image)tab.targetGraphic;
                 }
             }

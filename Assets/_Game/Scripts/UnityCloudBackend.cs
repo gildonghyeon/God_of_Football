@@ -24,7 +24,7 @@ namespace MyFootballCareer
     }
 
 #if GOF_CLOUD
-    class UnityCloudBackend : ICloudBackend
+    class UnityCloudBackend : ICloudBackend, IOnlineBackend
     {
         const string Key = "football-save";
         const string Flag = "gof.cloud.google";
@@ -118,6 +118,60 @@ namespace MyFootballCareer
         public Task SaveAsync(byte[] data, string writeLock)
         {
             return Guard(() => CloudSaveService.Instance.Files.Player.SaveAsync(Key, data, new SaveOptions { WriteLock = writeLock }));
+        }
+
+        // ---------- 온라인 친구 대전 (공개 칸) ----------
+        public Task PublishTeamAsync(string code, string teamJson)
+        {
+            return Guard(async () =>
+            {
+                await EnsureAsync();
+                var data = new System.Collections.Generic.Dictionary<string, object> { { FriendMatch.CodeKey, code }, { FriendMatch.TeamKey, teamJson } };
+                await CloudSaveService.Instance.Data.Player.SaveAsync(data,
+                    new Unity.Services.CloudSave.Models.Data.Player.SaveOptions(new Unity.Services.CloudSave.Models.Data.Player.PublicWriteAccessClassOptions()));
+            });
+        }
+
+        public async Task<OnlineTeam> FindByCodeAsync(string code)
+        {
+            OnlineTeam found = null;
+            await Guard(async () =>
+            {
+                await EnsureAsync();
+                var query = new Unity.Services.CloudSave.Models.Query(
+                    new System.Collections.Generic.List<Unity.Services.CloudSave.Models.FieldFilter>
+                        { new Unity.Services.CloudSave.Models.FieldFilter(FriendMatch.CodeKey, code, Unity.Services.CloudSave.Models.FieldFilter.OpOptions.EQ, true) },
+                    new System.Collections.Generic.HashSet<string> { FriendMatch.TeamKey }, 0, 5);
+                System.Collections.Generic.List<Unity.Services.CloudSave.Models.EntityData> rows;
+                try { rows = await CloudSaveService.Instance.Data.Player.QueryAsync(query, new Unity.Services.CloudSave.Models.Data.Player.QueryOptions()); }
+                catch (CloudSaveException e) when (e.Reason != CloudSaveExceptionReason.NoInternetConnection && e.Reason != CloudSaveExceptionReason.TooManyRequests
+                                                   && e.Reason != CloudSaveExceptionReason.ServiceUnavailable && e.Reason != CloudSaveExceptionReason.Unauthorized)
+                {
+                    Debug.LogError("친구 찾기 실패 (" + e.Reason + "): " + e.Message);   // 대시보드에 검색 색인(gofCode)이 없으면 여기로
+                    throw new CloudException(CloudErrorKind.Setup, "친구 찾기 설정이 아직 끝나지 않았습니다.", e);
+                }
+                if (rows == null) return;
+                foreach (var row in rows)
+                {
+                    if (row == null || row.Data == null) continue;
+                    foreach (var item in row.Data)
+                        if (item != null && item.Key == FriendMatch.TeamKey) { found = new OnlineTeam { playerId = row.Id, json = item.Value.GetAs<string>() }; return; }
+                }
+            });
+            return found;
+        }
+
+        public async Task<string> LoadTeamAsync(string playerId)
+        {
+            string json = null;
+            await Guard(async () =>
+            {
+                await EnsureAsync();
+                var got = await CloudSaveService.Instance.Data.Player.LoadAsync(new System.Collections.Generic.HashSet<string> { FriendMatch.TeamKey },
+                    new Unity.Services.CloudSave.Models.Data.Player.LoadOptions(new Unity.Services.CloudSave.Models.Data.Player.PublicReadAccessClassOptions(playerId)));
+                if (got != null && got.TryGetValue(FriendMatch.TeamKey, out var item) && item != null) json = item.Value.GetAs<string>();
+            });
+            return json;
         }
 
         // Unity 오류를 게임이 아는 오류로
