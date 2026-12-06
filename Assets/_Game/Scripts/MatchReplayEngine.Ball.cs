@@ -385,7 +385,11 @@ namespace MyFootballCareer
             }
             if (fKind == KindPass)
             {
-                if (!badPass && curPasser >= 0) { assistFrom = curPasser; assistTo = fRecv; }   // 이 선수가 슈팅해 골이면 도움
+                if (!badPass && curPasser >= 0)   // 이 선수가 슈팅해 골이면 도움 (어떤 공이었는지도: 코너킥 / 측면 크로스 / 패스)
+                {
+                    assistFrom = curPasser; assistTo = fRecv;
+                    assistKind = cornerBall ? AssistCorner : fZ >= 3f && Mathf.Abs(fFx - 34f) > 18f ? AssistCross : AssistPass;
+                }
                 int team = dots[fRecv].team;
                 int near = -1; float nearDist = float.MaxValue;
                 for (int s = 0; s < 11; s++)

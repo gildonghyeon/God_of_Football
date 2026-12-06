@@ -238,6 +238,8 @@ namespace MyFootballCareer
             currentParent = Section(pages[1], "", true);
             tableTitle = Label("순위표", 26, 36); tableTitle.color = PixelTheme.Accent;   // "순위표 · 5부 리그" (SetTableTitle)
             matchPage.BuildTable(Parent);
+            PixelButton("이번 시즌 전적 보기", () => { if (OnCareerResults != null) OnCareerResults(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
+                .GetComponentInChildren<Text>().fontSize = 22;
             PixelButton("팀 선수단 보기", () => { if (OnOpenSquads != null) OnOpenSquads(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
                 .GetComponentInChildren<Text>().fontSize = 22;
             currentParent = Section(pages[1], "개인 순위", true);

@@ -303,7 +303,8 @@ namespace MyFootballCareer
         float KeepN(int i) { return i == YouIdx ? stats.keepN : SkillKeep[i]; }
 
         // ---------- 슈팅 ----------
-        int shotBy = -1, assistFrom = -1, assistTo = -1, curPasser = -1;
+        int shotBy = -1, assistFrom = -1, assistTo = -1, curPasser = -1, assistKind;
+        public const int AssistPass = 0, AssistCross = 1, AssistCorner = 2;   // 도움이 된 공의 종류
         bool shotHeader, shotLong; SetPiece shotSet; ReplayEvent youShot;
         bool postShot;     // 지금 날아가는 슛이 골대를 맞음
         bool cornerBall;   // 지금 날아가는 공이 코너킥 크로스 (이 공을 바로 헤딩하면 코너킥 골)
@@ -365,7 +366,8 @@ namespace MyFootballCareer
             {
                 minute = clockNow, type = shooterTeam == 0 ? ReplayEventType.GoalOurs : ReplayEventType.GoalTheirs,
                 scorerSlot = sh.slot, assisterSlot = assist >= 0 ? dots[assist].slot : -1,
-                setPiece = shotSet, header = shotHeader, longShot = shotLong
+                setPiece = shotSet, header = shotHeader, longShot = shotLong,
+                assistKind = assist >= 0 ? assistKind : AssistPass
             };
             ev.youScore = shotBy == YouIdx;
             ev.youAssist = assist >= 0 && assist == YouIdx;

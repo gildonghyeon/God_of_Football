@@ -248,6 +248,8 @@ namespace MyFootballCareer
             if (!IsComplete(save) || save.leagueSeason == season.seasonNumber) return;
             save.leagueSeason = season.seasonNumber;
             EnsureLeague(save, ms);
+            if (save.lastRanks == null) save.lastRanks = new List<TeamRank>();
+            save.lastRanks.Clear(); save.lastRanksSeason = season.seasonNumber;
             if (season.division > 0)
             {
                 int count = ms.DivisionCount;
@@ -257,6 +259,7 @@ namespace MyFootballCareer
                     var order = new List<string>();
                     if (d == season.division) foreach (var row in Standings(save, ms)) order.Add(row.id);
                     else order = SimulateDivision(save, ms, d);
+                    for (int i = 0; i < order.Count; i++) save.lastRanks.Add(new TeamRank { teamId = order[i], division = d, position = i + 1, teams = order.Count });
                     int k = Mathf.Min(ms.promotionSpots, order.Count / 2);
                     if (d > 1) for (int i = 0; i < k; i++) moves[order[i]] = d - 1;
                     if (d < count) for (int i = 0; i < k; i++) moves[order[order.Count - 1 - i]] = d + 1;
@@ -444,11 +447,15 @@ namespace MyFootballCareer
             for (int i = 0; i < picks.Count && save.offers.Count < maxOffers; i++)
             {
                 var t = picks[i];
+                int div = DivisionOf(save, ms, t.id);
+                // 이번 시즌 그 팀의 최종 순위 (승강을 정할 때 기록해 둔 것)
+                TeamRank rank = save.lastRanks != null && save.lastRanksSeason == save.season.seasonNumber ? save.lastRanks.Find(r => r.teamId == t.id) : null;
                 save.offers.Add(new TransferOffer
                 {
-                    teamId = t.id, teamName = t.displayName, teamStrength = t.strength, division = DivisionOf(save, ms, t.id),
-                    weeklyWage = ms.WeeklyWage(t, DivisionOf(save, ms, t.id), rating),
-                    startChance = MatchSimulation.StartChance(t, rating), focus = t.focus
+                    teamId = t.id, teamName = t.displayName, teamStrength = t.strength, division = div,
+                    weeklyWage = ms.WeeklyWage(t, div, rating),
+                    startChance = MatchSimulation.StartChance(t, rating), focus = t.focus,
+                    lastPosition = rank != null ? rank.position : 0, lastTeams = rank != null ? rank.teams : 0, lastDivision = rank != null ? rank.division : 0
                 });
             }
             return true;
@@ -511,8 +518,12 @@ namespace MyFootballCareer
             var t = ms.FindTeam(save.teamId);
             if (t == null) return null;
             float rating = PlayerRating(save, ms, career);
+            bool started = save.season != null && save.season.matches != null && save.season.matches.Exists(m => m.played);   // 첫 경기 전에는 순위가 없음
+            var table = started ? Standings(save, ms) : null;
+            int pos = table != null ? table.FindIndex(r => r.id == t.id) + 1 : 0;
             return new TeamInfoView
             {
+                seasonDivision = save.season != null ? save.season.division : 0, position = pos, teams = table != null ? table.Count : 0,
                 teamId = t.id, name = t.displayName, division = DivisionOf(save, ms, t.id), wage = save.weeklyWage,
                 strength = t.strength, startChance = Mathf.Round(MatchSimulation.StartChance(t, rating) * 100f) / 100f, focus = t.focus,
                 myRating = Mathf.FloorToInt(rating), required = Mathf.RoundToInt(t.requiredRating)

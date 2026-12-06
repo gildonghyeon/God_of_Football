@@ -36,6 +36,30 @@ namespace MyFootballCareer
             return n;
         }
 
+        // 선수 키우기 이번 시즌 전적: 치른 리그 경기 전부 (최근 경기부터). 누르면 그 경기 결과 창, 닫으면 다시 전적
+        void ShowCareerResults()
+        {
+            if (current == null || current.season == null) return;
+            var list = new List<ClubResultLine>();
+            var s = current.season;
+            for (int i = s.matches.Count - 1; i >= 0; i--)
+            {
+                var m = s.matches[i];
+                if (!m.played) continue;
+                var goals = new List<string>();
+                if (m.goalNotes != null)
+                    foreach (var g in m.goalNotes)
+                        if (g.ours) goals.Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : "(" + g.how + ")"));
+                list.Add(new ClubResultLine { index = i, round = m.round, home = m.home, opponent = m.opponentName, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
+            }
+            ui.ShowSeasonResults("시즌 " + s.seasonNumber + " 전적", list, i =>
+            {
+                if (current == null || i < 0 || i >= current.season.matches.Count) return;
+                var m = current.season.matches[i];
+                ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, current, matchSettings, null), ShowCareerResults);
+            });
+        }
+
         // 이적 제안을 고르면 한 번 더 묻고, 확정하면 저장합니다. 확정한 뒤에는 바꿀 수 없습니다.
         void ChooseOffer(string teamId)
         {

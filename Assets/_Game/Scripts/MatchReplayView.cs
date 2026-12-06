@@ -1070,8 +1070,9 @@ namespace MyFootballCareer
         {
             if (ev.assisterSlot == 0)   // 골키퍼인 내 도움: 롱킥 또는 빠른 배급
                 return ((int)ev.minute) % 2 == 0 ? TrainingStageDrills.GoalScene.KeeperKick : TrainingStageDrills.GoalScene.KeeperRoll;
-            if (ev.setPiece == SetPiece.Corner) return TrainingStageDrills.GoalScene.Corner;
-            if (ev.header) return TrainingStageDrills.GoalScene.Cross;
+            // 코너킥으로 올린 공이면 받은 선수가 헤딩이 아니라 잡아서 찼어도 코너킥 도움 (크로스도 같음)
+            if (ev.setPiece == SetPiece.Corner || ev.assistKind == MatchReplayEngine.AssistCorner) return TrainingStageDrills.GoalScene.Corner;
+            if (ev.header || ev.assistKind == MatchReplayEngine.AssistCross) return TrainingStageDrills.GoalScene.Cross;
             if (ev.longShot) return TrainingStageDrills.GoalScene.LongShot;
             return TrainingStageDrills.GoalScene.Pass;
         }

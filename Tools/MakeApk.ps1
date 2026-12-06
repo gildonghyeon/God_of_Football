@@ -14,6 +14,11 @@ foreach ($name in 'Assets', 'Packages', 'ProjectSettings') {
     robocopy (Join-Path $source $name) (Join-Path $target $name) /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null
     if ($LASTEXITCODE -ge 8) { Write-Host "복사하지 못했습니다: $name"; exit 1 }
 }
+# 휴대폰 구글 로그인용 웹 클라이언트 ID를 빌드가 읽을 수 있게 (APK에는 client_id만 들어가고 client_secret은 들어가지 않음)
+$oauth = Join-Path $source 'Local\google-oauth.local.json'
+$oauthCopy = Join-Path $target 'Local\google-oauth.local.json'
+if (Test-Path $oauth) { New-Item -ItemType Directory -Force (Split-Path $oauthCopy) | Out-Null; Copy-Item $oauth $oauthCopy -Force }
+elseif (Test-Path $oauthCopy) { Remove-Item $oauthCopy -Force }
 
 Write-Host '2/3 APK를 만드는 중... (처음에는 아주 오래 걸립니다. 이 창을 닫지 마세요)'
 $log = 'C:\GOFBuild\build.log'

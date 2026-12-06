@@ -112,19 +112,65 @@ namespace MyFootballCareer.EditorTools
 
 #if UNITY_ANDROID
     // 휴대폰에 보이는 앱 이름 (PC 저장 폴더 이름인 productName은 그대로 두기 위해)
+    // + 휴대폰 구글 로그인: 필요한 라이브러리와 웹 클라이언트 ID (공개되어도 되는 값. client_secret은 넣지 않음)
     class AndroidAppName : UnityEditor.Android.IPostGenerateGradleAndroidProject
     {
         public int callbackOrder { get { return 0; } }
 
+        // 구글 공식 저장소에서 받는 로그인 라이브러리 (Plugins/Android/GoogleSignInBridge.java 가 씀)
+        static readonly string[] LoginLibraries =
+        {
+            "androidx.credentials:credentials:1.3.0",
+            "androidx.credentials:credentials-play-services-auth:1.3.0",
+            "com.google.android.libraries.identity.googleid:googleid:1.1.1",
+        };
+
+        [System.Serializable] class OAuthFile { public OAuthClient web; }
+        [System.Serializable] class OAuthClient { public string client_id; }
+
         public void OnPostGenerateGradleAndroidProject(string path)
         {
+            string clientId = WebClientId();
+            bool idWritten = false;
             foreach (string root in new[] { Path.Combine(path, "..", "launcher"), path })
             {
                 string file = Path.Combine(root, "src", "main", "res", "values", "strings.xml");
                 if (!File.Exists(file)) continue;
                 string text = File.ReadAllText(file);
-                File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(text, "(<string name=\"app_name\">)[^<]*(</string>)", "${1}God of Football${2}"));
+                text = System.Text.RegularExpressions.Regex.Replace(text, "(<string name=\"app_name\">)[^<]*(</string>)", "${1}God of Football${2}");
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"\s*<string name=""gof_web_client_id""[^>]*>[^<]*</string>", "");
+                if (!idWritten && clientId.Length > 0)
+                {
+                    text = text.Replace("</resources>", "  <string name=\"gof_web_client_id\" translatable=\"false\">" + System.Security.SecurityElement.Escape(clientId) + "</string>\n</resources>");
+                    idWritten = true;
+                }
+                File.WriteAllText(file, text);
             }
+            if (!idWritten) Debug.LogWarning("Local/google-oauth.local.json 에 웹 클라이언트(web.client_id)가 없어, 휴대폰 구글 로그인은 '설정이 끝나지 않음'으로 나옵니다.");
+
+            string gradle = Path.Combine(path, "build.gradle");
+            if (!File.Exists(gradle)) { Debug.LogError("unityLibrary/build.gradle 이 없어 로그인 라이브러리를 넣지 못했습니다."); return; }
+            string g = File.ReadAllText(gradle);
+            var add = new System.Text.StringBuilder();
+            foreach (string lib in LoginLibraries) if (!g.Contains(lib)) add.Append("    implementation '").Append(lib).Append("'\n");
+            if (add.Length == 0) return;
+            int at = g.IndexOf("dependencies {", System.StringComparison.Ordinal);
+            if (at < 0) { Debug.LogError("unityLibrary/build.gradle 에서 dependencies 를 찾지 못해 로그인 라이브러리를 넣지 못했습니다."); return; }
+            at = g.IndexOf('\n', at) + 1;
+            File.WriteAllText(gradle, g.Insert(at, add.ToString()));
+        }
+
+        // 웹 클라이언트 ID만 꺼냄 (Local 폴더는 공개 저장소에 올리지 않음)
+        static string WebClientId()
+        {
+            string file = Path.GetFullPath("Local/google-oauth.local.json");
+            if (!File.Exists(file)) return "";
+            try
+            {
+                var f = JsonUtility.FromJson<OAuthFile>(File.ReadAllText(file));
+                return f != null && f.web != null && !string.IsNullOrEmpty(f.web.client_id) ? f.web.client_id.Trim() : "";
+            }
+            catch (System.ArgumentException) { return ""; }
         }
     }
 #endif

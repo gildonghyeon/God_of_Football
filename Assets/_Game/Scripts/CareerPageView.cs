@@ -11,6 +11,7 @@ namespace MyFootballCareer
     {
         public string teamId, name;
         public int division, wage, myRating, required;
+        public int seasonDivision, position, teams;   // 이번 시즌 뛰는(뛴) 부와 순위, 그 부의 팀 수 (division은 승강 뒤 다음 시즌의 부)
         public float strength, startChance;
         public AttributeKind focus;
     }

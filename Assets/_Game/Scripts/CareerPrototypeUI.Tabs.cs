@@ -152,7 +152,10 @@ namespace MyFootballCareer
                 TeamKits.PreviewImage(head, TeamKits.Home(cur.teamId), 0f, 0f, .13f, 1f);
                 MatchResultDialog.Fit(MatchResultDialog.Label(head, font, cur.name, 24, PixelTheme.Text, .15f, .45f, .78f, .95f, TextAnchor.MiddleLeft), 14);
                 MatchResultDialog.Fit(MatchResultDialog.Label(head, font, TeamKits.Name(cur.teamId), 16, PixelTheme.TextDim, .15f, .05f, .78f, .45f, TextAnchor.MiddleLeft), 11);
-                MatchResultDialog.Label(head, font, cur.division > 0 ? cur.division + "부" : "", 18, PixelTheme.TextDim, .78f, 0f, 1f, 1f, TextAnchor.MiddleRight);
+                MatchResultDialog.Label(head, font, cur.division > 0 ? cur.division + "부" : "", 18, PixelTheme.TextDim, .78f, .45f, 1f, .95f, TextAnchor.MiddleRight);
+                if (cur.position > 0)   // 이번 시즌 순위 (시즌 중에는 지금 순위, 1위 금색). 이적 제안 카드와 같은 모양
+                    MatchResultDialog.Label(head, font, "이번 시즌 " + (cur.seasonDivision > 0 ? cur.seasonDivision + "부 " : "") + cur.position + "위" + (cur.teams > 0 ? " / " + cur.teams : ""), 16,
+                        cur.position == 1 ? PixelTheme.Accent : PixelTheme.Text, .62f, .05f, 1f, .45f, TextAnchor.MiddleRight);
                 var tiles = TileRow(card);
                 MiniTile(tiles, "전력", cur.strength.ToString("0"), null, PixelTheme.TextDim);
                 MiniTile(tiles, "선발 확률", Mathf.RoundToInt(cur.startChance * 100f) + "%", null, PixelTheme.TextDim);
@@ -181,11 +184,6 @@ namespace MyFootballCareer
                 : "결정 완료: 표시된 팀으로 다음 시즌에 이적합니다.";
             var info = TextNode(noteText, body, 18); info.color = PixelTheme.TextDim; info.alignment = TextAnchor.MiddleCenter;
             info.horizontalOverflow = HorizontalWrapMode.Wrap; Height(info.gameObject, 30);
-            if (cur != null)
-            {
-                var hint = TextNode("▲▼ 는 지금 팀(" + cur.name + ")과 비교한 차이입니다.", body, 16); hint.color = PixelTheme.TextDim;
-                hint.alignment = TextAnchor.MiddleCenter; hint.horizontalOverflow = HorizontalWrapMode.Wrap; Height(hint.gameObject, 26);
-            }
             foreach (var offer in offers)
             {
                 string id = offer.teamId;
@@ -206,7 +204,10 @@ namespace MyFootballCareer
                     bool up = offer.division < cur.division;
                     divText = (up ? "▲ " : "▼ ") + divText; divColor = up ? good : PixelTheme.DangerEdge;
                 }
-                MatchResultDialog.Label(head, font, agreed ? "확정" : divText, 18, agreed ? PixelTheme.Accent : divColor, .7f, 0f, 1f, 1f, TextAnchor.MiddleRight);
+                MatchResultDialog.Label(head, font, agreed ? "확정" : divText, 18, agreed ? PixelTheme.Accent : divColor, .7f, .45f, 1f, .95f, TextAnchor.MiddleRight);
+                if (offer.lastPosition > 0)   // 이번 시즌 그 팀의 최종 순위 (1위 금색)
+                    MatchResultDialog.Label(head, font, "이번 시즌 " + (offer.lastDivision > 0 ? offer.lastDivision + "부 " : "") + offer.lastPosition + "위" + (offer.lastTeams > 0 ? " / " + offer.lastTeams : ""), 16,
+                        offer.lastPosition == 1 ? PixelTheme.Accent : PixelTheme.Text, .62f, .05f, 1f, .45f, TextAnchor.MiddleRight);
                 var tiles = TileRow(card);
                 Color dc = PixelTheme.TextDim;
                 string d1 = cur != null ? Delta(offer.teamStrength - cur.strength, "0", out dc) : null;

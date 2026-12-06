@@ -37,7 +37,8 @@ namespace MyFootballCareer
         public Action<int> OnShowLegend;            // 내가 키운 선수의 커리어 보기 (커리어 번호)
         public Action OnCancelCreation;             // 은퇴 후 새 선수 만들기에서 취소
         public Action<string, int, Formation, TacticStyle> OnFoundClub;   // 나만의 팀 창단 (이름, 유니폼 디자인, 포메이션, 스타일)
-        public Action<int> OnClubResult;            // 나만의 팀: 이번 시즌 전적에서 경기를 누름 (그 경기의 결과 창)
+        public Action<int> OnClubResult;
+        public Action OnCareerResults;              // 선수 키우기: 이번 시즌 전적 창            // 나만의 팀: 이번 시즌 전적에서 경기를 누름 (그 경기의 결과 창)
         public Action OnOpenClub, OnClubPlay, OnClubSquad, OnClubBack;   // 나만의 팀 모드: 열기, 경기(또는 다음 시즌), 선수단, 선수 키우기로 돌아가기
         public Action<int> OnClubSign;              // 나만의 팀 모드: 은퇴 선수 무료 영입 (커리어 번호)
         public Action OnPickCareer, OnPickClub;     // 시작 화면에서 모드 고르기

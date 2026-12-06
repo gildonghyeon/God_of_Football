@@ -123,10 +123,13 @@ namespace MyFootballCareer
         // 게임을 켰을 때: 예전에 로그인했으면 이어서
         public Task Start() { return backend.HasSession ? Sync() : Task.CompletedTask; }
 
+        // 로그인 중 안내 (휴대폰은 브라우저 대신 구글 계정 고르는 창. UnityCloudBackend가 바꿈)
+        public static string SigningInText = "열린 브라우저에서 로그인을 마쳐 주세요.";
+
         public Task SignIn()
         {
             if (busy || Connected) return Task.CompletedTask;
-            return Run(CloudPhase.SigningIn, "열린 브라우저에서 로그인을 마쳐 주세요.", async g =>
+            return Run(CloudPhase.SigningIn, SigningInText, async g =>
             {
                 await backend.SignInAsync(); if (g != gen) return;
                 Set(CloudPhase.Busy, "저장을 확인하는 중입니다.");

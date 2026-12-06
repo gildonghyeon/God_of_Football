@@ -138,16 +138,24 @@ namespace MyFootballCareer
         // 이번 시즌 전적 창: 치른 경기 전부 (최근 경기부터). 승·무·패, 홈/원정, 상대, 점수, 우리 팀 득점자
         void ShowClubResults(ClubModeView v)
         {
-            var inner = BuildDialog("시즌 " + v.season + " 전적", v.w + "승 " + v.d + "무 " + v.l + "패  ·  득점 " + v.gf + "  ·  실점 " + v.ga, 34f, 20);
-            if (v.results.Count == 0) { var t = TextNode("아직 치른 경기가 없습니다.", inner, 20); t.alignment = TextAnchor.MiddleCenter; t.color = PixelTheme.TextDim; Height(t.gameObject, 50); }
-            for (int i = 0; i < v.results.Count; i++)
+            ShowSeasonResults("시즌 " + v.season + " 전적", v.results, OnClubResult);
+        }
+
+        // 이번 시즌 전적 창 (나만의 팀·선수 키우기 함께): 요약 + 경기마다 한 줄 (누르면 그 경기 결과 창)
+        public void ShowSeasonResults(string title, List<ClubResultLine> results, Action<int> pick)
+        {
+            int w = 0, d = 0, l = 0, gf = 0, ga = 0;
+            foreach (var r in results) { gf += r.gf; ga += r.ga; if (r.gf > r.ga) w++; else if (r.gf == r.ga) d++; else l++; }
+            var inner = BuildDialog(title, w + "승 " + d + "무 " + l + "패  ·  득점 " + gf + "  ·  실점 " + ga, 34f, 20);
+            if (results.Count == 0) { var t = TextNode("아직 치른 경기가 없습니다.", inner, 20); t.alignment = TextAnchor.MiddleCenter; t.color = PixelTheme.TextDim; Height(t.gameObject, 50); }
+            for (int i = 0; i < results.Count; i++)
             {
-                var row = ClubModeScreen.ResultRow(inner, font, v.results[i], i);
-                int idx = v.results[i].index;
+                var row = ClubModeScreen.ResultRow(inner, font, results[i], i);
+                int idx = results[i].index;
                 var bg = row.GetComponent<Image>(); bg.raycastTarget = true;
                 var btn = row.gameObject.AddComponent<Button>(); btn.targetGraphic = bg;
                 var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f, 1f); cb.fadeDuration = .05f; btn.colors = cb;
-                btn.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (OnClubResult != null) OnClubResult(idx); });   // 그 경기의 결과 창
+                btn.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (pick != null) pick(idx); });   // 그 경기의 결과 창
             }
             PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }

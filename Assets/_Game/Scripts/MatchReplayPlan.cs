@@ -14,7 +14,8 @@ namespace MyFootballCareer
         public ReplayEventType type;
         public int scorerSlot = -1, assisterSlot = -1;   // 0=골키퍼, 1~4 수비, 5~8 미드필더, 9~10 공격수
         public bool youScore, youAssist;
-        public bool post;                                 // ShotYou: 골대를 맞고 나옴
+        public bool post;
+        public int assistKind;                            // 골: 도움이 된 공 (MatchReplayEngine.AssistPass / AssistCross / AssistCorner)                                 // ShotYou: 골대를 맞고 나옴
         public bool saved;                                // ShotYou: 골키퍼가 막았는지(true) 빗나갔는지(false)
         public SetPiece setPiece;                         // 골이 나온 세트피스 (None이면 경기 중 골)
         public bool header;                               // 헤딩 슈팅이었는지 (영상이 정함: 코너킥·측면 크로스)

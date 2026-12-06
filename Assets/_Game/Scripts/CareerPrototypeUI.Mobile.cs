@@ -18,18 +18,12 @@ namespace MyFootballCareer
         {
             if (pendingOffline != null && !IsMatchPlaying && overlay == null && (ceremony == null || !ceremony.Active))
             { var r = pendingOffline; pendingOffline = null; ShowOfflineReward(r); }   // 경기 중에 미뤄 둔 '다시 오셨군요!' 창
-            else if (queuedPopups.Count > 0 && !IsMatchPlaying && overlay == null && (ceremony == null || !ceremony.Active))
-            { var p = queuedPopups[0]; queuedPopups.RemoveAt(0); ShowPopup(p.title, p.body, p.height); }   // 다른 창이 다 닫힌 뒤 차례로
             int sleep = IsMatchPlaying ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
             if (Screen.sleepTimeout != sleep) Screen.sleepTimeout = sleep;
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Back();   // 안드로이드의 뒤로 가기
 #endif
         }
-
-        // 다른 창이 다 닫힌 뒤에 띄울 알림 (보상 안내 등)
-        readonly System.Collections.Generic.List<(string title, string body, float height)> queuedPopups = new System.Collections.Generic.List<(string, string, float)>();
-        public void QueuePopup(string title, string body, float height) { queuedPopups.Add((title, body, height)); }
 
         // 뒤로 가기: 열린 창 닫기 → 앞 화면 → 끝낼지 묻기
         public void Back()

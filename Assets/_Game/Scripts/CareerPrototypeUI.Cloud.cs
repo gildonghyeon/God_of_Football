@@ -75,7 +75,7 @@ namespace MyFootballCareer
             if (v.signIn != null)
             {
                 CloudLine(inner, "로그인하면 선수 키우기와 나만의 팀 저장을 클라우드에도 올립니다. 로그인하지 않아도 지금처럼 할 수 있습니다.", 19, 84f, PixelTheme.TextDim);
-                CloudLine(inner, "브라우저가 열리면 구글 계정을 고르세요. 게임은 이메일이나 비밀번호를 받지 않습니다.", 19, 56f, PixelTheme.TextDim);
+                CloudLine(inner, (Application.isMobilePlatform ? "구글 계정 고르는 창이 뜨면" : "브라우저가 열리면") + " 구글 계정을 고르세요. 게임은 이메일이나 비밀번호를 받지 않습니다.", 19, 56f, PixelTheme.TextDim);
                 PixelButton("구글 계정으로 로그인", () => v.signIn(), inner, 80f);
             }
             if (v.choose != null) PixelButton("저장 고르기", () => v.choose(), inner, 76f);

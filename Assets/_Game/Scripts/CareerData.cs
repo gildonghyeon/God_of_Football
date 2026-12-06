@@ -167,7 +167,8 @@ namespace MyFootballCareer
         public int retireCount;                                            // 은퇴한 횟수 (커리어를 끝냄)
         public List<RetiredPlayer> legends = new List<RetiredPlayer>();    // 내가 키운 선수 (은퇴한 선수들)
         public bool secretLegendsClaimed;
-        public bool offlineFixGiftGiven;                                   // 오프라인 보상 버그 보상(노력 포인트 100만)을 받았는지 (한 번만. 새로 만든 저장은 처음부터 true)                                  // 숨은 보상(은퇴 선수 5명)을 받았는지 (한 번만)
+        public List<TeamRank> lastRanks = new List<TeamRank>();          // 끝난 시즌 모든 팀의 최종 순위 (이적 제안 카드에 보여 줌)
+        public int lastRanksSeason;                                        // lastRanks가 몇 시즌 것인지
         public bool hasClub;                                               // 나만의 팀을 창단했는지
         public MyClubData myClub = new MyClubData();
         public List<string> droppedTeams = new List<string>();             // 나만의 팀에 자리를 넘기고 리그에서 빠진 팀
@@ -253,7 +254,13 @@ namespace MyFootballCareer
         public AttributeKind focus;      // 팀이 중요하게 보는 능력치
         public int division;             // 다음 시즌 이 팀의 부
         public int weeklyWage;           // 이 팀이 주는 주급
+        public int lastPosition;         // 이번 시즌 이 팀의 최종 순위 (0이면 모름: 예전 저장)
+        public int lastTeams;            // 그 부의 팀 수
+        public int lastDivision;         // 이번 시즌 이 팀이 뛴 부 (division은 승강 뒤 다음 시즌의 부)
     }
+
+    // 지난 시즌 한 팀의 최종 순위 (시즌이 끝나 승강을 정할 때 기록)
+    [Serializable] public class TeamRank { public string teamId; public int division, position, teams; }
 
     [Serializable] public class TransferRecord
     {

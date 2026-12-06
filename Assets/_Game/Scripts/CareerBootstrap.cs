@@ -91,6 +91,7 @@ namespace MyFootballCareer
                 var m = club.season.matches[i];
                 ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, club, clubMs, null), ui.ReopenClubResults);
             };
+            ui.OnCareerResults = ShowCareerResults;
             ui.OnOpenClub = OpenClubMode; ui.OnClubPlay = ClubPlay; ui.OnClubSquad = ClubSquad; ui.OnClubSign = ClubSign; ui.OnClubBack = ClubBack;
             baseTeams = matchSettings.teams != null ? (TeamDefinition[])matchSettings.teams.Clone() : new TeamDefinition[0];
             clubMs = Instantiate(matchSettings);
@@ -209,9 +210,6 @@ namespace MyFootballCareer
             OfflineResult offline = null;
             if (applyOffline) offline = IdleRewardSystem.Apply(current, settings, trainingSettings, GameClock.Now(current));
             bool cleaned = ClubSystem.CleanCareer(current);
-            // 오프라인 보상이 사라지던 버그에 대한 보상: 노력 포인트 100만 (저장마다 한 번)
-            bool fixGift = !current.offlineFixGiftGiven;
-            if (fixGift) { current.effortPoints += OfflineFixGift; current.offlineFixGiftGiven = true; cleaned = true; }   // 예전 버전에서 선수 키우기 리그에 들어갔던 나만의 팀 정리 (저장은 아래에서 한 번)
             current.hasClub = club != null;
             if (club != null) current.myClub = club.myClub;
             // GK 능력이 생기기 전 저장: 처음 값으로 (골키퍼는 그동안 선방을 맡던 수비 능력치를 이어받음)
@@ -233,11 +231,7 @@ namespace MyFootballCareer
             ui.RefreshTraining(current.player, training);
             RefreshSeasonUI();
             ShowOffline(offline);
-            if (fixGift)
-                ui.QueuePopup("보상 지급", "오프라인 보상이 쌓이지 않던 문제가 있었습니다. 불편을 드려 죄송합니다.\n\n노력 포인트 +" + SeasonSystem.Money(OfflineFixGift) + "\n\n홈 탭에서 강화해 보세요.", 170f);
         }
-
-        const long OfflineFixGift = 1000000;
 
         void ShowOffline(OfflineResult offline)
         {
@@ -312,7 +306,7 @@ namespace MyFootballCareer
             var newPlayer = settings.CreatePlayer(name, position, trait);
             newPlayer.number = Mathf.Clamp(ui.NewNumber, 1, 99);   // 고른 등번호
             if (retiring) { StartNextCareer(newPlayer, hair, skin, boots); return; }   // 은퇴 뒤 새 선수
-            var candidate = new SaveData { player = newPlayer, offlineFixGiftGiven = true };   // 새 저장은 버그 보상 대상이 아님
+            var candidate = new SaveData { player = newPlayer };
             candidate.player.hairColor = Mathf.Clamp(hair, 0, PlayerLook.HairCount - 1);
             candidate.player.skinTone = Mathf.Clamp(skin, 0, PlayerLook.SkinCount - 1);
             candidate.player.kitColor = Mathf.Clamp(kit, 0, PlayerLook.KitCount - 1);

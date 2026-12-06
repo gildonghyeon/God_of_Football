@@ -12,10 +12,10 @@ namespace MyFootballCareer
     // 실제 서버: 구글 로그인 + Unity Cloud Save
     public static class CloudBackends
     {
-        // 패키지가 없거나 지원하지 않는 기기(지금은 PC만)면 null: 로그인 버튼을 숨기고 지금처럼 플레이
+        // 패키지가 없거나 지원하지 않는 기기(PC·안드로이드 말고)면 null: 로그인 버튼을 숨기고 지금처럼 플레이
         public static ICloudBackend Create()
         {
-#if GOF_CLOUD && (UNITY_EDITOR || UNITY_STANDALONE)
+#if GOF_CLOUD && (UNITY_EDITOR || UNITY_STANDALONE || UNITY_ANDROID)
             return new UnityCloudBackend();
 #else
             return null;
@@ -29,6 +29,11 @@ namespace MyFootballCareer
         const string Key = "football-save";
         const string Flag = "gof.cloud.google";
         CancellationTokenSource waiting;   // 브라우저 로그인을 기다리는 중
+
+        public UnityCloudBackend()
+        {
+            if (Application.isMobilePlatform) CloudSync.SigningInText = "구글 계정을 골라 로그인을 마쳐 주세요.";
+        }
 
         static IAuthenticationService Auth { get { return AuthenticationService.Instance; } }
         static bool Ready { get { return UnityServices.State == ServicesInitializationState.Initialized; } }
@@ -61,7 +66,11 @@ namespace MyFootballCareer
             {
                 await Init();
                 mine.Token.ThrowIfCancellationRequested();
-                string idToken = await GoogleLogin.SignInAsync(mine.Token);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                string idToken = await AndroidGoogleLogin.SignInAsync(mine.Token);   // 휴대폰: 구글 계정 고르는 창
+#else
+                string idToken = await GoogleLogin.SignInAsync(mine.Token);          // PC: 브라우저
+#endif
                 if (Auth.State != AuthenticationState.SignedOut) Auth.SignOut(true);
                 await Auth.SignInWithGoogleAsync(idToken);
                 if (mine.IsCancellationRequested) { Auth.SignOut(true); throw new OperationCanceledException(); }   // 그사이 취소함
@@ -81,6 +90,7 @@ namespace MyFootballCareer
             CancelSignIn();
             Remember(false);
             if (Ready) Auth.SignOut(true);
+            AndroidGoogleLogin.SignOut();   // 다음에 계정을 다시 고를 수 있게 (휴대폰만)
         }
 
         public async Task<CloudMeta> MetaAsync()
