@@ -98,10 +98,18 @@ namespace MyFootballCareer
         }
 
         // 경기 탭: 다음 경기 카드, 지난 경기 카드, 순위표
+        // 다음 경기 카드를 누르면 상대 팀 선수단 (선수 키우기·나만의 팀 같음)
+        Action OpponentTap(NextMatchView next)
+        {
+            if (next == null || next.done || string.IsNullOrEmpty(next.oppId)) return null;
+            string id = next.oppId;
+            return () => { if (OnShowSquad != null) OnShowSquad(id); };
+        }
+
         public void SetMatchPage(NextMatchView next, ResultView last, List<TableRowView> table)
         {
             if (matchPage == null) return;
-            matchPage.SetNext(next); matchPage.SetResult(last); matchPage.SetTable(table);
+            matchPage.SetNext(next, OpponentTap(next)); matchPage.SetResult(last); matchPage.SetTable(table);
         }
 
         Text tableTitle;

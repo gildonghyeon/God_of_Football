@@ -9,7 +9,8 @@ namespace MyFootballCareer
         // 지금 보는 모드의 저장과 리그 (나만의 팀 모드면 나만의 팀 리그)
         SaveData LeagueSave { get { return inClub && club != null ? club : current; } }
         MatchSettings LeagueSettings { get { return inClub && club != null ? clubMs : matchSettings; } }
-        int leagueShown;   // 팀 목록에서 보고 있는 부 (0이면 목록에서 연 선수단이 아님)
+        int leagueShown;   // 팀 목록에서 연 선수단이면 그 목록의 부 (0이면 목록에서 연 선수단이 아님)
+        int leagueOpen;    // 마지막으로 연 팀 목록의 부
 
         // 순위표의 '팀 선수단 보기': 내 부부터, 순위 순서로
         void OpenSquads()
@@ -23,7 +24,7 @@ namespace MyFootballCareer
         {
             var save = LeagueSave; var ms = LeagueSettings;
             if (save == null) return;
-            leagueShown = division;
+            leagueOpen = division;
             var table = SeasonSystem.DivisionStandings(save, ms, division);
             int k = Mathf.Min(ms.promotionSpots, table.Count / 2);
             var v = new LeagueTeamsView { title = ms.DivisionName(division) + " 팀", division = division, divisionCount = ms.DivisionCount, myDivision = save.season.division };
@@ -77,7 +78,15 @@ namespace MyFootballCareer
                 if (record.goalsFor > record.goalsAgainst) DailySystem.Count(current, MissionKind.LeagueWin, 1, now);
             }
             else DailySystem.Count(current, MissionKind.Friendly, 1, now);
-            if (record.playerPlayed) DailySystem.Count(current, MissionKind.AttackPoint, record.playerGoals + record.playerAssists, now);
+            if (record.playerPlayed)
+            {
+                DailySystem.Count(current, MissionKind.AttackPoint, record.playerGoals + record.playerAssists, now);
+                if (current.player.position == Position.Goalkeeper)   // 골키퍼: 선방(경기 기록의 수비 = 선방), 무실점
+                {
+                    DailySystem.Count(current, MissionKind.KeeperSave, record.defensiveActions, now);
+                    if (record.goalsAgainst == 0) DailySystem.Count(current, MissionKind.CleanSheet, 1, now);
+                }
+            }
         }
 
         void RefreshDailyUI()

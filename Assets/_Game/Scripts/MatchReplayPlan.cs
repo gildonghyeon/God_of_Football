@@ -17,6 +17,7 @@ namespace MyFootballCareer
         public bool post;
         public int assistKind;                            // 골: 도움이 된 공 (MatchReplayEngine.AssistPass / AssistCross / AssistCorner)                                 // ShotYou: 골대를 맞고 나옴
         public bool saved;                                // ShotYou: 골키퍼가 막았는지(true) 빗나갔는지(false)
+        public bool onTarget;                             // ShotYou: 골문으로 향한 슛인지 (골·선방 = 유효슈팅)
         public SetPiece setPiece;                         // 골이 나온 세트피스 (None이면 경기 중 골)
         public bool header;                               // 헤딩 슈팅이었는지 (영상이 정함: 코너킥·측면 크로스)
         public bool longShot;                             // 상자 밖에서 때린 중거리 슛인지 (영상이 정함)

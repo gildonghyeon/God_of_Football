@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace MyFootballCareer
 {
-    public enum MissionKind { Upgrade, UpgradeSuccess, Friendly, LeagueMatch, LeagueWin, AttackPoint, Purchase }
+    public enum MissionKind { Upgrade, UpgradeSuccess, Friendly, LeagueMatch, LeagueWin, AttackPoint, Purchase, KeeperSave, CleanSheet }   // 뒤 둘은 골키퍼 (저장 번호가 바뀌지 않게 끝에 붙임)
 
     // 오늘의 미션 하나
     [Serializable] public class DailyMission
@@ -33,6 +33,10 @@ namespace MyFootballCareer
             new[] { (MissionKind.Friendly, new[] { 3, 5 }), (MissionKind.LeagueMatch, new[] { 3, 6 }), (MissionKind.LeagueWin, new[] { 2, 3 }) },
             new[] { (MissionKind.AttackPoint, new[] { 2, 4 }), (MissionKind.Purchase, new[] { 1, 2 }) },
         };
+        // 골키퍼는 마지막 묶음의 골·도움 대신 선방·무실점
+        static readonly (MissionKind kind, int[] targets)[] KeeperGroup =
+            { (MissionKind.KeeperSave, new[] { 4, 8 }), (MissionKind.CleanSheet, new[] { 1, 2 }), (MissionKind.Purchase, new[] { 1, 2 }) };
+        static bool Keeper(SaveData save) { return save.player != null && save.player.position == Position.Goalkeeper; }
 
         // ---------- 날짜 ----------
         public static string Today(long utcTicks) { return new DateTime(utcTicks, DateTimeKind.Utc).ToLocalTime().ToString("yyyyMMdd"); }
@@ -49,18 +53,27 @@ namespace MyFootballCareer
         {
             string today = Today(utcTicks);
             if (save.dailyMissions == null) save.dailyMissions = new List<DailyMission>();
-            if (save.dailyDate == today && save.dailyMissions.Count > 0) return false;
-            if (!string.IsNullOrEmpty(save.dailyDate) && string.CompareOrdinal(today, save.dailyDate) < 0) return false;
+            if (save.dailyDate == today && save.dailyMissions.Count > 0) { FitKeeper(save); return false; }
+            if (!string.IsNullOrEmpty(save.dailyDate) && string.CompareOrdinal(today, save.dailyDate) < 0) { FitKeeper(save); return false; }
             save.dailyDate = today;
             save.dailyBonusClaimed = false;
             save.dailyMissions.Clear();
             var rng = new System.Random(int.Parse(today) * 31 + save.retireCount);
-            foreach (var group in Groups)
+            for (int g = 0; g < Groups.Length; g++)
             {
+                var group = g == Groups.Length - 1 && Keeper(save) ? KeeperGroup : Groups[g];
                 var pick = group[rng.Next(group.Length)];
                 save.dailyMissions.Add(new DailyMission { kind = pick.kind, target = pick.targets[rng.Next(pick.targets.Length)] });
             }
             return true;
+        }
+
+        // 골키퍼인데 이미 뽑힌(아직 받지 않은) 골·도움 미션이 있으면 선방 미션으로 바꿈 (예전 버전에서 뽑힌 오늘 미션)
+        static void FitKeeper(SaveData save)
+        {
+            if (!Keeper(save)) return;
+            foreach (var m in save.dailyMissions)
+                if (m.kind == MissionKind.AttackPoint && !m.claimed) { m.kind = MissionKind.KeeperSave; m.target = m.target <= 2 ? 4 : 8; m.progress = 0; }
         }
 
         // 행동을 했을 때 부름 (오늘 미션 중 같은 종류의 진행도를 올림)
@@ -82,6 +95,8 @@ namespace MyFootballCareer
                 case MissionKind.LeagueMatch: return "리그 경기 " + m.target + "경기";
                 case MissionKind.LeagueWin: return "리그 경기 " + m.target + "승";
                 case MissionKind.AttackPoint: return "골·도움 " + m.target + "개 (리그·친선)";
+                case MissionKind.KeeperSave: return "선방 " + m.target + "개 (리그·친선)";
+                case MissionKind.CleanSheet: return "무실점 " + m.target + "경기 (리그·친선)";
                 default: return "시설·노력 증가량 업그레이드 " + m.target + "회";
             }
         }

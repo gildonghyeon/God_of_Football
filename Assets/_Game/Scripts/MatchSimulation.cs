@@ -62,7 +62,7 @@ namespace MyFootballCareer
                 float ha = Mathf.Sqrt(Mathf.Max(0.01f, ms.homeAdvantage));
                 live.powerFor = TacticSystem.Matchup(ownT.style, oppT.style) * open * (m.home ? ha : 1f / ha);
                 live.powerAgainst = TacticSystem.Matchup(oppT.style, ownT.style) * open * (m.home ? 1f / ha : ha);
-                m.playerShots = 0; m.playerGoals = 0; m.playerAssists = 0;
+                m.playerShots = 0; m.playerShotsOn = 0; m.playerGoals = 0; m.playerAssists = 0;
                 m.passesAttempted = 0; m.passesCompleted = 0; m.defensiveActions = 0; m.rating = 0f;
                 m.played = true;
                 return;
@@ -71,7 +71,7 @@ namespace MyFootballCareer
             if (!started)   // 벤치: 팀 결과만 남기고 개인 기록은 없습니다.
             {
                 m.goalsFor = Poisson(rng, forL); m.goalsAgainst = Poisson(rng, againstL);
-                m.playerShots = 0; m.playerGoals = 0; m.playerAssists = 0;
+                m.playerShots = 0; m.playerShotsOn = 0; m.playerGoals = 0; m.playerAssists = 0;
                 m.passesAttempted = 0; m.passesCompleted = 0; m.defensiveActions = 0;
                 m.rating = 0f;
                 m.played = true;
@@ -88,6 +88,7 @@ namespace MyFootballCareer
             for (int i = 0; i < m.playerShots; i++)
                 if (rng.NextDouble() < goalChance) goals++;
             m.playerGoals = goals;
+            m.playerShotsOn = goals + Mathf.RoundToInt((m.playerShots - goals) * 0.45f);   // 유효슈팅 = 골 + 막힌 슛 (어림)
 
             // 3) 팀 골 = 내 골 + 나머지 선수들의 골. 리그 평균 선수가 넣을 만큼을 빼고, 내 패스가 좋을수록 동료의 기회가 늘어납니다.
             float averageMine = shotBase * 1f * 0.15f;
@@ -154,7 +155,7 @@ namespace MyFootballCareer
                                float passingN, float defendingN, float staminaN, float keeperN)
         {
             float keepN = 0.75f * keeperN + 0.15f * defendingN + 0.10f * staminaN;   // 선방 능력 (GK 능력 = 다이빙·위치 선정, 수비 = 판단, 체력 = 집중력)
-            m.playerShots = 0; m.playerGoals = 0;
+            m.playerShots = 0; m.playerShotsOn = 0; m.playerGoals = 0;
             m.goalsFor = Poisson(rng, Mathf.Clamp(forL * (1f + 0.08f * (passingN - 0.5f)), 0.2f, 4.5f));   // 킥이 좋으면 역습이 조금 더
             float faced = againstL;                                                                       // 막아야 할 위기의 양
             m.goalsAgainst = Poisson(rng, Mathf.Clamp(againstL * (1f - 0.5f * (keepN - 0.5f)), 0.15f, 4.5f));

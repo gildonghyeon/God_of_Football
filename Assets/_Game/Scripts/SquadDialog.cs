@@ -32,7 +32,6 @@ namespace MyFootballCareer
             Grid(parent, font, v.starters, true, onTap);
             Header(parent, font, "교체", false);
             Grid(parent, font, v.subs, false, onTap);
-            if (onTap != null) { var hint = Block(parent, 28); Label(hint, font, "포메이션 그림이나 목록에서 선수를 누르면 세부 능력치를 볼 수 있습니다", 15, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter); }
         }
 
         // 팀 요약 카드(리그·순위·팀 전력·1군 평균·평균 나이)와 유니폼 (선수단 창, 나만의 팀 팀관리/전술)

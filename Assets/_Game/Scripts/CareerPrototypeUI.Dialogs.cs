@@ -69,11 +69,13 @@ namespace MyFootballCareer
                 a.rectTransform.anchorMin = new Vector2(.74f, 0f); a.rectTransform.anchorMax = new Vector2(.98f, 1f); a.rectTransform.offsetMin = a.rectTransform.offsetMax = Vector2.zero;
                 a.alignment = TextAnchor.MiddleRight; a.color = p.mine ? PixelTheme.Accent : PixelTheme.Text;
             }
-            if (b.picks.Count > 0) { var hint = TextNode("포메이션 그림이나 명단에서 선수를 누르면 세부 능력치를 볼 수 있습니다", inner, 15); hint.color = PixelTheme.TextDim; hint.alignment = TextAnchor.MiddleCenter; Height(hint.gameObject, 30); }
             if (b.picks.Count == 0) { var none = TextNode("출전 수가 기준(경기 수의 절반)을 채운 선수가 없습니다.", inner, 17); Height(none.gameObject, 40); none.color = PixelTheme.TextDim; }
-            PixelButton("닫기", () => CloseDialog(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
+        const float CloseHeight = 64f;   // 닫기·뒤로·취소 버튼 높이 (모든 창에서 같게)
+        // 닫기·뒤로 버튼: 모든 창에서 같은 높이·색 (선수 키우기 선수단 창의 닫기가 기준)
+        Button CloseButton(string label, Action action, Transform parent) { return PixelButton(label, action, parent, CloseHeight); }
         void CloseDialog() { if (overlay != null) Destroy(overlay); overlay = null; }
 
         public void ShowPopup(string title, string body, float bodyHeight = 190f, Action onClose = null, int bodyFont = 24)
@@ -89,7 +91,8 @@ namespace MyFootballCareer
             var body = NewRect("CardBody", inner);
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 8);
             build(body, font);
-            PixelButton(okLabel, () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);
+            if (okLabel == "닫기" || okLabel == "◀ 뒤로") CloseButton(okLabel, () => { CloseDialog(); if (onClose != null) onClose(); }, inner);
+            else PixelButton(okLabel, () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);
         }
 
         // 카드형 확인 창: 내용 + 실행 버튼 + 취소
@@ -100,7 +103,7 @@ namespace MyFootballCareer
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 8);
             build(body, font);
             PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
-            PixelButton("취소", () => CloseDialog(), inner, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton("취소", () => CloseDialog(), inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
         // 경기 결과 창: 결과 배지·큰 점수, 골 타임라인, 내 기록 타일, 보상 줄
@@ -110,7 +113,7 @@ namespace MyFootballCareer
             var body = NewRect("ResultBody", inner);
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 4);
             MatchResultDialog.Build(body, font, data);
-            PixelButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 72f);
+            PixelButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);   // 다른 창의 확인과 같은 높이
         }
 
         // 선수단 창: 팀 요약 카드, 주전(4-4-2)과 교체 선수 표
@@ -122,8 +125,8 @@ namespace MyFootballCareer
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 3);
             SquadDialog.Build(body, font, view, r =>   // 선수를 누르면 세부 능력치, 닫으면 선수단으로 돌아옴
                 ShowCards(r.name, (b, f) => PopupCards.PlayerDetail(b, f, r, view.division), () => ShowSquad(title, view, back), "◀ 뒤로"));
-            if (back != null) PixelButton("◀ 뒤로", () => back(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
-            PixelButton("닫기", () => CloseDialog(), inner, 64f);
+            if (back != null) CloseButton("◀ 뒤로", () => back(), inner);   // 팀 목록에서 열었으면 닫기 대신 뒤로 (팀 목록으로)
+            else CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         // 리그 팀 목록: 부를 고르는 버튼, 그 부의 순위 순서대로 팀 (순위·유니폼·이름·경기·승점). 팀을 누르면 선수단
@@ -146,7 +149,7 @@ namespace MyFootballCareer
             foreach (var r in v.rows)
             {
                 string id = r.id;
-                var b = PixelButton("", () => { CloseDialog(); if (OnShowSquad != null) OnShowSquad(id); }, inner, 60f,
+                var b = PixelButton("", () => { CloseDialog(); if (OnLeagueSquad != null) OnLeagueSquad(id); }, inner, 60f,
                     r.me ? PixelTheme.AccentFill : PixelTheme.QuietFill, r.me ? PixelTheme.Accent : PixelTheme.QuietEdge);
                 var fill = b.transform.GetChild(0);
                 var label = b.GetComponentInChildren<Text>(); label.gameObject.SetActive(false);
@@ -161,7 +164,7 @@ namespace MyFootballCareer
                 var pts = TextNode(r.pts.ToString(), fill, 24); pts.color = PixelTheme.Accent; pts.alignment = TextAnchor.MiddleRight;
                 Place(pts.rectTransform, .84f, .97f);
             }
-            PixelButton("닫기", () => CloseDialog(), inner, 60f);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         static void Place(RectTransform r, float x0, float x1)
@@ -180,7 +183,7 @@ namespace MyFootballCareer
                 teamButton.GetComponentInChildren<Text>().fontSize = 22;
                 TeamKits.PreviewImage(teamButton.transform.GetChild(0), TeamKits.Home(id), .01f, .04f, .11f, .96f);   // 왼쪽에 팀 유니폼
             }
-            PixelButton("닫기", () => CloseDialog(), inner, 60f);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         // 되돌릴 수 없는 선택 앞에서 한 번 더 확인합니다.
@@ -188,7 +191,7 @@ namespace MyFootballCareer
         {
             var inner = BuildDialog(title, body, bodyHeight);
             PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
-            PixelButton("취소", () => CloseDialog(), inner, 76f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton("취소", () => CloseDialog(), inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
         // 두 갈래 창 (예: 실시간 대전 초대 수락/거절, 기다리는 중/취소). noLabel이 null이면 버튼 하나. 돌려준 값으로 나중에 닫을 수 있음

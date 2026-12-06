@@ -64,8 +64,13 @@ namespace MyFootballCareer
             place = Where.ClubTeam;
             teamBack = v.readOnly ? v.back : null;
             teamTap = v.readOnly ? v.onInfo : (id => { if (OnClubTap != null) OnClubTap(id); });
-            Label(v.readOnly ? v.title : v.name + " (팀관리/전술)", 30, 54).color = PixelTheme.Accent;
-            currentParent = Section(content, "", true);
+            // 선수 키우기의 선수단 창과 같은 모양: 제목이 달린 한 장의 창 안에 요약·전술·포메이션·1군·교체
+            // 창 폭도 선수단 창과 같게: 팝업은 화면 폭의 6%씩 양옆을 비움 (본문 여백 24를 빼고 남은 만큼 더 비움)
+            var frame = NewRect("TeamFrame", content);
+            int side = Mathf.Max(0, Mathf.RoundToInt(safeRoot.rect.width * .06f) - 24);
+            ConfigureStack(frame.gameObject, side, 0, side, 0, 0);
+            var sec = Section(frame, v.readOnly ? v.title : v.name + " (팀관리/전술)");
+            currentParent = NewRect("TeamBody", sec); ConfigureStack(Parent.gameObject, 0, 0, 0, 0, 3);   // 선수단 창처럼 줄 사이를 좁게 (3)
             if (v.summary != null) SquadDialog.Summary(Parent, font, v.summary);   // 리그·팀 전력·요구 평점·1군 평균·평균 나이, 유니폼
             if (v.info != null) foreach (var line in v.info) Label(line, 19, 34).color = PixelTheme.Text;   // 친구 팀: 리그 성적
 
@@ -82,24 +87,23 @@ namespace MyFootballCareer
             foreach (var p in v.starters) pv.starters.Add(new SquadRowView { id = p.id, name = p.name, role = p.slotRole, rating = p.effective, number = p.number });   // 그 자리에서 내는 실력
             SquadDialog.Pitch(Parent, font, pv, r => { if (teamTap != null) teamTap(r.id); }, r => Mark(v, r.id),
                               r => { var p = v.starters.Find(o => o.id == r.id); return p != null ? p.role : r.role; });   // 본래 포지션
-            currentParent = Section(content, "1군  " + TacticSystem.FormationName(v.formation), true);
-            ListHeader();
+            ListHeader("1군  " + TacticSystem.FormationName(v.formation));
             PlayerGrid(SortByRole(v.starters, true), v, true);
 
-            currentParent = Section(content, "교체", true);
-            ListHeader();
+            ListHeader("교체");
             PlayerGrid(SortByRole(v.bench), v, false);
-            currentParent = null;
+            currentParent = sec;   // 아래 버튼은 창 안 보통 간격으로
             if (v.actions != null)   // 친구 팀: 친구 요청 보내기·수락·대전 등
                 foreach (var a in v.actions)
                 {
                     var act = a.act;
-                    PixelButton(a.label, () => { if (act != null) act(); }, content, 72f, a.primary ? PixelTheme.PurpleFill : PixelTheme.QuietFill, a.primary ? PixelTheme.PurpleEdge : PixelTheme.QuietEdge);
+                    PixelButton(a.label, () => { if (act != null) act(); }, Parent, 68f, a.primary ? PixelTheme.PurpleFill : PixelTheme.QuietFill, a.primary ? PixelTheme.PurpleEdge : PixelTheme.QuietEdge);
                 }
-            PixelButton("닫기", () => { if (v.readOnly) { if (v.back != null) v.back(); } else if (OnClubTeamBack != null) OnClubTeamBack(); }, content, 72f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            teamClose = () => { if (v.readOnly) { if (v.back != null) v.back(); } else if (OnClubTeamBack != null) OnClubTeamBack(); };
             status = Label("", 18, 36); status.color = PixelTheme.TextDim;
+            status.gameObject.AddComponent<StatusFit>().Init(status);   // 알림이 없을 땐 자리를 차지하지 않음 (교체 목록 아래가 비지 않게)
 
-            if (v.readOnly) HideSelectionBar(); else ShowSelectionBar(v);
+            if (v.readOnly) ShowCloseBar(); else ShowSelectionBar(v);   // 닫기는 화면 아래에 고정 (선수를 고르면 선택 막대가 그 자리를 씀)
 
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
@@ -109,12 +113,25 @@ namespace MyFootballCareer
         // 선수를 고르면 화면 아래에 고정되는 큰 막대: 고른 선수, '세부 능력치'와 '선택 취소' 버튼 (손가락으로 누르기 쉽게)
         RectTransform selectionBar;
         const float SelectionBarHeight = 132f;
+        Action teamClose;   // 팀 화면의 닫기
+
+        // 아무도 고르지 않았을 때 화면 아래에 고정되는 닫기 막대 (내용만 스크롤)
+        void ShowCloseBar()
+        {
+            HideSelectionBar();
+            // 선수 키우기 팝업의 고정 닫기 칸과 똑같은 모양·자리 (팝업 창 폭, 바닥에서 띄움)
+            var b = CloseButton("닫기", () => { if (teamClose != null) teamClose(); }, safeRoot);   // 선수단 창의 닫기와 같은 색
+            selectionBar = DialogCenter.Footer(safeRoot, b, DialogCenter.Bottom);
+            // 맨 아래로 내렸을 때 창과 닫기 칸이 딱 붙게: 본문 아래 여백만큼 스크롤 칸을 닫기 칸 뒤로 내림 (닫기 칸이 위에 그려져 가림)
+            int pad = content.GetComponent<VerticalLayoutGroup>().padding.bottom;
+            viewport.offsetMin = new Vector2(0, DialogCenter.Bottom + DialogCenter.FooterHeight(CloseHeight) - pad);
+        }
 
         void ShowSelectionBar(ClubTeamView v)
         {
             HideSelectionBar();
             ClubPlayerView sel = Find(v, v.selected), sel2 = Find(v, v.selected2);
-            if (sel == null) return;
+            if (sel == null) { ShowCloseBar(); return; }
             selectionBar = NewRect("SelectionBar", safeRoot);
             selectionBar.anchorMin = new Vector2(0, 0); selectionBar.anchorMax = new Vector2(1, 0); selectionBar.pivot = new Vector2(.5f, 0);
             selectionBar.offsetMin = Vector2.zero; selectionBar.offsetMax = new Vector2(0, SelectionBarHeight);
@@ -236,10 +253,10 @@ namespace MyFootballCareer
             {
                 var pick = f; bool on = f == v.formation;
                 PixelButton(TacticSystem.FormationName(f), () => { CloseDialog(); if (!on && OnClubFormation != null) OnClubFormation(pick); },
-                            inner, 68f, on ? PixelTheme.AccentFill : PixelTheme.QuietFill, on ? PixelTheme.Accent : PixelTheme.QuietEdge);
+                            inner, 64f, on ? PixelTheme.AccentFill : PixelTheme.QuietFill, on ? PixelTheme.Accent : PixelTheme.QuietEdge);   // 전술 고르기와 같은 높이
             }
             Note(inner, "1군 11명은 새 포메이션의 자리에 맞게 다시 섭니다", 16, 30);
-            PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         void ShowStylePicker(ClubTeamView v)
@@ -252,7 +269,7 @@ namespace MyFootballCareer
                             inner, 64f, on ? PixelTheme.AccentFill : PixelTheme.QuietFill, on ? PixelTheme.Accent : PixelTheme.QuietEdge);
                 Note(inner, StyleNote(s), 15, 26);
             }
-            PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         void Note(Transform parent, string text, int size, float height)
@@ -284,9 +301,11 @@ namespace MyFootballCareer
             return list;
         }
 
-        void ListHeader()
+        // 목록 머리줄: 왼쪽에 제목(1군·교체), 오른쪽에 '이름 · 능력' (선수단 창과 같은 모양)
+        void ListHeader(string title)
         {
-            var row = NewRect("Head", Parent); Height(row.gameObject, 22);
+            var row = NewRect("Head", Parent); Height(row.gameObject, 30);
+            var l = TextNode(title, row, 20); Stretch(l.rectTransform); l.alignment = TextAnchor.MiddleLeft; l.color = PixelTheme.Accent;
             var t = TextNode("이름 · 능력", row, 14); Stretch(t.rectTransform); t.alignment = TextAnchor.MiddleRight; t.color = PixelTheme.TextDim;
         }
 
@@ -294,7 +313,7 @@ namespace MyFootballCareer
         {
             for (int i = 0; i < list.Count; i += 2)
             {
-                var line = NewRect("Line", Parent); Height(line.gameObject, 44);
+                var line = NewRect("Line", Parent); Height(line.gameObject, 40);   // 선수단 창과 같은 줄 높이
                 var h = line.gameObject.AddComponent<HorizontalLayoutGroup>();
                 h.spacing = 6; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
                 for (int k = 0; k < 2; k++)
@@ -390,7 +409,7 @@ namespace MyFootballCareer
                     () => { CloseDialog(); pick(p.id); }, inner, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
                 var t = b.GetComponentInChildren<Text>(); t.fontSize = 20; t.alignment = TextAnchor.MiddleLeft; t.rectTransform.offsetMin = new Vector2(16, 0);
             }
-            PixelButton("취소", () => CloseDialog(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton("취소", () => CloseDialog(), inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
         // 영입할 때 내보낼 선수 고르기: 선수단 19명 중 한 명을 누르면 pick(선수 번호)
@@ -404,7 +423,7 @@ namespace MyFootballCareer
                     () => { CloseDialog(); pick(p.id); }, inner, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
                 var t = b.GetComponentInChildren<Text>(); t.fontSize = 20; t.alignment = TextAnchor.MiddleLeft; t.rectTransform.offsetMin = new Vector2(16, 0);
             }
-            PixelButton("취소", () => CloseDialog(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton("취소", () => CloseDialog(), inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
     }
 }

@@ -12,7 +12,7 @@ namespace MyFootballCareer
         public List<GoalNote> goals = new List<GoalNote>();
         public bool bench;
         public float rating;
-        public int myGoals, myAssists, shots, defense;
+        public int myGoals, myAssists, shots, shotsOn, defense;   // shotsOn: 유효슈팅
         public bool keeper;                  // 골키퍼: 수비 칸은 선방 수
         public bool teamMode;                // 나만의 팀 모드: 개인 기록 없음
         public string passText;              // 예: "16/21"
@@ -116,7 +116,7 @@ namespace MyFootballCareer
                     Tiles(parent, font, new[] { ("평점", v.rating.ToString("0.0"), true), ("선방률", SeasonSystem.SaveRateText(v.defense, v.ga), false), ("클린시트", v.ga == 0 ? "O" : "-", v.ga == 0) });
                 else Tiles(parent, font, new[] { ("평점", v.rating.ToString("0.0"), true), ("골", v.myGoals.ToString(), v.myGoals > 0), ("도움", v.myAssists.ToString(), v.myAssists > 0) });
                 if (v.keeper) Tiles(parent, font, new[] { ("선방", v.defense.ToString(), v.defense > 0), ("패스", v.passText, false), ("실점", v.ga.ToString(), false) });
-                else Tiles(parent, font, new[] { ("슈팅", v.shots.ToString(), false), ("패스", v.passText, false), ("수비", v.defense.ToString(), false) });
+                else Tiles(parent, font, new[] { ("유효슈팅", v.shotsOn + "/" + v.shots, false), ("패스", v.passText, false), ("수비", v.defense.ToString(), false) });
             }
 
             // 4) 보상 줄
@@ -137,7 +137,7 @@ namespace MyFootballCareer
             {
                 var tile = NewRect("Tile", row);
                 tile.gameObject.AddComponent<Image>().color = it.hot ? new Color(.42f, .33f, .10f, 1f) : Tile;
-                Label(tile, font, it.value, 26, it.hot ? PixelTheme.Accent : PixelTheme.Text, 0f, .36f, 1f, 1f, TextAnchor.MiddleCenter);
+                Fit(Label(tile, font, it.value, 26, it.hot ? PixelTheme.Accent : PixelTheme.Text, .03f, .36f, .97f, 1f, TextAnchor.MiddleCenter), 16);   // 칸이 여섯 개여도 넘치지 않게
                 Label(tile, font, it.label, 15, PixelTheme.TextDim, 0f, 0f, 1f, .38f, TextAnchor.MiddleCenter);
             }
         }

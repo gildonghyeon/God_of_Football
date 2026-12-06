@@ -27,8 +27,7 @@ namespace MyFootballCareer
         void BuildOnline(Transform page)
         {
             var v = OnlineViewSource != null ? OnlineViewSource() : null;
-            currentParent = Section(page, "온라인 친구 대전", true);
-            Label("친구의 나만의 팀과 친선 경기를 합니다.\n보상과 순위는 없고 친구별 전적만 남습니다.", 19, 58).color = PixelTheme.TextDim;
+            currentParent = Section(page, "친구 코드", true);
             if (v == null || !v.available)
             {
                 Label("이 기기에서는 온라인을 쓸 수 없습니다.", 20, 50).color = PixelTheme.TextDim;
@@ -72,12 +71,8 @@ namespace MyFootballCareer
             for (int i = 0; i < v.friends.Count; i++)
             {
                 var f = v.friends[i]; string id = f.playerId;
-                var row = ClubModeScreen.FriendRow(Parent, font, f, i);
-                // 친구 삭제는 '팀 보기' 화면에서
-                Place(PixelButton("대전", () => { if (OnFriendPlay != null) OnFriendPlay(id); }, row, 0f), .58f, .52f, .775f, .94f, 18, !v.busy);
-                Place(PixelButton("실시간 대전", () => { if (OnFriendLive != null) OnFriendLive(id); }, row, 0f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge), .785f, .52f, .98f, .94f, 15, !v.busy);
-                Place(PixelButton("팀 보기", () => { if (OnFriendView != null) OnFriendView(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .08f, .775f, .46f, 16, true);
-                Place(PixelButton("전적", () => { if (OnFriendRecord != null) OnFriendRecord(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .785f, .08f, .98f, .46f, 16, true);
+                bool busy = v.busy;
+                ClubModeScreen.FriendRow(Parent, font, f, i, () => ShowFriendMenu(f, busy));   // 줄을 누르면 메뉴 (친구 삭제는 '팀 보기' 화면에서)
             }
 
             if (v.outgoing.Count > 0)
@@ -91,6 +86,24 @@ namespace MyFootballCareer
                     Place(PixelButton("요청 취소", () => { if (OnFriendCancel != null) OnFriendCancel(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .08f, .98f, .46f, 16, !v.busy);
                 }
             }
+        }
+
+        // 친구 메뉴: 큰 버튼 네 개 (대전·실시간 대전 / 팀 보기·전적)
+        void ShowFriendMenu(FriendRowView f, bool busy)
+        {
+            string id = f.playerId;
+            string info = f.record + (string.IsNullOrEmpty(f.status) ? "" : "\n● " + f.status);
+            var inner = BuildDialog(f.teamName, info, 64f, 20);
+            Action<string, Action, Color, Color, bool> big = (label, act, fill, edge, on) =>
+            {
+                var b = PixelButton(label, () => { CloseDialog(); act(); }, inner, 68f, fill, edge);   // 선수 키우기의 경기 버튼과 같은 높이
+                b.interactable = on;
+            };
+            big("오프라인 대전", () => { if (OnFriendPlay != null) OnFriendPlay(id); }, PixelTheme.AccentFill, PixelTheme.Accent, !busy);
+            big("온라인 대전", () => { if (OnFriendLive != null) OnFriendLive(id); }, PixelTheme.PurpleFill, PixelTheme.PurpleEdge, !busy);
+            big("팀 보기", () => { if (OnFriendView != null) OnFriendView(id); }, PixelTheme.QuietFill, PixelTheme.QuietEdge, true);
+            big("전적", () => { if (OnFriendRecord != null) OnFriendRecord(id); }, PixelTheme.QuietFill, PixelTheme.QuietEdge, true);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         // 줄 안의 버튼 자리

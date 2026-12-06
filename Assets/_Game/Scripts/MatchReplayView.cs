@@ -86,7 +86,7 @@ namespace MyFootballCareer
         float clock, bannerT, bannerDur, finishT;
         int goalsFor, goalsAgainst, youSlot;
         int ourNote, theirNote;   // 다음에 보여 줄 골 기록 (GoalNote) 순서
-        int yourGoals, yourAssists, yourShots, yourTackles;
+        int yourGoals, yourAssists, yourShots, yourShotsOn, yourTackles;
         int livePassAtt, livePassComp;       // 영상 속 내 패스 (시도, 성공)
         int teamShots, teamOnTarget, teamPassAtt, teamPassComp, teamTackleAtt, teamTackleWon, teamSaves;   // 나만의 팀 경기: 우리 팀 기록
         string lastStatsLine = "";
@@ -154,7 +154,7 @@ namespace MyFootballCareer
                 }
             };
             clock = 0f; goalsFor = 0; goalsAgainst = 0; bannerT = 0f; finishing = false; countedAssist = null; ourNote = 0; theirNote = 0;
-            yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; lastStatsLine = "";
+            yourGoals = 0; yourAssists = 0; yourShots = 0; yourShotsOn = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; lastStatsLine = "";
             feedItems.Clear(); scorePulse = 0f; lastCallId = 0; callTimer = 0f; callText = "";
             if (Live != null) speed = 1;   // 실시간 대전은 1배속에서 시작
             else try { speed = Mathf.Clamp(PlayerPrefs.GetInt(SpeedPref, 2), 1, 2); } catch { speed = 2; }
@@ -520,10 +520,10 @@ namespace MyFootballCareer
             chipLayout.spacing = 6; chipLayout.childControlWidth = true; chipLayout.childControlHeight = true;
             chipLayout.childForceExpandWidth = true; chipLayout.childForceExpandHeight = true;
             System.Array.Clear(chipValues, 0, chipValues.Length);   // 지난 경기 칸 지우기 (골키퍼는 4칸)
-            string[] chipNames = TeamMode ? new[] { "슈팅", "유효슈팅", "패스", "태클", "선방" }   // 나만의 팀: 우리 팀 기록 (패스·태클은 성공/시도, 선방은 횟수)
+            string[] chipNames = TeamMode ? new[] { "유효슈팅", "패스", "태클", "선방" }   // 나만의 팀: 우리 팀 기록 (유효슈팅/슈팅, 패스·태클은 성공/시도, 선방은 횟수)
                 : youPosition == Position.Goalkeeper
                 ? new[] { "선방", "실점", "선방률", "패스" }   // 골키퍼: 골·도움 대신 (4칸)
-                : new[] { "골", "도움", "슈팅", "패스", "태클" };
+                : new[] { "골", "도움", "유효슈팅", "패스", "태클" };
             for (int i = 0; i < chipNames.Length; i++)
             {
                 var chip = NewRect("Chip", chipRow);
@@ -806,9 +806,9 @@ namespace MyFootballCareer
         void UpdateStatsLine(float progress)
         {
             if (chipValues[0] == null) return;
-            if (TeamMode)   // 나만의 팀: 슈팅 수, 유효 슈팅, 패스 성공/시도, 태클 성공/시도, 선방 횟수
+            if (TeamMode)   // 나만의 팀: 유효슈팅/슈팅, 패스 성공/시도, 태클 성공/시도, 선방 횟수 (경기 결과 창과 같은 표기)
             {
-                string teamLine = teamShots + "|" + teamOnTarget + "|" + teamPassComp + "/" + teamPassAtt + "|" + teamTackleWon + "/" + teamTackleAtt + "|" + teamSaves;
+                string teamLine = teamOnTarget + "/" + teamShots + "|" + teamPassComp + "/" + teamPassAtt + "|" + teamTackleWon + "/" + teamTackleAtt + "|" + teamSaves;
                 if (teamLine == lastStatsLine) return;
                 lastStatsLine = teamLine;
                 var tp = teamLine.Split('|');
@@ -820,7 +820,7 @@ namespace MyFootballCareer
             int attempted = livePassAtt, completed = livePassComp;
             string line = youPosition == Position.Goalkeeper
                 ? yourTackles + "|" + goalsAgainst + "|" + SeasonSystem.SaveRateText(yourTackles, goalsAgainst) + "|" + completed + "/" + attempted
-                : yourGoals + "|" + yourAssists + "|" + yourShots + "|" + completed + "/" + attempted + "|" + yourTackles;
+                : yourGoals + "|" + yourAssists + "|" + yourShotsOn + "/" + yourShots + "|" + completed + "/" + attempted + "|" + yourTackles;
             if (line == lastStatsLine) return;
             lastStatsLine = line;
             var parts = line.Split('|');
@@ -833,7 +833,7 @@ namespace MyFootballCareer
         {
             if (!record.playerPlayed) return;
             yourGoals = record.playerGoals; yourAssists = record.playerAssists;
-            yourShots = record.playerShots; yourTackles = record.defensiveActions;
+            yourShots = record.playerShots; yourShotsOn = record.playerShotsOn; yourTackles = record.defensiveActions;
             UpdateStatsLine(1f);
         }
 
@@ -1035,7 +1035,7 @@ namespace MyFootballCareer
             Feed(Minute(), ev.post ? "내 슈팅, 골대 맞고 나옴" : ev.saved ? "내 슈팅, 골키퍼 선방" : "내 슈팅, 골문을 벗어남", NeutralColor);
         }
 
-        void OnShotTaken(ReplayEvent ev) { yourShots++; }
+        void OnShotTaken(ReplayEvent ev) { yourShots++; if (ev.onTarget) yourShotsOn++; }
 
         void OnTackle(ReplayEvent ev)
         {

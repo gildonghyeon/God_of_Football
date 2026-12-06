@@ -9,6 +9,7 @@ namespace MyFootballCareer
         public bool done;                 // 시즌이 끝났으면 true (doneTitle/doneBody를 보여 줌)
         public string header;             // 예: "시즌 2 · 3부 리그 · 5 / 18 라운드"
         public string own, opp;
+        public string ownId, oppId;       // 유니폼 그림과 상대 선수단 보기에 씀
         public bool home;
         public string note;               // 예: "내 평점 52 / 권장 39"
         public string ownTactic, oppTactic; // 예: "4-3-3 · 역습"
@@ -97,10 +98,13 @@ namespace MyFootballCareer
         public void BuildLeaders(Transform parent) { leadersRoot = Stack(parent, "Leaders", 4); }
 
         // ---------- 다음 경기 ----------
-        public void SetNext(NextMatchView v)
+        // 선수 키우기와 나만의 팀이 같은 카드를 씀. onOpponent가 있으면 카드를 눌러 상대 팀 선수단을 봄
+        public void SetNext(NextMatchView v, System.Action onOpponent = null)
         {
             if (nextRoot == null || v == null) return;
             Clear(nextRoot);
+            bool tap = onOpponent != null && !v.done;
+            Tap(nextRoot, tap ? onOpponent : null);
             if (v.done)
             {
                 Height(nextRoot, 144);
@@ -109,17 +113,39 @@ namespace MyFootballCareer
                 Fit(Text(nextRoot, v.doneBody, 17, PixelTheme.Text, .03f, .04f, .97f, .5f, TextAnchor.MiddleCenter), 11);
                 return;
             }
-            Height(nextRoot, 150);
-            Text(nextRoot, "다음 경기", 16, PixelTheme.Accent, .03f, .8f, .5f, .97f, TextAnchor.MiddleLeft);
-            Text(nextRoot, v.header, 16, PixelTheme.TextDim, .3f, .8f, .97f, .97f, TextAnchor.MiddleRight);
-            Fit(Text(nextRoot, v.own, 22, PixelTheme.Text, .02f, .4f, .43f, .78f, TextAnchor.MiddleRight), 13);
-            Text(nextRoot, "VS", 24, PixelTheme.Accent, .43f, .4f, .57f, .78f, TextAnchor.MiddleCenter);
-            Fit(Text(nextRoot, v.opp, 22, PixelTheme.Text, .57f, .4f, .98f, .78f, TextAnchor.MiddleLeft), 13);
-            // 두 팀 전술 (팀 이름 아래)
-            Fit(Text(nextRoot, v.ownTactic, 14, new Color(.65f, .80f, 1f), .02f, .25f, .34f, .41f, TextAnchor.MiddleRight), 10);
-            Fit(Text(nextRoot, v.oppTactic, 14, new Color(1f, .70f, .70f), .66f, .25f, .98f, .41f, TextAnchor.MiddleLeft), 10);
-            Pill(nextRoot, v.home ? "홈 경기" : "원정 경기", v.home ? PixelTheme.ButtonFill : PixelTheme.QuietFill, .35f, .2f, .65f, .38f);
-            Fit(Text(nextRoot, v.note, 15, PixelTheme.TextDim, 0f, .02f, 1f, .2f, TextAnchor.MiddleCenter), 10);
+            // 아래에서부터: (누를 수 있으면) '상대 팀 보기 ›' → 홈/원정 → 두 팀 전술 → 팀 이름 VS → 제목 줄. 양쪽 끝에 큰 유니폼
+            float k = tap ? 24f : 0f, H = k + 142f;
+            Height(nextRoot, H);
+            float F(float px) => Mathf.Clamp01(px / H);
+            Text(nextRoot, "다음 경기", 16, PixelTheme.Accent, .03f, F(k + 112f), .5f, F(k + 137f), TextAnchor.MiddleLeft);
+            Text(nextRoot, v.header, 16, PixelTheme.TextDim, .3f, F(k + 112f), .97f, F(k + 137f), TextAnchor.MiddleRight);
+            bool kits = !string.IsNullOrEmpty(v.ownId) && !string.IsNullOrEmpty(v.oppId);
+            if (kits)   // 두 팀 유니폼 (상대는 겹치지 않는 색): 홈/원정부터 팀 이름까지의 높이
+            {
+                TeamKits.PreviewImage(nextRoot, TeamKits.Home(v.ownId), .01f, F(k + 6f), .17f, F(k + 110f));
+                TeamKits.PreviewImage(nextRoot, TeamKits.Opponent(v.ownId, v.oppId), .83f, F(k + 6f), .99f, F(k + 110f));
+            }
+            float x0 = kits ? .18f : .02f, x1 = kits ? .82f : .98f;
+            Fit(Text(nextRoot, v.own, 22, PixelTheme.Text, x0, F(k + 58f), .43f, F(k + 110f), TextAnchor.MiddleRight), 13);
+            Text(nextRoot, "VS", 24, PixelTheme.Accent, .43f, F(k + 58f), .57f, F(k + 110f), TextAnchor.MiddleCenter);
+            Fit(Text(nextRoot, v.opp, 22, PixelTheme.Text, .57f, F(k + 58f), x1, F(k + 110f), TextAnchor.MiddleLeft), 13);
+            // 두 팀 전술: 팀 이름 바로 아래, 이름과 같은 폭 (작아지지 않게 한 줄을 통째로 씀)
+            Fit(Text(nextRoot, v.ownTactic, 17, new Color(.65f, .80f, 1f), x0, F(k + 32f), .45f, F(k + 58f), TextAnchor.MiddleRight), 13);
+            Fit(Text(nextRoot, v.oppTactic, 17, new Color(1f, .70f, .70f), .55f, F(k + 32f), x1, F(k + 58f), TextAnchor.MiddleLeft), 13);
+            Text(nextRoot, v.home ? "홈 경기" : "원정 경기", 17, v.home ? PixelTheme.Accent : PixelTheme.Text, .3f, F(k + 6f), .7f, F(k + 32f), TextAnchor.MiddleCenter);   // 바탕 상자 없이 글자만
+            if (tap) Text(nextRoot, "상대 팀 보기 ›", 14, PixelTheme.TextDim, .03f, F(2f), .97f, F(k), TextAnchor.MiddleRight);
+        }
+
+        // 카드 전체를 버튼으로 (act가 없으면 누를 수 없음)
+        static void Tap(RectTransform inner, System.Action act)
+        {
+            var img = inner.GetComponent<Image>();
+            var button = inner.GetComponent<Button>() ?? inner.gameObject.AddComponent<Button>();
+            button.targetGraphic = img;
+            var c = button.colors; c.pressedColor = new Color(.65f, .65f, .65f, 1f); c.fadeDuration = .06f; button.colors = c;
+            button.onClick.RemoveAllListeners();
+            if (act != null) button.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); act(); });
+            button.enabled = act != null;
         }
 
         // ---------- 지난 경기 ----------

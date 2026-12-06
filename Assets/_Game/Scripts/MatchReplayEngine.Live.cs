@@ -222,8 +222,8 @@ namespace MyFootballCareer
             for (int i = b0; i < b0 + 11; i++) { shots += e.PShotsOn[i] + e.PShotsOff[i]; on += e.PShotsOn[i]; pa += e.PPassAtt[i]; pc += e.PPassComp[i]; ta += e.PTackleAtt[i]; tw += e.PTackleWon[i]; }
             var box = new MatchBox
             {
-                statNames = new[] { "슈팅", "유효슈팅", "패스", "태클", "선방" },
-                statValues = new[] { shots.ToString(), on.ToString(), pc + "/" + pa, tw + "/" + ta, e.PSaves[b0].ToString() }
+                statNames = new[] { "점유율", "유효슈팅", "패스", "태클", "선방" },   // 유효슈팅은 유효/전체 (예: 5/6)
+                statValues = new[] { Mathf.RoundToInt((side == 1 ? 1f - PossessionOurs : PossessionOurs) * 100f) + "%", on + "/" + shots, pc + "/" + pa, tw + "/" + ta, e.PSaves[b0].ToString() }   // 점유율은 이 기록을 보는 팀 기준
             };
             int best = -1; float bestR = -1f;
             for (int i = 0; i < 22; i++)
@@ -351,7 +351,7 @@ namespace MyFootballCareer
             youShot = null;
             if (si == YouIdx)
             {
-                youShot = new ReplayEvent { minute = clockNow, type = ReplayEventType.ShotYou, scorerSlot = c.slot, setPiece = spc, header = header, longShot = shotLong, saved = outcome == KindSaved };
+                youShot = new ReplayEvent { minute = clockNow, type = ReplayEventType.ShotYou, scorerSlot = c.slot, setPiece = spc, header = header, longShot = shotLong, saved = outcome == KindSaved, onTarget = outcome != KindWide };
                 if (ShotTaken != null) ShotTaken(youShot);
             }
             StartShot(c, outcome, z);

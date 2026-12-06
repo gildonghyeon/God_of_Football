@@ -300,9 +300,9 @@ namespace MyFootballCareer
             li.youSlot = m.playerPlayed ? TacticSystem.YouSlot(li.own.formation, player.position) : -1;
             var e = MatchReplayEngine.CreateLive(li);
             var goals = new List<ReplayEvent>();
-            int shots = 0, tackles = 0, saves = 0, passAtt = 0, passComp = 0;
+            int shots = 0, shotsOn = 0, tackles = 0, saves = 0, passAtt = 0, passComp = 0;
             e.GoalScored = ev => goals.Add(ev);
-            e.ShotTaken = ev => shots++;
+            e.ShotTaken = ev => { shots++; if (ev.onTarget) shotsOn++; };
             e.TackleWon = ev => tackles++;
             e.ShotResolved = ev => { if (ev.type == ReplayEventType.SaveYou) saves++; };
             e.YouPassed = ok => { passAtt++; if (ok) passComp++; };
@@ -328,7 +328,7 @@ namespace MyFootballCareer
             if (m.playerPlayed)
             {
                 bool keeper = player.position == Position.Goalkeeper;
-                m.playerShots = shots;
+                m.playerShots = shots; m.playerShotsOn = shotsOn;
                 m.defensiveActions = keeper ? saves : tackles;   // 골키퍼는 선방 수
                 m.passesAttempted = passAtt; m.passesCompleted = passComp;
                 float passRate = MatchSimulation.PassRate(player, opp, cap);

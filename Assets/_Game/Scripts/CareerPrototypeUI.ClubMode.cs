@@ -52,7 +52,6 @@ namespace MyFootballCareer
             CloseDialog();
             Clear();
             place = Where.Club;
-            Label("나만의 팀 모드", 30, 54).color = PixelTheme.Accent;
             ShowClubBar();   // 아래쪽 탭: 팀 / 온라인 / 설정 (선수 키우기 탭과 같은 자리·모양)
             if (clubTab == OnlineTab)
             {
@@ -70,10 +69,12 @@ namespace MyFootballCareer
             }
             currentParent = Section(content, "", true);
             ClubModeScreen.Header(Parent, font, v);
-            currentParent = Section(content, "다음 경기", true);
-            ClubModeScreen.Next(Parent, font, v, v.nextOpponentId != null ? (Action)(() => { if (OnShowSquad != null) OnShowSquad(v.nextOpponentId); }) : null);
-            PixelButton(v.complete ? "다음 시즌 시작" : "경기 시작", () => { if (OnClubPlay != null) OnClubPlay(); }, Parent, 84f);
-            PixelButton("팀관리/전술", () => { if (OnClubTeam != null) OnClubTeam(); }, Parent, 72f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);   // 선수단 기록과 1군·전술 관리를 한 화면에서
+            currentParent = Section(content, "", true);   // 카드 안에 '다음 경기' 제목이 있음 (선수 키우기와 같은 카드)
+            var nextCard = new MatchPageView(font);
+            nextCard.BuildNext(Parent);
+            nextCard.SetNext(v.next, OpponentTap(v.next));
+            PixelButton(v.complete ? "다음 시즌 시작" : "경기 시작", () => { if (OnClubPlay != null) OnClubPlay(); }, Parent, 68f);   // 선수 키우기의 '다음 경기' 버튼과 같은 높이
+            PixelButton("팀관리/전술", () => { if (OnClubTeam != null) OnClubTeam(); }, Parent, 68f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);   // 선수단 기록과 1군·전술 관리를 한 화면에서
             currentParent = Section(content, "순위표 · " + v.division, true);
             ClubModeScreen.Table(Parent, font, v);
             PixelButton("이번 시즌 전적 보기", () => ShowClubResults(v), Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
@@ -123,11 +124,15 @@ namespace MyFootballCareer
                 clubBar.offsetMin = Vector2.zero; clubBar.offsetMax = new Vector2(0, TabHeight);
                 clubBar.gameObject.AddComponent<Image>().color = PixelTheme.PanelEdge;
                 var layout = clubBar.gameObject.AddComponent<HorizontalLayoutGroup>();
-                layout.padding = new RectOffset(10, 10, 12, 10); layout.spacing = 10;
+                layout.padding = new RectOffset(10, 10, 12, 10); layout.spacing = 0;   // 사이는 빈칸이 맡음
                 layout.childControlWidth = true; layout.childControlHeight = true;
-                layout.childForceExpandWidth = true; layout.childForceExpandHeight = true;
+                layout.childForceExpandWidth = false; layout.childForceExpandHeight = true;
                 string[] names = { "팀", "온라인", "설정" };
                 clubTabFills = new Image[names.Length];
+                // 탭 하나의 폭은 선수 키우기 탭(5개)과 같게, 탭 사이·양끝은 같은 간격으로 고르게 벌림
+                //  탭은 선수 키우기 탭보다 조금 넓게 (빈칸 비율 1 : 0.3 → 탭 약 250, 간격 약 75)
+                Action spacer = () => { var sp = NewRect("TabSpace", clubBar); sp.gameObject.AddComponent<LayoutElement>().flexibleWidth = .3f; };
+                spacer();
                 for (int i = 0; i < names.Length; i++)
                 {
                     int index = i;
@@ -137,7 +142,9 @@ namespace MyFootballCareer
                         clubTab = index; ShowClubMode(lastClubView);
                         if (index == OnlineTab && OnOnlineOpen != null) OnOnlineOpen();   // 내 팀을 서버에 올리고 친구 목록을 새로
                     }, clubBar, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+                    tab.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
                     clubTabFills[i] = (Image)tab.targetGraphic;
+                    spacer();
                 }
             }
             clubBar.gameObject.SetActive(true);
@@ -170,7 +177,7 @@ namespace MyFootballCareer
                 var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f, 1f); cb.fadeDuration = .05f; btn.colors = cb;
                 btn.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); if (pick != null) pick(idx); });   // 그 경기의 결과 창
             }
-            PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         // 경기 결과 창을 닫으면 전적 창으로 돌아옴
@@ -191,7 +198,7 @@ namespace MyFootballCareer
             var older = PixelButton("이전 ▶", () => ShowTrophySeasons(list, index + 1), nav, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             older.GetComponentInChildren<Text>().fontSize = 20; older.interactable = index < seasons.Count - 1;
             ClubModeScreen.TrophySeason(inner, font, list, seasons[index]);
-            PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         // 깜짝 선물: 배경음악 버튼을 4번, 이어서 효과음 버튼을 4번 (마지막 8번 누름이 이 순서일 때)
@@ -298,7 +305,7 @@ namespace MyFootballCareer
                 CloseDialog();
                 if (OnFoundClub != null) OnFoundClub(name, kit, formation, style);
             }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
-            PixelButton("취소", () => CloseDialog(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton("취소", () => CloseDialog(), inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
         // 한 줄 글자 입력 칸

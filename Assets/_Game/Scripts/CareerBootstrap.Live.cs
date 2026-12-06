@@ -183,7 +183,7 @@ namespace MyFootballCareer
             var s = live; live = null;
             ui.CloseDialogIf(s.dialog);
             if (tell != null) SendLive(s.friendId, new LiveMsg { t = tell, match = s.matchId });
-            if (say != null && inClub) ui.ShowPopup("실시간 대전", say, 80f);
+            if (say != null && inClub) ui.ShowPopup("온라인 대전", say, 80f);
         }
 
         // ---------- 초대하기 ----------
@@ -200,7 +200,7 @@ namespace MyFootballCareer
             if (live != s) return;
             if (error != null) { live = null; ui.ShowPopup("초대를 보내지 못했습니다", error, 80f); return; }
             s.since = Time.unscaledTime;
-            s.dialog = ui.ShowChoice("실시간 대전", s.friendName + "에게 초대를 보냈습니다.\n상대가 수락하기를 기다리는 중...\n\n친구가 게임을 켜고 나만의 팀 화면에 있어야 받을 수 있습니다.", 170f,
+            s.dialog = ui.ShowChoice("온라인 대전", s.friendName + "에게 초대를 보냈습니다.\n상대가 수락하기를 기다리는 중...\n\n친구가 게임을 켜고 나만의 팀 화면에 있어야 받을 수 있습니다.", 170f,
                 null, null, "취소", () => { if (live == s) LiveGiveUp(null, LiveMsg.Cancel); });
         }
 
@@ -249,7 +249,7 @@ namespace MyFootballCareer
             string name = FriendMatch.CleanName(m.name);
             var s = new LiveSession { friendId = from, matchId = m.match, host = false, phase = LivePhase.Invited, since = Time.unscaledTime, lastHeard = Time.unscaledTime, friendName = name };
             live = s;
-            s.dialog = ui.ShowChoice("실시간 대전 신청", name + "이(가) 실시간 대전을 신청했습니다.\n함께 같은 경기를 봅니다. 배속과 건너뛰기는 두 사람이 모두 눌러야 바뀝니다.", 150f,
+            s.dialog = ui.ShowChoice("온라인 대전 신청", name + "이(가) 온라인 대전을 신청했습니다.\n함께 같은 경기를 봅니다. 배속과 건너뛰기는 두 사람이 모두 눌러야 바뀝니다.", 150f,
                 "수락", () => { if (live == s) _ = AcceptLive(s); },
                 "거절", () => { if (live == s) LiveGiveUp(null, LiveMsg.Decline); });
         }
@@ -258,7 +258,7 @@ namespace MyFootballCareer
         async Task AcceptLive(LiveSession s)
         {
             s.phase = LivePhase.Accepted; s.since = Time.unscaledTime;
-            s.dialog = ui.ShowChoice("실시간 대전", "경기를 준비하는 중...", 70f, null, null, "취소", () => { if (live == s) LiveGiveUp(null, LiveMsg.Cancel); });
+            s.dialog = ui.ShowChoice("온라인 대전", "경기를 준비하는 중...", 70f, null, null, "취소", () => { if (live == s) LiveGiveUp(null, LiveMsg.Cancel); });
             await PublishTeam();
             if (live != s) return;
             string error = await SendLiveAsync(s.friendId, new LiveMsg { t = LiveMsg.Accept, match = s.matchId });
@@ -344,8 +344,8 @@ namespace MyFootballCareer
                 }
                 ShowClubScreen();
                 var data = SeasonSystem.ResultData(record, club, clubMs, null);
-                data.label = "실시간 대전";
-                ui.ShowMatchResult("실시간 대전 결과", data, null);
+                data.label = "온라인 대전";
+                ui.ShowMatchResult("온라인 대전 결과", data, null);
             });
         }
 

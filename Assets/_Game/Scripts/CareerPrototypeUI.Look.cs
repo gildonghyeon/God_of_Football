@@ -78,7 +78,7 @@ namespace MyFootballCareer
             ApplyPreview(preview);
             AddLookButtons(inner, preview);
             PixelButton("적용", () => { CloseDialog(); DestroyPreview(); if (OnApplyLook != null) OnApplyLook(newHair, newSkin, newKit, newBoots); }, inner, 76f);
-            PixelButton("취소", () => { CloseDialog(); DestroyPreview(); }, inner, 76f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton("취소", () => { CloseDialog(); DestroyPreview(); }, inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
         // 선수의 외형이 바뀌었을 때 훈련장 그림을 갱신합니다.

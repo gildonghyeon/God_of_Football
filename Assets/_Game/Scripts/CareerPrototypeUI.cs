@@ -32,6 +32,7 @@ namespace MyFootballCareer
         public Action<int> OnClaimMission;          // 일일 미션 보상 받기 (0~2)
         public Action OnOpenSquads;                 // 순위표의 '팀 선수단 보기'
         public Action<string> OnShowSquad;          // 이 팀의 선수단 보기 (팀 ID)
+        public Action<string> OnLeagueSquad;        // 팀 목록에서 고른 팀의 선수단 (뒤로 가면 팀 목록)
         public Action<int> OnPickLeague;            // 리그 팀 목록에서 다른 부 고르기
         public Action OnRetire;                     // 은퇴하기
         public Action<int> OnShowLegend;            // 내가 키운 선수의 커리어 보기 (커리어 번호)

@@ -80,7 +80,7 @@ namespace MyFootballCareer
             ui.OnSecretLegends = GiveSecretLegends;
             ui.OnBuyFacility = BuyFacility;
             ui.OnClaimAttendance = ClaimAttendance; ui.OnClaimMission = ClaimMission; ui.OnClaimBonus = ClaimDailyBonus;
-            ui.OnOpenSquads = OpenSquads; ui.OnShowSquad = ShowSquad; ui.OnPickLeague = OpenLeague;
+            ui.OnOpenSquads = OpenSquads; ui.OnShowSquad = ShowSquad; ui.OnLeagueSquad = id => { leagueShown = leagueOpen; ShowSquad(id); }; ui.OnPickLeague = OpenLeague;
             ui.OnShowLegend = ShowLegend;
             ui.OnRetire = Retire; ui.OnCancelCreation = CancelRetire; ui.OnFoundClub = FoundClub;
             ui.OnPickCareer = PickCareer; ui.OnPickClub = PickClub; ui.OnExitToMenu = ExitToMenu;

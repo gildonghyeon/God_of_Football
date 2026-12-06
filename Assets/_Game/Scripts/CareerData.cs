@@ -191,7 +191,7 @@ namespace MyFootballCareer
         public int seed;
         public bool played;
         public int goalsFor, goalsAgainst;
-        public int playerGoals, playerAssists, playerShots;
+        public int playerGoals, playerAssists, playerShots, playerShotsOn;   // playerShotsOn: 유효슈팅
         public int passesAttempted, passesCompleted, defensiveActions;
         public float rating;
         public bool playerPlayed = true;   // false면 벤치에서 경기를 지켜봄

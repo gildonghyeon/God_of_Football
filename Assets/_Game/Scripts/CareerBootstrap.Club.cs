@@ -88,17 +88,7 @@ namespace MyFootballCareer
                         if (g.ours) goals.Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : "(" + g.how + ")"));
                 v.results.Add(new ClubResultLine { index = i, round = m.round, home = m.home, opponent = m.opponentName, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
             }
-            for (int i = s.nextMatchIndex - 1; i >= 0 && v.recent.Count < 3; i--)
-            {
-                var m = s.matches[i];
-                v.recent.Add((m.goalsFor > m.goalsAgainst ? "승 " : m.goalsFor == m.goalsAgainst ? "무 " : "패 ") + m.goalsFor + "-" + m.goalsAgainst + " " + m.opponentName);
-            }
-            if (!v.complete)
-            {
-                var next = s.matches[s.nextMatchIndex];
-                v.nextText = next.round + "라운드 · " + (next.home ? "홈" : "원정") + " · " + next.opponentName;
-                v.nextOpponentId = next.opponentId;
-            }
+            v.next = SeasonSystem.ClubNextView(club, clubMs, v.strength);   // 선수 키우기와 같은 다음 경기 카드
             v.free = ClubSystem.FreeAgents(current, club);
             ClubSystem.EnsureClubSquad(club);
             v.squadCount = ClubSystem.Squad(club).players.Count;

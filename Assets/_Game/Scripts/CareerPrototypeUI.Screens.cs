@@ -89,7 +89,7 @@ namespace MyFootballCareer
             refreshTrait();
             PixelButton("선수 만들기", () => onCreate(nameInput.text, position, trait, newHair, newSkin, newKit, newBoots), content, 88f);
             if (!retireMode) AccountButton(content);   // 새 기기에서 클라우드 저장을 불러올 수 있게
-            if (retireMode) PixelButton("◀ 뒤로", () => { if (OnCancelCreation != null) OnCancelCreation(); }, content, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            if (retireMode) CloseButton("◀ 뒤로", () => { if (OnCancelCreation != null) OnCancelCreation(); }, content);
             status = Label("버튼을 눌러 포지션과 특성을 고르세요.", 22, 100);
             status.color = PixelTheme.TextDim;
         }
@@ -170,7 +170,7 @@ namespace MyFootballCareer
             info = TextNode("", inner, 18); info.alignment = TextAnchor.MiddleCenter; Height(info.gameObject, 34);   // 설정 칸 아래 안내 (동료 번호를 가져올 때만)
             refresh();
             PixelButton(confirmLabel, () => { int n = tens * 10 + ones; if (n < 1) return; CloseDialog(); if (n != current) picked(n); }, inner, 68f, PixelTheme.AccentFill, PixelTheme.Accent);
-            PixelButton("닫기", () => CloseDialog(), inner, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         public void ShowPlayer(PlayerData p, string message)

@@ -175,7 +175,7 @@ namespace MyFootballCareer
             if (!OnlineReady || club == null || publishing) return;
             var team = FriendMatch.Build(club, clubMs, settings);
             string key = "gof.pubteam." + cloudBackend.PlayerId, hash = Hash(FriendMatch.Fingerprint(team));
-            if (!force && PlayerPrefs.GetString(key, "") == hash) { if (onlineMessage.Length == 0) onlineMessage = "친구가 내 코드로 내 팀을 보고 겨룰 수 있습니다."; return; }
+            if (!force && PlayerPrefs.GetString(key, "") == hash) return;
             publishing = true;
             onlineMessage = "내 팀 정보를 올리는 중...";
             ui.RefreshOnline();
@@ -183,7 +183,7 @@ namespace MyFootballCareer
             {
                 await onlineBackend.PublishTeamAsync(MyFriendCode, FriendMatch.ToJson(team));
                 PlayerPrefs.SetString(key, hash); PlayerPrefs.Save();
-                onlineMessage = "친구가 내 코드로 내 팀을 보고 겨룰 수 있습니다.";
+                onlineMessage = "";   // 다 올렸으면 안내 글 없음 (올리는 중·실패만 보여 줌)
             }
             catch (Exception e) { onlineMessage = "내 팀 정보를 올리지 못했습니다. " + Why(e); }
             finally { publishing = false; }
@@ -302,8 +302,6 @@ namespace MyFootballCareer
             var lists = friendLists;
             if (lists != null && lists.friends.Contains(playerId))
             {
-                v.actions.Add(("친구 대전", () => { _ = PlayFriend(id_); }, true));
-                v.actions.Add(("실시간 대전", () => { _ = InviteLive(id_); }, true));
                 string name_ = t.name;
                 v.actions.Add(("친구 삭제", () => ui.ShowConfirm("친구 삭제", name_ + "을(를) 친구에서 뺄까요?\n상대의 친구 목록에서도 빠지고, 전적도 지워집니다.", 90f, "삭제", () => { _ = FriendOp(id_, "remove"); }), false));
             }
@@ -390,7 +388,7 @@ namespace MyFootballCareer
                     foreach (var g in m.goalNotes)
                         if (g.ours) goals.Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : "(" + g.how + ")"));
                 string when = logs[i].at > 0 ? new DateTime(logs[i].at, DateTimeKind.Utc).ToLocalTime().ToString("MM/dd HH:mm") : "";
-                list.Add(new ClubResultLine { index = i, label = (logs[i].live ? "실시간" : "친선") + (when.Length > 0 ? " · " + when : ""), opponent = name, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
+                list.Add(new ClubResultLine { index = i, label = (logs[i].live ? "온라인" : "오프라인") + (when.Length > 0 ? " · " + when : ""), opponent = name, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
             }
             // 위쪽 줄: 지금까지 모든 경기 (목록은 최근 경기까지만 남음)
             string summary = f == null || f.w + f.d + f.l == 0 ? "아직 겨루지 않았습니다"
@@ -401,7 +399,7 @@ namespace MyFootballCareer
                 var e = Entry(playerId, false);
                 if (e == null || e.matches == null || i < 0 || i >= e.matches.Count || e.matches[i].m == null) return;
                 var data = SeasonSystem.ResultData(e.matches[i].m, club, clubMs, null);
-                data.label = e.matches[i].live ? "실시간 대전" : "친구 대전";
+                data.label = e.matches[i].live ? "온라인 대전" : "오프라인 대전";
                 ui.ShowMatchResult(data.label + " 결과", data, () => ShowFriendRecord(playerId));   // 닫으면 전적 창으로
             }, summary);
         }
@@ -441,8 +439,8 @@ namespace MyFootballCareer
             {
                 ShowClubScreen();
                 var data = SeasonSystem.ResultData(record, club, clubMs, null);
-                data.label = "친구 대전";
-                ui.ShowMatchResult("친구 대전 결과", data, null);
+                data.label = "오프라인 대전";
+                ui.ShowMatchResult("오프라인 대전 결과", data, null);
             });
         }
     }

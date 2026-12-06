@@ -12,12 +12,10 @@ namespace MyFootballCareer
         public int squadCount;              // 선수단 인원 (최대 19)
         public float strength;
         public bool complete;               // 이번 시즌 경기를 모두 마침
-        public string nextText = "";        // 다음 경기 안내 (예: 5라운드 · 홈 · 상대)
-        public string nextOpponentId;       // 다음 경기 상대 (시즌이 끝났으면 null)
+        public NextMatchView next;          // 다음 경기 카드 (선수 키우기와 같은 카드)
         public int round, rounds;
         public int w, d, l, gf, ga;
         public List<TableRowView> table = new List<TableRowView>();
-        public List<string> recent = new List<string>();          // 최근 경기 (예: "승 2-1 상대")
         public List<ClubResultLine> results = new List<ClubResultLine>();   // 이번 시즌 치른 경기 전부 (1라운드부터)
         public List<RetiredPlayer> free = new List<RetiredPlayer>();   // 무료 영입 후보
         public List<SeasonSummary> history = new List<SeasonSummary>();
@@ -34,7 +32,7 @@ namespace MyFootballCareer
         public int index;                     // 시즌 경기 목록에서의 자리 (눌렀을 때 그 경기 결과를 엶)
         public bool home;
         public string opponent = "", goals = "";
-        public string label = "";             // 있으면 "NR · 홈" 대신 (친구 전적: "실시간 대전 · 12/07 21:30")
+        public string label = "";             // 있으면 "NR · 홈" 대신 (친구 전적: "온라인 · 12/07 21:30")
     }
 
     // 게임을 켰을 때의 모드 선택 화면에 보여 줄 내용
@@ -83,27 +81,6 @@ namespace MyFootballCareer
                 t.gameObject.AddComponent<Image>().color = Tile;
                 L(t, f, value, 24, PixelTheme.Text, .04f, .38f, .96f, 1f, TextAnchor.MiddleCenter, 12);
                 L(t, f, label, 14, PixelTheme.TextDim, .04f, 0f, .96f, .40f, TextAnchor.MiddleCenter, 10);
-            }
-        }
-
-        // 다음 경기 카드. 상대가 있으면 카드를 누를 수 있음 (onOpponent)
-        public static void Next(Transform p, Font f, ClubModeView v, System.Action onOpponent = null)
-        {
-            var b = Box(p, Tile, 62);
-            if (onOpponent != null && !v.complete)
-            {
-                var img = b.GetComponent<Image>(); img.raycastTarget = true;
-                var button = b.gameObject.AddComponent<Button>(); button.targetGraphic = img;
-                var c = button.colors; c.pressedColor = new Color(.65f, .65f, .65f, 1f); c.fadeDuration = .06f; button.colors = c;
-                button.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); onOpponent(); });
-                TeamKits.PreviewImage(b, TeamKits.Opponent(ClubSystem.ClubId, v.nextOpponentId), .02f, .06f, .12f, .94f);
-                L(b, f, "누르면 상대 팀 선수단 ›", 14, PixelTheme.TextDim, .55f, .02f, .98f, .36f, TextAnchor.MiddleRight, 10);
-            }
-            L(b, f, v.complete ? "시즌 종료! 다음 시즌을 시작하세요." : v.nextText, 20, v.complete ? PixelTheme.Accent : PixelTheme.Text, .03f, 0f, .97f, 1f, TextAnchor.MiddleCenter, 12);
-            if (v.recent.Count > 0)
-            {
-                var r = MatchResultDialog.Block(p, 28);
-                L(r, f, "최근: " + string.Join("   ", v.recent), 15, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter, 10);
             }
         }
 
@@ -274,14 +251,24 @@ namespace MyFootballCareer
         }
 
         // 친구 한 줄: 유니폼, 팀 이름, 전적 (오른쪽 버튼은 화면 쪽에서 붙임)
-        public static RectTransform FriendRow(Transform p, Font f, FriendRowView v, int index)
+        //  onTap: 있으면 줄 전체를 누를 수 있고(친구 목록 → 메뉴), 오른쪽 버튼 자리 대신 글자를 넓게 쓰고 ›를 붙임
+        public static RectTransform FriendRow(Transform p, Font f, FriendRowView v, int index, System.Action onTap = null)
         {
             var r = Box(p, index % 2 == 0 ? RowA : RowB, 96);
+            float right = onTap != null ? .90f : .56f;
+            if (onTap != null)
+            {
+                var img = r.GetComponent<Image>(); img.raycastTarget = true;
+                var button = r.gameObject.AddComponent<Button>(); button.targetGraphic = img;
+                var c = button.colors; c.pressedColor = new Color(.65f, .65f, .65f, 1f); c.fadeDuration = .06f; button.colors = c;
+                button.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); onTap(); });
+                L(r, f, "›", 34, PixelTheme.TextDim, .90f, .05f, .98f, .95f, TextAnchor.MiddleCenter, 20);
+            }
             if (v.kitIndex > 0) TeamKits.PreviewImage(r, v.kitIndex, .01f, .08f, .12f, .92f);
-            L(r, f, v.teamName, 21, PixelTheme.Text, .14f, .52f, .56f, .96f, TextAnchor.MiddleLeft, 12);
-            L(r, f, v.record, 15, PixelTheme.TextDim, .14f, .28f, .56f, .54f, TextAnchor.MiddleLeft, 10);
-            if (!string.IsNullOrEmpty(v.status)) L(r, f, "● " + v.status, 15, v.statusColor, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);   // 접속 상태 (전적 대신)
-            else L(r, f, v.recent, 14, PixelTheme.TextDim, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);
+            L(r, f, v.teamName, 21, PixelTheme.Text, .14f, .52f, right, .96f, TextAnchor.MiddleLeft, 12);
+            L(r, f, v.record, 15, PixelTheme.TextDim, .14f, .28f, right, .54f, TextAnchor.MiddleLeft, 10);
+            if (!string.IsNullOrEmpty(v.status)) L(r, f, "● " + v.status, 15, v.statusColor, .14f, .04f, right, .30f, TextAnchor.MiddleLeft, 10);   // 접속 상태 (전적 대신)
+            else L(r, f, v.recent, 14, PixelTheme.TextDim, .14f, .04f, right, .30f, TextAnchor.MiddleLeft, 10);
             return r;
         }
     }

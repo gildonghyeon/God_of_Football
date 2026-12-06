@@ -15,7 +15,7 @@ namespace MyFootballCareer
         GoalCelebration goalPreview;
         int previewCount;
 
-        void PlayGoalPreview(TrainingStageDrills.GoalScene kind, string scorer, bool isAssist = false)
+        void PlayGoalPreview(TrainingStageDrills.GoalScene kind, string scorer, bool isAssist = false, string ownName = "My Team", string oppName = "Rival FC")
         {
             if (goalPreview != null) { goalPreview.DestroyAll(); goalPreview = null; }
             var frames = new Sprite[8];
@@ -38,7 +38,7 @@ namespace MyFootballCareer
             {
                 oppKit = PreviewOppKit(),
                 minute = "67'", scorer = scorer, how = how, assist = assisted ? "J. Teammate" : "",
-                ownName = "My Team", oppName = "Rival FC", goalsFor = goals, goalsAgainst = 1,
+                ownName = ownName, oppName = oppName, goalsFor = goals, goalsAgainst = 1,
                 matchGoals = goals, seasonGoal = 6 + goals, scene = kind,
                 isAssist = isAssist, partner = isAssist ? "J. Teammate" : ""
             });

@@ -82,7 +82,7 @@ namespace MyFootballCareer
             if (v.upload != null) PixelButton("지금 올리기", () => v.upload(), inner, 72f);
             if (v.cancel != null) PixelButton("로그인 취소", () => v.cancel(), inner, 72f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             if (v.signOut != null) PixelButton("로그아웃", () => v.signOut(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
-            PixelButton("닫기", () => CloseDialog(), inner, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         // 이 기기와 클라우드 중 고르기 (고르지 않은 쪽도 이 기기에 남음)
