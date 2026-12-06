@@ -43,10 +43,29 @@ namespace MyFootballCareer
         Task CancelRequestAsync(string playerId);                  // 보낸 요청 취소
         Task RemoveFriendAsync(string playerId);                   // 친구 끊기
         event Action FriendsChanged;                               // 서버에서 친구 관계가 바뀜 (요청이 옴 등)
+        // 실시간 대전: 친구끼리 짧은 메시지 (10KB까지)
+        Task SendAsync(string playerId, LiveMsg message);
+        Task StartListeningAsync();                                // 친구 서비스를 준비해 메시지를 받기 시작
+        event Action<string, LiveMsg> MessageReceived;             // (보낸 계정, 내용). 어느 스레드에서 올지 모름
+        // 접속 상태 (FriendStatus의 값): 내 상태를 알리고, 친구의 상태가 바뀌면 알려 옴
+        Task SetStatusAsync(int availability);
+        event Action<string, FriendStatus> PresenceChanged;        // (친구 계정, 상태). 어느 스레드에서 올지 모름
     }
 
     public class OnlineTeam { public string playerId, json; }
-    public class FriendLists { public System.Collections.Generic.List<string> friends = new System.Collections.Generic.List<string>(), incoming = new System.Collections.Generic.List<string>(), outgoing = new System.Collections.Generic.List<string>(); }
+    public class FriendLists
+    {
+        public System.Collections.Generic.List<string> friends = new System.Collections.Generic.List<string>(), incoming = new System.Collections.Generic.List<string>(), outgoing = new System.Collections.Generic.List<string>();
+        public System.Collections.Generic.Dictionary<string, FriendStatus> status = new System.Collections.Generic.Dictionary<string, FriendStatus>();   // 친구의 접속 상태
+    }
+
+    // 친구의 접속 상태 (Unity Friends의 Availability와 같은 번호)
+    public class FriendStatus
+    {
+        public const int Unknown = 0, Online = 1, Busy = 2, Away = 3, Invisible = 4, Offline = 5;
+        public int availability;
+        public long lastSeen;   // 마지막 접속 (UTC ticks, 0이면 모름)
+    }
 
     // 이 기기의 저장
     public interface ICloudLocal

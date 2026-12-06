@@ -47,7 +47,7 @@ namespace MyFootballCareer
             // 공격 때 뒤쪽 줄(수비·미드필더)은 빨리 따라 올라와 간격을 좁힙니다.
             bool backLine = d.slot != 0 && d.def.role != SquadRole.FW && d.def.kind != SlotKind.W && d.def.kind != SlotKind.ST;
             bool pushing = backLine && (carrier >= 0 ? dots[carrier].team : lastPoss) == d.team && fy != d.ay && (d.team == 0 ? fy < d.ay : fy > d.ay);
-            float follow = 1f - Mathf.Exp(-(d.runT > 0f ? 2.5f : pushing ? 2.2f : 1.3f) * dt);
+            float follow = 1f - DExp(-(d.runT > 0f ? 2.5f : pushing ? 2.2f : 1.3f) * dt);
             d.ax += (fx - d.ax) * follow; d.ay += (fy - d.ay) * follow;
             // 제자리에서도 조금씩 자리를 고치는 움직임 (선수마다 다른 느린 흔들림)
             float wx = (Noise(d.noise, time * 0.18f) - 0.5f) * 4f;
@@ -371,11 +371,44 @@ namespace MyFootballCareer
             return Mathf.Lerp(Hash(seed, i), Hash(seed, i + 1), u);
         }
 
+        // 0~1 해시. 정수 연산만 써서 어느 기기에서나 같은 값 (실시간 대전: 두 기기가 같은 경기를 계산해야 함)
+        //  예전의 sin(큰 수) × 43758 해시는 기기마다 sin의 마지막 자리가 달라 경기가 갈라졌음
         static float Hash(float seed, int i)
         {
-            float h = Mathf.Sin(i * 127.1f + seed * 311.7f) * 43758.5453f;
-            return h - Mathf.Floor(h);
+            unchecked
+            {
+                uint h = (uint)System.BitConverter.SingleToInt32Bits(seed) * 0x9E3779B1u ^ (uint)i * 0x85EBCA77u;
+                h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+                return (h >> 8) * (1f / 16777216f);
+            }
         }
+
+        // 기기와 상관없이 같은 값을 내는 exp·sin·cos (사칙연산만. 시스템 수학 라이브러리는 기기마다 마지막 자리가 다를 수 있음)
+        static float DExp(float x)
+        {
+            if (x < -80f) return 0f;
+            if (x > 80f) x = 80f;
+            double xd = x;
+            int k = (int)System.Math.Floor(xd * 1.4426950408889634 + 0.5);
+            double r = xd - k * 0.69314718055994531;   // |r| <= 0.35
+            double p = 1.0 + r * (1.0 + r * (1.0 / 2 + r * (1.0 / 6 + r * (1.0 / 24 + r * (1.0 / 120 + r * (1.0 / 720 + r * (1.0 / 5040 + r * (1.0 / 40320 + r * (1.0 / 362880)))))))));
+            double s = 1.0;
+            if (k > 0) for (int n = 0; n < k; n++) s *= 2.0; else for (int n = 0; n < -k; n++) s *= 0.5;   // 2의 거듭제곱은 정확함
+            return (float)(p * s);
+        }
+
+        static float DSin(float x)
+        {
+            const double TwoPi = 6.283185307179586, Pi = 3.141592653589793, HalfPi = 1.5707963267948966;
+            double r = x;
+            r -= TwoPi * System.Math.Floor(r / TwoPi + 0.5);   // -π ~ π
+            if (r > HalfPi) r = Pi - r; else if (r < -HalfPi) r = -Pi - r;   // -π/2 ~ π/2
+            double r2 = r * r;
+            double p = r * (1.0 - r2 / 6 * (1.0 - r2 / 20 * (1.0 - r2 / 42 * (1.0 - r2 / 72 * (1.0 - r2 / 110 * (1.0 - r2 / 156))))));
+            return (float)p;
+        }
+
+        static float DCos(float x) { return DSin(x + 1.5707963f); }
 
         // 공 앞 1.5m(자기 골대 쪽)에 서서 막습니다. side: 둘이서 압박할 때 옆으로 비켜 섬
         void PressBall(ReplayDot d, int possTeam, float side = 0f)

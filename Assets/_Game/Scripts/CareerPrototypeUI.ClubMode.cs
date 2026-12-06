@@ -154,11 +154,12 @@ namespace MyFootballCareer
         }
 
         // 이번 시즌 전적 창 (나만의 팀·선수 키우기 함께): 요약 + 경기마다 한 줄 (누르면 그 경기 결과 창)
-        public void ShowSeasonResults(string title, List<ClubResultLine> results, Action<int> pick)
+        // summary: 위쪽 줄 (없으면 목록의 승무패·득실점)
+        public void ShowSeasonResults(string title, List<ClubResultLine> results, Action<int> pick, string summary = null)
         {
             int w = 0, d = 0, l = 0, gf = 0, ga = 0;
             foreach (var r in results) { gf += r.gf; ga += r.ga; if (r.gf > r.ga) w++; else if (r.gf == r.ga) d++; else l++; }
-            var inner = BuildDialog(title, w + "승 " + d + "무 " + l + "패  ·  득점 " + gf + "  ·  실점 " + ga, 34f, 20);
+            var inner = BuildDialog(title, summary ?? w + "승 " + d + "무 " + l + "패  ·  득점 " + gf + "  ·  실점 " + ga, summary != null && summary.Contains("\n") ? 60f : 34f, 20);
             if (results.Count == 0) { var t = TextNode("아직 치른 경기가 없습니다.", inner, 20); t.alignment = TextAnchor.MiddleCenter; t.color = PixelTheme.TextDim; Height(t.gameObject, 50); }
             for (int i = 0; i < results.Count; i++)
             {

@@ -34,6 +34,7 @@ namespace MyFootballCareer
         public int index;                     // 시즌 경기 목록에서의 자리 (눌렀을 때 그 경기 결과를 엶)
         public bool home;
         public string opponent = "", goals = "";
+        public string label = "";             // 있으면 "NR · 홈" 대신 (친구 전적: "실시간 대전 · 12/07 21:30")
     }
 
     // 게임을 켰을 때의 모드 선택 화면에 보여 줄 내용
@@ -204,7 +205,7 @@ namespace MyFootballCareer
             var badge = MatchResultDialog.Img(b, win ? new Color(.22f, .6f, .35f, 1f) : draw ? new Color(.4f, .42f, .48f, 1f) : new Color(.72f, .25f, .25f, 1f), .015f, .14f, .10f, .86f);
             L(badge.rectTransform, f, win ? "승" : draw ? "무" : "패", 22, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter, 12);
             float top = string.IsNullOrEmpty(r.goals) ? .0f : .42f;
-            L(b, f, r.round + "R · " + (r.home ? "홈" : "원정") + " · " + r.opponent, 19, PixelTheme.Text, .13f, top, .76f, 1f, TextAnchor.MiddleLeft, 12);
+            L(b, f, (string.IsNullOrEmpty(r.label) ? r.round + "R · " + (r.home ? "홈" : "원정") : r.label) + " · " + r.opponent, 19, PixelTheme.Text, .13f, top, .76f, 1f, TextAnchor.MiddleLeft, 12);
             L(b, f, r.gf + " - " + r.ga, 26, win ? PixelTheme.Accent : PixelTheme.Text, .74f, top, .95f, 1f, TextAnchor.MiddleCenter, 14);
             if (!string.IsNullOrEmpty(r.goals)) L(b, f, "골  " + r.goals, 14, PixelTheme.TextDim, .13f, .04f, .95f, .44f, TextAnchor.MiddleLeft, 10);
             return b;
@@ -279,13 +280,14 @@ namespace MyFootballCareer
             if (v.kitIndex > 0) TeamKits.PreviewImage(r, v.kitIndex, .01f, .08f, .12f, .92f);
             L(r, f, v.teamName, 21, PixelTheme.Text, .14f, .52f, .56f, .96f, TextAnchor.MiddleLeft, 12);
             L(r, f, v.record, 15, PixelTheme.TextDim, .14f, .28f, .56f, .54f, TextAnchor.MiddleLeft, 10);
-            L(r, f, v.recent, 14, PixelTheme.TextDim, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);
+            if (!string.IsNullOrEmpty(v.status)) L(r, f, "● " + v.status, 15, v.statusColor, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);   // 접속 상태 (전적 대신)
+            else L(r, f, v.recent, 14, PixelTheme.TextDim, .14f, .04f, .56f, .30f, TextAnchor.MiddleLeft, 10);
             return r;
         }
     }
 
     // 친구 목록 한 줄 (화면용)
-    public class FriendRowView { public string playerId, teamName, record, recent; public int kitIndex; }
+    public class FriendRowView { public string playerId, teamName, record, recent; public int kitIndex; public string status = ""; public Color statusColor = Color.gray; }   // status: 접속 상태 ("온라인", "10분 전 접속")
 
     // 온라인 탭 (화면용)
     public class OnlineView

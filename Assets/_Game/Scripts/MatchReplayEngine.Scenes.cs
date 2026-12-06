@@ -60,7 +60,7 @@ namespace MyFootballCareer
                 var m = dots[celebMates[k]];
                 float ang = (k + 0.5f) / celebMates.Count * Mathf.PI * 2f + phaseT * 0.6f;   // 득점자 둘레를 천천히 돌며 껴안음
                 float r = phaseT < 0.9f ? 4f : 1.6f;
-                m.tx = Mathf.Clamp(hx + Mathf.Cos(ang) * r, 1f, W - 1f); m.ty = Mathf.Clamp(hy + Mathf.Sin(ang) * r, 1f, L - 1f);
+                m.tx = Mathf.Clamp(hx + DCos(ang) * r, 1f, W - 1f); m.ty = Mathf.Clamp(hy + DSin(ang) * r, 1f, L - 1f);
                 m.maxSpeed = 8.5f;
             }
             for (int t = 0; t < 2; t++)

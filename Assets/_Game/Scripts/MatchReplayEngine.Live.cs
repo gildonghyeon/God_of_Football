@@ -103,7 +103,7 @@ namespace MyFootballCareer
         {
             if (coastKind == 0) return false;
             coastT -= dt;
-            float k = Mathf.Exp(-2.2f * dt);
+            float k = DExp(-2.2f * dt);
             foreach (var d in dots)
             {
                 d.vx *= k; d.vy *= k;
@@ -212,16 +212,18 @@ namespace MyFootballCareer
         }
 
         // 경기에서 센 기록으로 우리 팀 기록과 MVP(두 팀에서 평점이 가장 높은 선수)를 만듭니다. 결과를 계산할 때 경기 기록에 저장 (지난 경기 결과 창에서도 보임)
-        public MatchBox BuildBox(MatchRecord record, string playerName, string[] OwnNames, string[] OppNames, string ownName, string oppName)
+        // side: 이 기록을 볼 팀 (0 = 엔진의 우리 팀, 1 = 상대 팀. 실시간 대전에서 상대 기기). record의 득실점도 그 팀 기준
+        public MatchBox BuildBox(MatchRecord record, string playerName, string[] OwnNames, string[] OppNames, string ownName, string oppName, int side = 0)
         {
             if (record == null) return null;
             var e = this;
             int shots = 0, on = 0, pa = 0, pc = 0, ta = 0, tw = 0;
-            for (int i = 0; i < 11; i++) { shots += e.PShotsOn[i] + e.PShotsOff[i]; on += e.PShotsOn[i]; pa += e.PPassAtt[i]; pc += e.PPassComp[i]; ta += e.PTackleAtt[i]; tw += e.PTackleWon[i]; }
+            int b0 = side == 1 ? 11 : 0;
+            for (int i = b0; i < b0 + 11; i++) { shots += e.PShotsOn[i] + e.PShotsOff[i]; on += e.PShotsOn[i]; pa += e.PPassAtt[i]; pc += e.PPassComp[i]; ta += e.PTackleAtt[i]; tw += e.PTackleWon[i]; }
             var box = new MatchBox
             {
                 statNames = new[] { "슈팅", "유효슈팅", "패스", "태클", "선방" },
-                statValues = new[] { shots.ToString(), on.ToString(), pc + "/" + pa, tw + "/" + ta, e.PSaves[0].ToString() }
+                statValues = new[] { shots.ToString(), on.ToString(), pc + "/" + pa, tw + "/" + ta, e.PSaves[b0].ToString() }
             };
             int best = -1; float bestR = -1f;
             for (int i = 0; i < 22; i++)
@@ -230,7 +232,7 @@ namespace MyFootballCareer
                 var names = team == 0 ? OwnNames : OppNames;
                 bool me = team == 0 && s == youSlot && youSlot >= 0;
                 if (!me && (names == null || s >= names.Length || string.IsNullOrEmpty(names[s]))) continue;
-                float r = me && record.rating > 0f ? record.rating : PlayerRating(i, record);
+                float r = me && record.rating > 0f ? record.rating : PlayerRating(i, record, side);
                 if (r > bestR || (r == bestR && best >= 0 && e.PGoals[i] > e.PGoals[best])) { bestR = r; best = i; }
             }
             if (best >= 0)
@@ -238,7 +240,7 @@ namespace MyFootballCareer
                 int team = best < 11 ? 0 : 1, s = best % 11;
                 bool me = team == 0 && s == youSlot && youSlot >= 0;
                 box.mvpName = me ? playerName : (team == 0 ? OwnNames : OppNames)[s];
-                box.mvpOurs = team == 0; box.mvpTeam = team == 0 ? ownName : oppName; box.mvpRating = bestR;
+                box.mvpOurs = team == side; box.mvpTeam = team == 0 ? ownName : oppName; box.mvpRating = bestR;
                 var parts = new List<string>();
                 if (e.PGoals[best] > 0) parts.Add(e.PGoals[best] + "골");
                 if (e.PAssists[best] > 0) parts.Add(e.PAssists[best] + "도움");
@@ -251,11 +253,11 @@ namespace MyFootballCareer
         }
 
         // 경기 영상 속 기록으로 매긴 평점 (6.0 기준, 3~10)
-        float PlayerRating(int i, MatchRecord record)
+        float PlayerRating(int i, MatchRecord record, int side = 0)
         {
             var e = this; var d = e.dots[i];
             int team = i < 11 ? 0 : 1;
-            int gf = team == 0 ? record.goalsFor : record.goalsAgainst, ga = team == 0 ? record.goalsAgainst : record.goalsFor;
+            int gf = team == side ? record.goalsFor : record.goalsAgainst, ga = team == side ? record.goalsAgainst : record.goalsFor;
             float r = 6f + e.PGoals[i] * 1.0f + e.PAssists[i] * 0.7f + e.PShotsOn[i] * 0.2f - e.PShotsOff[i] * 0.05f
                     + e.PPassComp[i] * 0.04f - (e.PPassAtt[i] - e.PPassComp[i]) * 0.08f
                     + e.PTackleWon[i] * 0.2f - (e.PTackleAtt[i] - e.PTackleWon[i]) * 0.05f + e.PSaves[i] * 0.4f;
@@ -316,7 +318,7 @@ namespace MyFootballCareer
             float gy = GoalY(c.team);
             float dx = c.x - 34f, dy = Mathf.Max(0.5f, Mathf.Abs(c.y - gy));
             float d = Mathf.Sqrt(dx * dx + dy * dy);
-            float xg = 0.5f * Mathf.Exp(-Mathf.Max(0f, d - 7f) / 8f);
+            float xg = 0.5f * DExp(-Mathf.Max(0f, d - 7f) / 8f);
             float ang = Mathf.Abs(dx) / dy;
             xg /= 1f + 0.35f * ang * ang;                      // 각도가 좁으면 어려움
             if (header) xg *= 0.55f;
@@ -338,7 +340,7 @@ namespace MyFootballCareer
             int si = Idx(c.team, c.slot);
             float xg = ShotXg(c, header, spc);
             float s = ShootN(si) - 0.5f * Fatigue(si), k = KeepN(Idx(1 - c.team, 0));   // 지친 선수는 슛이 무뎌짐
-            float pGoal = Mathf.Clamp(xg * goalMul[c.team] * GoalScale * Mathf.Exp(2.2f * (s - k)), 0.01f, 0.92f);   // 슈팅 능력이 골키퍼보다 높을수록 잘 들어감
+            float pGoal = Mathf.Clamp(xg * goalMul[c.team] * GoalScale * DExp(2.2f * (s - k)), 0.01f, 0.92f);   // 슈팅 능력이 골키퍼보다 높을수록 잘 들어감
             float pOn = Mathf.Clamp(Mathf.Max(header ? 0.15f + 0.55f * s : 0.2f + 0.65f * s, pGoal + 0.08f), 0f, 0.97f);
             if (spc == SetPiece.Penalty) pOn = Mathf.Max(pOn, 0.9f);
             double r = rng.NextDouble();

@@ -37,6 +37,8 @@ namespace MyFootballCareer
         public int OwnKit, OppKit;           // 두 팀 유니폼 (PlayerLook.Kits 번호, 0이면 기본 파랑·빨강 점)
         public int YouKit;                   // 내 선수 점의 유니폼 (골키퍼면 골키퍼 유니폼, 0이면 OwnKit)
         public bool TeamMode;                // 나만의 팀 모드: 내 선수 없이 팀 경기 (벤치 안내 없음)
+        public bool Mirror;                  // 실시간 대전에 초대받은 쪽: 엔진의 1번 팀이 내 팀 (경기장을 돌려 그리고 우리·상대를 바꿔 보여 줌)
+        public LiveLink Live;                // 실시간 대전: 배속·건너뛰기는 두 사람이 모두 눌러야 바뀜 (null이면 혼자)
         float paceNow = 1f;                  // 지금 화면 속도 (부드럽게 바뀜)
         public string[] OwnNames, OppNames;   // 두 팀 주전 11명의 이름 (자리 순서). 경기 MVP 이름에 씀
         RectTransform offLineRect, offMarkRect, offDefRect; int offShown;   // 오프사이드 판정 때 잠깐 보여 주는 선
@@ -131,15 +133,16 @@ namespace MyFootballCareer
             engine = MatchReplayEngine.CreateLive(m.liveInputs);
             youSlot = m.liveInputs.youSlot;
             simAcc = 0f; havePrev = false; holdT = 0f;
+            liveTick = 0; liveCheck.Clear(); liveCheckTick = 0; liveSplitShown = false; finalLoaded = false; followNow = 1f;
             paceNow = 1f;
-            engine.GoalScored = OnGoal; engine.ShotResolved = OnShot;
+            engine.GoalScored = ev => OnGoal(Side(ev)); engine.ShotResolved = OnShot;
             engine.YouPassed = ok => { livePassAtt++; if (ok) livePassComp++; };   // 영상 속 내 패스를 그대로 셈
             teamShots = teamOnTarget = teamPassAtt = teamPassComp = teamTackleAtt = teamTackleWon = teamSaves = 0;
-            engine.TeamShot = (team, onTarget) => { Crowd.Cheer(onTarget ? .62f : .5f); if (team == 0) { teamShots++; if (onTarget) teamOnTarget++; } };
-            engine.TeamPassed = (team, ok) => { if (team == 0) { teamPassAtt++; if (ok) teamPassComp++; } };
-            engine.TeamTackled = (team, ok) => { if (team == 0) { teamTackleAtt++; if (ok) teamTackleWon++; } };
-            engine.KeeperSaved = team => { Crowd.Cheer(team == 0 ? .8f : .62f); if (team == 0) teamSaves++; };
-            engine.TackleWon = OnTackle; engine.ShotTaken = OnShotTaken; engine.SetPieceCalled = OnSetPiece; engine.HalfTime = OnHalfTime;
+            engine.TeamShot = (team, onTarget) => { Crowd.Cheer(onTarget ? .62f : .5f); if (team == Us) { teamShots++; if (onTarget) teamOnTarget++; } };
+            engine.TeamPassed = (team, ok) => { if (team == Us) { teamPassAtt++; if (ok) teamPassComp++; } };
+            engine.TeamTackled = (team, ok) => { if (team == Us) { teamTackleAtt++; if (ok) teamTackleWon++; } };
+            engine.KeeperSaved = team => { Crowd.Cheer(team == Us ? .8f : .62f); if (team == Us) teamSaves++; };
+            engine.TackleWon = OnTackle; engine.ShotTaken = OnShotTaken; engine.SetPieceCalled = ev => OnSetPiece(Side(ev)); engine.HalfTime = OnHalfTime;
             engine.Whistle = full =>   // 휘슬은 울리는 순간에 (선수들이 서서히 멈춘 뒤 안내 카드)
             {
                 SoundFx.Play(full ? Sfx.FullTime : Sfx.Whistle);
@@ -153,7 +156,8 @@ namespace MyFootballCareer
             clock = 0f; goalsFor = 0; goalsAgainst = 0; bannerT = 0f; finishing = false; countedAssist = null; ourNote = 0; theirNote = 0;
             yourGoals = 0; yourAssists = 0; yourShots = 0; yourTackles = 0; livePassAtt = 0; livePassComp = 0; lastStatsLine = "";
             feedItems.Clear(); scorePulse = 0f; lastCallId = 0; callTimer = 0f; callText = "";
-            try { speed = Mathf.Clamp(PlayerPrefs.GetInt(SpeedPref, 2), 1, 2); } catch { speed = 2; }
+            if (Live != null) speed = 1;   // 실시간 대전은 1배속에서 시작
+            else try { speed = Mathf.Clamp(PlayerPrefs.GetInt(SpeedPref, 2), 1, 2); } catch { speed = 2; }
             // 먼저 가벼운 대결 화면을 띄우고, 무거운 경기 화면·장면 그림은 그 뒤에서 만듦 (화면이 멈칫하지 않게)
             introParent = parent;
             BuildIntro(parent);
@@ -167,13 +171,15 @@ namespace MyFootballCareer
         // 2) 다 되면 "경기 시작!" + 휘슬 → 3) 화면이 걷히며 킥오프
         const int IntroEnter = 0, IntroBuilt = 1, IntroKickoff = 2, IntroDone = 3;
         int introPhase = IntroDone, introFrames;
+        double kickAt = -1, kickSetAt;   // 킥오프할 시각 (LiveLink.Now 기준, -1 = 아직)과 그 시각을 정한 때
+        float barAtKickSet;              // 킥오프 시각을 정한 순간의 게이지 (그때부터 킥오프에 맞춰 끝까지 참)
         float introT, introPhaseT;
         GameObject introRoot; RectTransform introParent, introVs, introOwn, introOpp, introBar;
         Text introStatus, introKick; CanvasGroup introGroup;
 
         void BuildIntro(RectTransform parent)
         {
-            introPhase = IntroEnter; introFrames = 0; introT = 0f; introPhaseT = 0f;
+            introPhase = IntroEnter; introFrames = 0; introT = 0f; introPhaseT = 0f; kickAt = -1; barAtKickSet = 0f;
             var r = NewRect("MatchIntro", parent); Anchored(r, 0, 0, 1, 1);
             introRoot = r.gameObject;
             r.gameObject.AddComponent<Image>().color = new Color(.02f, .03f, .05f, 1f);   // 뒤를 가림 (클릭도 막음)
@@ -238,7 +244,18 @@ namespace MyFootballCareer
             {
                 bool warming = warmStage != null && warmStage.WarmStep(.012f);   // 장면 그림을 넉넉히 (한 프레임 12ms)
                 if (!warming) warmStage = null;
-                if ((!warming && introT > 1.8f) || introT > 6f)
+                bool ready = (!warming && introT > 1.8f) || introT > 6f;          // 이 기기의 준비가 끝남
+                double now = LiveLink.Now;
+                if (ready && kickAt < 0)
+                {
+                    if (Live == null || Live.alone) SetKickoff(now + 0.35);       // 혼자: 게이지를 마저 채우고 바로 시작
+                    else
+                    {
+                        if (!Live.localReady) { Live.localReady = true; if (Live.Ready != null) Live.Ready(); }   // 상대에게 알림
+                        if (Live.kickoffAt >= 0) SetKickoff(Live.kickoffAt);    // 두 기기가 정한 같은 순간
+                    }
+                }
+                if (kickAt >= 0 && now >= kickAt)
                 {
                     introPhase = IntroKickoff; introPhaseT = 0f;
                     introKick.gameObject.SetActive(true);
@@ -261,9 +278,28 @@ namespace MyFootballCareer
             }
             if (introPhase != IntroKickoff && introStatus != null)
             {
-                introStatus.text = "선수 입장 중" + new string('.', 1 + (int)(introT * 3f) % 3);
-                introBar.anchorMax = new Vector2(Mathf.Clamp01(introT / 1.8f), 1f);
+                bool waiting = Live != null && !Live.alone && Live.localReady && kickAt < 0;
+                introStatus.text = (waiting ? "상대 준비를 기다리는 중" : "선수 입장 중") + new string('.', 1 + (int)(introT * 3f) % 3);
+                introBar.anchorMax = new Vector2(IntroBar(), 1f);
             }
+        }
+
+        // 킥오프 시각이 정해짐: 그 순간 게이지가 꽉 차도록
+        void SetKickoff(double at)
+        {
+            barAtKickSet = IntroBar();
+            kickSetAt = LiveLink.Now;
+            kickAt = System.Math.Max(at, kickSetAt);
+        }
+
+        // 입장 게이지: 킥오프 시각을 모르는 동안은 천천히 차오르다 85%쯤에서 기다리고,
+        // 시각이 정해지면 그때부터 킥오프 순간에 맞춰 끝까지 참 (게이지가 다 찬 순간이 곧 킥오프)
+        float IntroBar()
+        {
+            if (kickAt < 0) return .85f * (1f - Mathf.Exp(-introT / 1.2f));
+            double span = kickAt - kickSetAt;
+            float k = span <= 0.0001 ? 1f : Mathf.Clamp01((float)((LiveLink.Now - kickSetAt) / span));
+            return Mathf.Lerp(barAtKickSet, 1f, k);
         }
 
         // 경기 화면을 만든 직후 한 번 그려 둠 (대결 화면이 걷혔을 때 바로 보이게)
@@ -363,7 +399,8 @@ namespace MyFootballCareer
                 Anchored(speedTexts[i].rectTransform, 0, 0, 1, 1);
                 var button = b.gameObject.AddComponent<Button>();
                 button.targetGraphic = speedFills[i];
-                button.onClick.AddListener(() => SetSpeed(value));
+                button.onClick.AddListener(() => PressSpeed(value));
+                speedVotes[i] = VoteLabel(b, -.62f, -.04f);
             }
             RefreshSpeed();
 
@@ -391,7 +428,7 @@ namespace MyFootballCareer
             {
                 var r = NewRect(i < 11 ? "Ours" + i : "Theirs" + (i - 11), pitchRect);
                 var img = r.gameObject.AddComponent<Image>();
-                img.sprite = i == youSlot ? meDot : ((i % 11) == 0 ? greenSprite : (i < 11 ? ownDot : oppDot));
+                img.sprite = i == youSlot ? meDot : ((i % 11) == 0 ? greenSprite : ((i < 11) != Mirror ? ownDot : oppDot));
                 img.raycastTarget = false;
                 dotRects[i] = r;
             }
@@ -521,10 +558,11 @@ namespace MyFootballCareer
             }
             var skip = Box(rootRect, PixelTheme.QuietEdge, PixelTheme.QuietFill);
             skip.anchorMin = skip.anchorMax = new Vector2(1, 0); skip.pivot = new Vector2(1, 0);
-            skip.anchoredPosition = new Vector2(-16, 16); skip.sizeDelta = new Vector2(160, 76);
+            skip.anchoredPosition = new Vector2(-16, Live != null ? 44 : 16); skip.sizeDelta = new Vector2(160, 76);   // 실시간 대전: 아래에 투표 글자 자리
             var skipButton = skip.gameObject.AddComponent<Button>();
             skipButton.targetGraphic = skip.GetChild(0).GetComponent<Image>();
-            skipButton.onClick.AddListener(Skip);
+            skipButton.onClick.AddListener(PressSkip);
+            skipVote = VoteLabel(skip, -.40f, -.02f);
             var skipText = TextNode("건너뛰기", skip.GetChild(0), 26, TextAnchor.MiddleCenter, PixelTheme.Text);
             Anchored(skipText.rectTransform, 0, 0, 1, 1);
 
@@ -609,6 +647,7 @@ namespace MyFootballCareer
             float paceTarget = engine.SetPieceFocus ? 0.55f : engine.RestartFocus ? 0.65f : engine.Celebrating ? 0.5f : 1f;
             paceNow = Mathf.MoveTowards(paceNow, paceTarget, dt * 1.6f);
             float pace = paceNow * (speed == 2 ? 0.64f : 0.32f);   // 2배속은 1배속의 정확히 두 배
+            if (Live != null) pace *= FollowHost(pace);             // 실시간 대전: 초대받은 쪽은 초대한 쪽과 같은 걸음이 되도록
             TickLive(dt * SimSpeed * pace, dt);
         }
 
@@ -621,6 +660,7 @@ namespace MyFootballCareer
             {
                 SnapPrev();
                 engine.Tick();
+                LiveStep();
                 simAcc -= MatchReplayEngine.FixedDt;
                 if (celebration != null && celebration.Active) break;   // 골·도움·선방 장면이 시작되면 경기를 바로 멈춤
                 if (engine.OffsideShown != offShown)   // 오프사이드 판정: 패스 순간 장면을 잠깐 보여 줌 (VAR처럼)
@@ -635,7 +675,7 @@ namespace MyFootballCareer
             if (engine.CallId != lastCallId)
             {
                 lastCallId = engine.CallId;
-                ShowCall(engine.CallText, engine.CallTeam);
+                ShowCall(engine.CallText, Mirror && engine.CallTeam >= 0 ? 1 - engine.CallTeam : engine.CallTeam);
                 if (engine.CallFoul) SoundFx.Play(Sfx.Whistle, 0.8f);
             }
             callTimer = Mathf.Max(0f, callTimer - dt);
@@ -677,7 +717,8 @@ namespace MyFootballCareer
                 var d = engine.dots[i];
                 float x = Mathf.Lerp(prevX[i], d.x, a), y = Mathf.Lerp(prevY[i], d.y, a);
                 PlaceMeters(dotRects[i], x, y, 0f, 30f);   // 내 선수도 같은 크기 (금색 테두리와 "나" 표시로 구분)
-                if (i < 11 && ownLabelRects[i] != null) PlacePx(ownLabelRects[i], MeterX(x), MeterY(y) + 22f, 110f, 18f);   // 이름표는 선수 점 바로 아래
+                int ls = Mirror ? i - 11 : i;
+                if (ls >= 0 && ls < 11 && ownLabelRects[ls] != null) PlacePx(ownLabelRects[ls], MeterX(x), MeterY(y) + 22f, 110f, 18f);   // 이름표는 선수 점 바로 아래
                 if (i == youSlot && youSlot >= 0) PlacePx(youLabel, MeterX(x), MeterY(y) - 24f, 52f, 20f);
             }
             PlaceMeters(ballRect, Mathf.Lerp(prevBX, engine.ballX, a), Mathf.Lerp(prevBY, engine.ballY, a), Mathf.Lerp(prevBZ, engine.ballZ, a), 20f);
@@ -728,9 +769,10 @@ namespace MyFootballCareer
             clockFill.anchorMax = new Vector2(Mathf.Clamp01(clock / 90f), 1f);
             if (possFill != null)   // 점유율: 부드럽게 따라감
             {
-                possShown = Mathf.MoveTowards(possShown, engine.PossessionOurs, Time.unscaledDeltaTime * 0.25f);
+                float ours = Mirror ? 1f - engine.PossessionOurs : engine.PossessionOurs;
+                possShown = Mathf.MoveTowards(possShown, ours, Time.unscaledDeltaTime * 0.25f);
                 possFill.anchorMax = new Vector2(Mathf.Clamp(possShown, .02f, .98f), 1f);
-                int po = Mathf.RoundToInt(engine.PossessionOurs * 100f);
+                int po = Mathf.RoundToInt(ours * 100f);
                 possOurs.text = po + "%"; possTheirs.text = (100 - po) + "%";
             }
         }
@@ -743,7 +785,7 @@ namespace MyFootballCareer
 
         // 경기장 좌표(가로 0~68m, 세로 0~105m)를 그림 픽셀로 바꿉니다. 중앙선을 기준으로 위아래를 따로 맞춥니다.
         // 후반에는 진영이 바뀌므로 경기장을 180도 돌려 그립니다.
-        bool Flip { get { return engine != null && engine.SecondHalf; } }
+        bool Flip { get { return engine != null && engine.SecondHalf != Mirror; } }   // 초대받은 쪽은 반대로 (내 팀이 늘 같은 쪽에서 시작)
         float MeterX(float mx) { if (Flip) mx = 68f - mx; return FieldLeft + mx / 68f * (FieldRight - FieldLeft); }
         float MeterY(float my)
         {
@@ -823,7 +865,7 @@ namespace MyFootballCareer
             if (ev.type != ReplayEventType.GoalOurs) Crowd.Cheer(.5f);              // 실점: 원정 응원석의 작은 함성
             else if (!ev.youScore && !(ev.youAssist && youSlot >= 0)) Crowd.Cheer(1f);   // 우리 골 (내 골·도움 장면은 장면 속에서)
             bool assistScene = ev.type == ReplayEventType.GoalOurs && !ev.youScore && ev.youAssist && youSlot >= 0;
-            if (!ev.youScore && !assistScene) SoundFx.Play(ev.type == ReplayEventType.GoalOurs ? Sfx.Goal : Sfx.Conceded);   // 내 골·도움은 장면 속 공이 들어갈 때
+            if ((!ev.youScore && !assistScene) || !Scenes) SoundFx.Play(ev.type == ReplayEventType.GoalOurs ? Sfx.Goal : Sfx.Conceded);   // 내 골·도움은 장면 속 공이 들어갈 때
             scoreText.text = goalsFor + " - " + goalsAgainst;
             string how = ev.setPiece != SetPiece.None ? " [" + MatchReplayPlan.SetPieceName(ev.setPiece) + "]" : "";
             if (ev.type == ReplayEventType.GoalOurs)
@@ -834,13 +876,15 @@ namespace MyFootballCareer
                 {
                     yourGoals++;
                     Feed(Minute(), "골! 내가 넣었다!" + how + (note != null && !string.IsNullOrEmpty(note.assist) ? "  (도움 " + note.assist + ")" : ""), OurGoalColor);
-                    StartCelebration(ev, note);
+                    if (Scenes) StartCelebration(ev, note);
+                    else ShowEvent("골!", Minute() + "  " + playerName + how, OurGoalColor, 1.8f, ScoreLine());   // 실시간 대전: 한쪽만 멈추는 장면 대신 카드
                 }
                 else if (assistScene)
                 {
                     if (countedAssist != ev) { countedAssist = ev; yourAssists++; }
                     Feed(Minute(), "골! " + who + "  ← 내 도움", OurGoalColor);
-                    StartAssistCelebration(ev, note);
+                    if (Scenes) StartAssistCelebration(ev, note);
+                    else ShowEvent("골!", Minute() + "  " + who + "  ← 내 도움", OurGoalColor, 1.8f, ScoreLine());
                 }
                 else
                 {
@@ -945,7 +989,7 @@ namespace MyFootballCareer
             var d = at(e.OffsideDefX, e.OffsideDefY);
             offDefRing.anchorMin = offDefRing.anchorMax = d; offDefRing.sizeDelta = new Vector2(46f, 46f); offDefRing.anchoredPosition = Vector2.zero;
             offLine2.SetAsLastSibling(); offRecvRing.SetAsLastSibling(); offDefRing.SetAsLastSibling();
-            string team = e.OffsideTeam == 0 ? ownName : oppName;
+            string team = (e.OffsideTeam == 0) != Mirror ? ownName : oppName;
             offInfo.text = team + "  ·  " + Mathf.Max(0.1f, e.OffsideAhead).ToString("0.0") + "m 앞섬";
             offPanel.gameObject.SetActive(true);
             offPanel.SetAsLastSibling();
@@ -956,6 +1000,7 @@ namespace MyFootballCareer
         // 눌러서 넘김: 곧바로 사라지며 경기(프리킥)가 이어짐. 뜬 직후 0.3초는 잘못 누른 것으로 보고 무시
         void SkipOffsidePanel()
         {
+            if (Live != null) return;   // 실시간 대전: 한쪽만 넘기면 두 화면의 시간이 어긋나므로 누르지 못함
             if (offPanel == null || !offPanel.gameObject.activeSelf || OffsideReplay - offPanelT < 0.3f) return;
             float left = Mathf.Min(offPanelT, 0.25f);
             holdT = Mathf.Min(holdT, left); offPanelT = left;
@@ -996,7 +1041,7 @@ namespace MyFootballCareer
         {
             yourTackles++;
             // 결정적인 태클만 장면으로: 우리 골문 앞 30m 안에서 막았을 때. 나머지는 짧은 카드만
-            bool scene = celebration != null && engine.OurBallDepth < 30f / MatchReplayEngine.L;
+            bool scene = Scenes && engine.OurBallDepth < 30f / MatchReplayEngine.L;
             var kind = ev.defense >= 0 ? (TrainingStageDrills.DefenseScene)ev.defense : DefenseFor(youPosition, clock, yourTackles);   // 실제 경기: 실제로 한 수비
             Feed(Minute(), playerName + " " + GoalCelebration.DefenseCaption(kind), TackleColor);
             if (scene)
@@ -1025,7 +1070,7 @@ namespace MyFootballCareer
                      : (Mathf.Abs((int)(clock * 7.3f)) + yourTackles) % 3 == 0 ? TrainingStageDrills.DefenseScene.OneOnOne : TrainingStageDrills.DefenseScene.Save;
             string feed = playerName + " " + GoalCelebration.DefenseCaption(kind);
             Feed(Minute(), feed, TackleColor);
-            bool scene = celebration != null && (defenseShown == 0 || kind == TrainingStageDrills.DefenseScene.PenaltySave || (defenseShown == 1 && clock >= 60f));
+            bool scene = Scenes && (defenseShown == 0 || kind == TrainingStageDrills.DefenseScene.PenaltySave || (defenseShown == 1 && clock >= 60f));
             if (scene)
             {
                 defenseShown++;
@@ -1178,14 +1223,209 @@ namespace MyFootballCareer
             }
         }
 
+        // ---------- 실시간 대전 (두 기기가 같은 경기를 함께 봄) ----------
+        int Us { get { return Mirror ? 1 : 0; } }   // 엔진에서 내 팀 번호
+        // 골·도움·수비 장면 (경기를 멈추고 보여 줌, 누르면 닫힘). 실시간 대전에서는 한쪽 기기만 멈춰 두 화면이 어긋나므로 쓰지 않음
+        bool Scenes { get { return celebration != null && Live == null; } }
+
+        // 엔진의 사건을 내 쪽에서 본 것으로 (초대받은 쪽은 엔진의 '우리 골'이 상대 골)
+        ReplayEvent Side(ReplayEvent ev)
+        {
+            if (!Mirror || ev == null) return ev;
+            if (ev.type == ReplayEventType.GoalOurs) ev.type = ReplayEventType.GoalTheirs;
+            else if (ev.type == ReplayEventType.GoalTheirs) ev.type = ReplayEventType.GoalOurs;
+            return ev;
+        }
+
+        readonly Text[] speedVotes = new Text[2]; Text skipVote;
+
+        // 버튼 아래 "투표 1/2" 글자 (평소에는 숨김). y0·y1: 버튼 높이를 1로 본 아래쪽 자리 (음수 = 버튼 밖 아래)
+        Text VoteLabel(RectTransform button, float y0, float y1)
+        {
+            var r = NewRect("Vote", button);
+            Anchored(r, 0f, y0, 1f, y1);
+            r.gameObject.AddComponent<Image>().color = new Color(.03f, .05f, .09f, .85f);
+            r.GetComponent<Image>().raycastTarget = false;
+            var t = Fit(TextNode("투표 1/2", r, 16, TextAnchor.MiddleCenter, PixelTheme.Accent), 10);
+            Anchored(t.rectTransform, 0, 0, 1, 1);
+            r.gameObject.SetActive(false);
+            return t;
+        }
+
+        void PressSpeed(int value)
+        {
+            if (Live == null || Live.alone) { SetSpeed(value); return; }
+            // 지금 배속을 누르면 내 투표를 거둠, 다른 배속을 누르면 투표 (다시 누르면 거둠)
+            Live.mySpeed = value == speed || Live.mySpeed == value ? 0 : value;
+            SoundFx.Play(Sfx.Click);
+            Live.Send();
+            ResolveVotes();
+        }
+
+        void PressSkip()
+        {
+            if (Live == null || Live.alone) { Skip(); return; }
+            Live.mySkip = !Live.mySkip;
+            SoundFx.Play(Sfx.Click);
+            Live.Send();
+            ResolveVotes();
+        }
+
+        // 두 사람의 투표가 같으면 바꿈. 상대가 보낸 상태가 오거나 내가 누를 때마다
+        public void ResolveVotes()
+        {
+            if (!Active || Live == null) return;
+            if (Live.alone)   // 상대가 나감: 투표 없이 내 뜻대로
+            {
+                if (Live.mySkip) { Live.mySkip = false; Skip(); return; }
+                if (Live.mySpeed > 0) { int v = Live.mySpeed; Live.mySpeed = 0; SetSpeed(v); }
+            }
+            else
+            {
+                if (Live.mySkip && Live.theirSkip) { Live.mySkip = Live.theirSkip = false; Skip(); return; }
+                if (Live.mySpeed > 0 && Live.mySpeed == Live.theirSpeed)
+                {
+                    int v = Live.mySpeed;
+                    Live.mySpeed = Live.theirSpeed = 0;
+                    SetSpeed(v);
+                    Live.Send();   // 바뀐 것을 알림 (내 투표가 없어짐)
+                }
+            }
+            RefreshVotes();
+        }
+
+        // 버튼 아래 투표 수: 한 사람만 누른 쪽에 "투표 1/2"
+        void RefreshVotes()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (speedVotes[i] == null) continue;
+                int v = i + 1, n = 0;
+                if (Live != null && !Live.alone && v != speed) { if (Live.mySpeed == v) n++; if (Live.theirSpeed == v) n++; }
+                speedVotes[i].transform.parent.gameObject.SetActive(n > 0);
+                speedVotes[i].text = "투표 " + n + "/2";
+                speedVotes[i].color = Live != null && Live.mySpeed == v ? PixelTheme.Accent : Color.white;   // 내가 누른 투표는 금색, 상대만 누른 투표는 흰색
+            }
+            if (skipVote != null)
+            {
+                int n = Live != null && !Live.alone ? (Live.mySkip ? 1 : 0) + (Live.theirSkip ? 1 : 0) : 0;
+                skipVote.transform.parent.gameObject.SetActive(n > 0);
+                skipVote.text = "투표 " + n + "/2";
+                skipVote.color = Live != null && Live.mySkip ? PixelTheme.Accent : Color.white;
+            }
+        }
+
+        // 두 기기의 진행 맞추기: 엔진 걸음 수로 비교 (시계보다 촘촘함)
+        //  상대보다 앞서면 조금 느리게, 뒤처지면 조금 빠르게 (메시지가 오는 데 걸린 시간만큼은 봐줌)
+        //  같은 걸음마다 경기 상태의 지문을 남겨 서로 비교 → 계산이 갈라지면 알림
+        const int LiveCheckEvery = 40;    // 지문을 남기는 간격 (걸음, 경기 속 2초)
+        int liveTick, liveCheckTick; bool liveSplitShown;
+        readonly System.Collections.Generic.Dictionary<int, int> liveCheck = new System.Collections.Generic.Dictionary<int, int>();
+
+        void LiveStep()
+        {
+            if (Live == null) return;
+            liveTick++;
+            // 초대받은 쪽: 초대한 쪽이 미리 계산한 그 걸음의 상태로 덮어씀 (기기마다 실수 계산이 아주 조금 달라도 같은 경기로 유지)
+            if (!Live.host)
+            {
+                if (Live.keys.TryGetValue(liveTick, out var k)) LoadKey(k);
+                else if (engine.Finished && Live.finalKey != null && !finalLoaded) LoadKey(Live.finalKey);   // 내 계산이 먼저 끝나면 초대한 쪽의 마지막 상태로
+            }
+            if (liveTick % LiveCheckEvery != 0) return;
+            liveCheck[liveTick] = StateHash(); liveCheckTick = liveTick;
+            liveCheck.Remove(liveTick - LiveCheckEvery * 40);   // 오래된 지문은 버림
+        }
+
+        // 기준 상태로 덮어씀: 걸음 수는 그대로 (같은 걸음의 상태), 점수는 그때까지의 골 수
+        bool finalLoaded;
+        void LoadKey(LiveKey k)
+        {
+            if (k == null || k.state == null || engine == null) return;
+            if (k.end) finalLoaded = true;
+            if (!engine.LoadState(k.state)) return;
+            liveTick = k.tick;
+            // 내 쪽에서만 나온 오프사이드는 다시 띄우지 않음 (상대 쪽에만 있던 것은 이어서 보여 줌)
+            if (engine.OffsideShown < offShown) offShown = engine.OffsideShown;
+            int f = Mirror ? k.g1 : k.g0, a = Mirror ? k.g0 : k.g1;
+            if (f != goalsFor || a != goalsAgainst) { goalsFor = f; goalsAgainst = a; if (scoreText != null) scoreText.text = goalsFor + " - " + goalsAgainst; }
+        }
+
+        // 지금(또는 방금 끝난) 경기의 엔진: 실시간 대전이 끝난 뒤 경기 기록(선수별 기록)을 화면에서 본 경기로 다시 만듦
+        public MatchReplayEngine Engine { get { return engine; } }
+
+        // 선수 22명과 공의 자리 (실수의 비트 그대로)
+        int StateHash()
+        {
+            unchecked
+            {
+                int h = 17;
+                for (int i = 0; i < 22; i++) { h = h * 31 + System.BitConverter.SingleToInt32Bits(engine.dots[i].x); h = h * 31 + System.BitConverter.SingleToInt32Bits(engine.dots[i].y); }
+                h = h * 31 + System.BitConverter.SingleToInt32Bits(engine.ballX); h = h * 31 + System.BitConverter.SingleToInt32Bits(engine.ballY);
+                return h;
+            }
+        }
+
+        public int LiveTick { get { return liveTick; } }
+        public bool LiveHolding { get { return Active && (holdT > 0f || introPhase < IntroDone || (celebration != null && celebration.Active)); } }   // 경기가 화면에서 멈춰 있음 (판독 창·후반 시작 안내·입장)
+        public int LiveCheckTick { get { return liveCheckTick; } }
+        public int LiveCheckHash { get { int h; return liveCheck.TryGetValue(liveCheckTick, out h) ? h : 0; } }
+
+        // 초대받은 쪽: 초대한 쪽 엔진이 지금 몇 걸음일지(마지막 소식 + 그 뒤 흐른 시간)를 보고 살짝 빠르게·느리게 해서 같은 순간을 보여 줌
+        //  속도는 0.6~1.6배 사이에서만 부드럽게 (버벅이지 않게). 소식이 3초 넘게 없으면 그냥 1배로
+        float followNow = 1f;
+        float FollowHost(float pace)
+        {
+            float want = 1f;
+            if (Live != null && !Live.host && !Live.alone && Live.hostTick >= 0)
+            {
+                double age = LiveLink.Now - Live.hostTickAt;
+                if (age >= -1.0 && age < 3.0)
+                {
+                    if (Live.hostHolding || age < 0) age = 0;
+                    float perSec = SimSpeed * pace / MatchReplayEngine.FixedDt;           // 지금 속도로 1초에 가는 걸음
+                    float gap = Live.hostTick + (float)(age * perSec) - liveTick;         // 양수면 내가 뒤처짐
+                    if (gap > 6f) want = Mathf.Min(1.6f, 1f + (gap - 6f) / 50f);
+                    else if (gap < -6f) want = Live.hostHolding ? 0f : Mathf.Max(0.6f, 1f + (gap + 6f) / 50f);   // 상대가 멈춰 있으면 같은 자리에서 기다림
+                }
+            }
+            followNow = Mathf.MoveTowards(followNow, want, Time.unscaledDeltaTime * 2f);   // 속도는 서서히 바뀜
+            if (Live != null) Live.pace = followNow;
+            return followNow;
+        }
+
+        // 상대의 마지막 지문: 같은 걸음의 경기 상태가 다르면 기록만 (화면은 기준 상태로 맞춰짐)
+        public bool LiveRemote(int theirTick, int checkTick, int checkHash)
+        {
+            if (!Active || Live == null || Live.alone || engine == null || liveSplitShown) return false;
+            if (checkTick > 0 && liveCheck.TryGetValue(checkTick, out int mine) && mine != checkHash)
+            {
+                liveSplitShown = true;
+                Debug.Log("실시간 대전: " + checkTick + "걸음에서 두 기기의 계산이 조금 다름 (기준 상태로 맞춰짐)");
+            }
+            return false;
+        }
+
+        public float Clock { get { return clock; } }
+        public bool LivePlaying { get { return Active && Live != null && introPhase >= IntroDone && !finishing; } }
+
+        // 상대가 나감: 이제부터 혼자 정함
+        public void LiveAlone(string why)
+        {
+            if (!Active || Live == null || Live.alone) return;
+            Live.alone = true; Live.pace = 1f; Live.theirSpeed = 0; Live.theirSkip = false;
+            if (root != null) Feed(Minute(), why, NeutralColor);
+            ResolveVotes();
+        }
+
         // ---------- 배속 ----------
         void SetSpeed(int value)
         {
             if (speed == value) return;
             speed = value;
-            try { PlayerPrefs.SetInt(SpeedPref, value); PlayerPrefs.Save(); } catch { }   // 이 기기에만 기억
+            if (Live == null) try { PlayerPrefs.SetInt(SpeedPref, value); PlayerPrefs.Save(); } catch { }   // 이 기기에만 기억 (실시간 대전은 빼고)
             SoundFx.Play(Sfx.Click);
-            RefreshSpeed();
+            RefreshSpeed(); RefreshVotes();
         }
 
         // 고른 배속은 금색으로 채움
@@ -1219,6 +1459,7 @@ namespace MyFootballCareer
             engine.SetPieceCalled = null; engine.HalfTime = null; engine.YouPassed = null; engine.Whistle = null;
             engine.TeamPassed = engine.TeamTackled = engine.TeamShot = null; engine.KeeperSaved = null;
             engine.RunToEnd();   // 남은 경기를 그대로 끝까지 (기록은 이미 같은 경기로 계산됨)
+            if (Live != null && !Live.host && Live.finalKey != null && Live.finalKey.state != null) engine.LoadState(Live.finalKey.state);   // 실시간 대전: 초대한 쪽의 마지막 상태
         }
 
         void Close()

@@ -185,7 +185,7 @@ namespace MyFootballCareer
                 fT += dt;
                 float u = Mathf.Min(1f, fT / fDur);
                 ballX = Mathf.Lerp(fFx, fTx, u); ballY = Mathf.Lerp(fFy, fTy, u);
-                ballZ = Mathf.Sin(Mathf.PI * u) * fZ;
+                ballZ = DSin(Mathf.PI * u) * fZ;
                 if (fT >= fDur) EndFlight();
             }
             else if (carrier >= 0)

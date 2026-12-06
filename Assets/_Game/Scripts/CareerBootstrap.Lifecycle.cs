@@ -64,13 +64,14 @@ namespace MyFootballCareer
 
         void OnApplicationPause(bool paused)
         {
+            appPaused = paused; SyncStatus();   // 친구에게 보이는 접속 상태 (내리면 오프라인)
             if (paused) { QuietSave(); CloudSoon(); if (cloud != null) cloud.Tick(0f); return; }   // 앱을 내릴 때: 시간이 되면 올림 (끝나지 못하면 돌아왔을 때)
             GameClock.Sync();
             CloudSoon();
             ApplyOfflineOnResume();
         }
         void OnApplicationFocus(bool focus) { if (!focus) QuietSave(); }
-        void OnApplicationQuit() { QuietSave(); }
+        void OnApplicationQuit() { QuietSave(); appPaused = true; SyncStatus(); }
         void OnDestroy()
         {
             CloseCloud();

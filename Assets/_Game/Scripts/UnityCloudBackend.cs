@@ -176,6 +176,8 @@ namespace MyFootballCareer
 
         // ---------- 친구 관계 (Unity Friends) ----------
         public event Action FriendsChanged;
+        public event Action<string, LiveMsg> MessageReceived;   // 친구가 보낸 실시간 대전 메시지 (보낸 계정, 내용)
+        public event Action<string, FriendStatus> PresenceChanged;   // 친구의 접속 상태가 바뀜
         string friendsFor;   // 친구 서비스를 준비한 계정 (다른 계정으로 바뀌면 다시)
 
         async Task EnsureFriends()
@@ -191,6 +193,17 @@ namespace MyFootballCareer
                 {
                     Unity.Services.Friends.FriendsService.Instance.RelationshipAdded += _ => { var h = FriendsChanged; if (h != null) h(); };
                     Unity.Services.Friends.FriendsService.Instance.RelationshipDeleted += _ => { var h = FriendsChanged; if (h != null) h(); };
+                    Unity.Services.Friends.FriendsService.Instance.MessageReceived += ev =>
+                    {
+                        LiveMsg m;
+                        try { m = ev.GetAs<LiveMsg>(); } catch (Exception e) { Debug.LogWarning("친구 메시지를 읽지 못함: " + e.Message); return; }
+                        var h = MessageReceived; if (h != null && m != null) h(ev.UserId, m);
+                    };
+                    Unity.Services.Friends.FriendsService.Instance.PresenceUpdated += ev =>
+                    {
+                        if (ev == null || ev.Presence == null) return;
+                        var h = PresenceChanged; if (h != null) h(ev.ID, new FriendStatus { availability = (int)ev.Presence.Availability, lastSeen = Ticks(ev.Presence.LastSeen) });
+                    };
                 }
                 friendsFor = Auth.PlayerId;
             }
@@ -227,7 +240,13 @@ namespace MyFootballCareer
             {
                 var f = Unity.Services.Friends.FriendsService.Instance;
                 await f.ForceRelationshipsRefreshAsync();
-                foreach (var r in f.Friends) if (r != null && r.Member != null) lists.friends.Add(r.Member.Id);
+                foreach (var r in f.Friends)
+                {
+                    if (r == null || r.Member == null) continue;
+                    lists.friends.Add(r.Member.Id);
+                    var p = r.Member.Presence;
+                    if (p != null) lists.status[r.Member.Id] = new FriendStatus { availability = (int)p.Availability, lastSeen = Ticks(p.LastSeen) };
+                }
                 foreach (var r in f.IncomingFriendRequests) if (r != null && r.Member != null) lists.incoming.Add(r.Member.Id);
                 foreach (var r in f.OutgoingFriendRequests) if (r != null && r.Member != null) lists.outgoing.Add(r.Member.Id);
             });
@@ -242,7 +261,14 @@ namespace MyFootballCareer
         public Task DeclineAsync(string playerId) { return Friends("거절", () => Unity.Services.Friends.FriendsService.Instance.DeleteIncomingFriendRequestAsync(playerId)); }
         public Task CancelRequestAsync(string playerId) { return Friends("요청 취소", () => Unity.Services.Friends.FriendsService.Instance.DeleteOutgoingFriendRequestAsync(playerId)); }
         public Task RemoveFriendAsync(string playerId) { return Friends("삭제", () => Unity.Services.Friends.FriendsService.Instance.DeleteFriendAsync(playerId)); }
+        public Task SendAsync(string playerId, LiveMsg message) { return Friends("메시지", () => Unity.Services.Friends.FriendsService.Instance.MessageAsync(playerId, message)); }
+        public Task StartListeningAsync() { return Guard(EnsureFriends); }
+        public Task SetStatusAsync(int availability) { return Friends("상태", () => Unity.Services.Friends.FriendsService.Instance.SetPresenceAvailabilityAsync((Unity.Services.Friends.Models.Availability)availability)); }
+        static long Ticks(DateTime t) { return t.Year < 2000 ? 0L : (t.Kind == DateTimeKind.Local ? t.ToUniversalTime() : t).Ticks; }
 #else
+        public Task SendAsync(string playerId, LiveMsg message) { return EnsureFriends(); }
+        public Task StartListeningAsync() { return EnsureFriends(); }
+        public Task SetStatusAsync(int availability) { return EnsureFriends(); }
         public Task AddFriendAsync(string playerId) { return EnsureFriends(); }
         public Task DeclineAsync(string playerId) { return EnsureFriends(); }
         public Task CancelRequestAsync(string playerId) { return EnsureFriends(); }

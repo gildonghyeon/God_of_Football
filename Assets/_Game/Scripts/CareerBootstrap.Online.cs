@@ -35,6 +35,8 @@ namespace MyFootballCareer
             ui.OnFriendAccept = id => { _ = FriendOp(id, "accept"); };
             ui.OnFriendDecline = id => { _ = FriendOp(id, "decline"); };
             ui.OnFriendCancel = id => { _ = FriendOp(id, "cancel"); };
+            ui.OnFriendLive = id => { _ = InviteLive(id); };
+            ui.OnFriendRecord = ShowFriendRecord;
         }
 
         bool OnlineReady { get { return cloud != null && cloud.Connected && onlineBackend != null && cloudBackend != null && !string.IsNullOrEmpty(cloudBackend.PlayerId); } }
@@ -45,6 +47,7 @@ namespace MyFootballCareer
         {
             if (onlineBackend != null && friendsHooked != onlineBackend) { friendsHooked = onlineBackend; onlineBackend.FriendsChanged += () => friendsDirty = true; }
             if (friendsDirty && inClub && OnlineReady && !friendsLoading) { friendsDirty = false; _ = RefreshFriends(); }
+            TickLive();
         }
 
         FriendEntry Entry(string playerId, bool create)
@@ -84,23 +87,74 @@ namespace MyFootballCareer
             v.code = MyFriendCode;
             if (friendLists == null) { if (v.listsText.Length == 0) v.listsText = "친구 목록을 불러오는 중..."; return v; }
             var friends = new List<string>(friendLists.friends);
-            friends.Sort((a, b) => { var fa = Entry(a, false); var fb = Entry(b, false); return (fb != null ? fb.lastPlayed : 0L).CompareTo(fa != null ? fa.lastPlayed : 0L); });   // 최근에 겨룬 친구부터
+            // 접속한 친구(온라인 > 경기 중 > 다른 모드)부터, 같으면 최근에 겨룬 친구부터
+            friends.Sort((a, b) =>
+            {
+                int ra = StatusRank(a), rb = StatusRank(b);
+                if (ra != rb) return ra.CompareTo(rb);
+                var fa = Entry(a, false); var fb = Entry(b, false);
+                return (fb != null ? fb.lastPlayed : 0L).CompareTo(fa != null ? fa.lastPlayed : 0L);
+            });
             foreach (var id in friends)
             {
-                var f = Entry(id, false);
-                bool played = f != null && f.w + f.d + f.l > 0;
-                v.friends.Add(new FriendRowView
+                var row = new FriendRowView   // 전적은 '전적' 버튼의 창에서
                 {
                     playerId = id, teamName = TeamNameOf(id), kitIndex = KitOf(id),
-                    record = played ? "나와 " + f.w + "승 " + f.d + "무 " + f.l + "패 · 득점 " + f.gf + " · 실점 " + f.ga : "아직 겨루지 않았습니다",
-                    recent = played && f.recent != null && f.recent.Count > 0 ? "최근 " + string.Join(", ", f.recent) : onlineTeams.TryGetValue(id, out var t) ? LeagueLine(t) : ""
-                });
+                    record = onlineTeams.TryGetValue(id, out var t) ? LeagueLine(t) : "", recent = ""
+                };
+                StatusText(id, out row.status, out row.statusColor);
+                v.friends.Add(row);
             }
             foreach (var id in friendLists.incoming)
                 v.incoming.Add(new FriendRowView { playerId = id, teamName = TeamNameOf(id), kitIndex = KitOf(id), record = "친구 요청을 보냈습니다", recent = onlineTeams.TryGetValue(id, out var t) ? LeagueLine(t) : "" });
             foreach (var id in friendLists.outgoing)
                 v.outgoing.Add(new FriendRowView { playerId = id, teamName = TeamNameOf(id), kitIndex = KitOf(id), record = "수락을 기다리는 중", recent = onlineTeams.TryGetValue(id, out var t) ? LeagueLine(t) : "" });
             return v;
+        }
+
+        FriendStatus StatusOf(string id)
+        {
+            return friendLists != null && friendLists.status.TryGetValue(id, out var s) ? s : null;
+        }
+
+        // 접속 중이라는데 마지막 소식이 오래됐으면(앱이 갑자기 꺼짐) 오프라인으로 봄. 접속 중인 기기는 3분마다 다시 알림
+        static int Availability(FriendStatus s)
+        {
+            if (s == null) return FriendStatus.Unknown;
+            bool on = s.availability == FriendStatus.Online || s.availability == FriendStatus.Busy || s.availability == FriendStatus.Away;
+            if (on && s.lastSeen > 0 && (DateTime.UtcNow - new DateTime(s.lastSeen, DateTimeKind.Utc)).TotalSeconds > StatusBeat * 2.5f) return FriendStatus.Offline;
+            return s.availability;
+        }
+
+        int StatusRank(string id)
+        {
+            var s = StatusOf(id);
+            int a = Availability(s);
+            return a == FriendStatus.Online ? 0 : a == FriendStatus.Busy ? 1 : a == FriendStatus.Away ? 2 : 3;
+        }
+
+        static readonly Color OnlineColor = new Color(.40f, .88f, .50f, 1f), BusyColor = new Color(.98f, .75f, .30f, 1f), AwayColor = new Color(.55f, .75f, 1f, 1f);
+
+        // 친구 목록의 접속 상태 글자와 색
+        void StatusText(string id, out string text, out Color color)
+        {
+            var s = StatusOf(id);
+            int a = Availability(s);
+            if (a == FriendStatus.Online) { text = "온라인"; color = OnlineColor; return; }
+            if (a == FriendStatus.Busy) { text = "경기 중"; color = BusyColor; return; }
+            if (a == FriendStatus.Away) { text = "다른 모드 (초대를 받을 수 없음)"; color = AwayColor; return; }
+            color = PixelTheme.TextDim;
+            text = s != null && s.lastSeen > 0 ? Ago(s.lastSeen) + " 접속" : "오프라인";
+        }
+
+        static string Ago(long ticks)
+        {
+            var span = DateTime.UtcNow - new DateTime(ticks, DateTimeKind.Utc);
+            if (span.TotalMinutes < 1) return "방금 전";
+            if (span.TotalHours < 1) return (int)span.TotalMinutes + "분 전";
+            if (span.TotalDays < 1) return (int)span.TotalHours + "시간 전";
+            if (span.TotalDays < 30) return (int)span.TotalDays + "일 전";
+            return "오래 전";
         }
 
         static string Why(Exception e)
@@ -246,7 +300,13 @@ namespace MyFootballCareer
 
             string id_ = playerId;
             var lists = friendLists;
-            if (lists != null && lists.friends.Contains(playerId)) { v.actions.Add(("친구 대전", () => { _ = PlayFriend(id_); }, true)); }
+            if (lists != null && lists.friends.Contains(playerId))
+            {
+                v.actions.Add(("친구 대전", () => { _ = PlayFriend(id_); }, true));
+                v.actions.Add(("실시간 대전", () => { _ = InviteLive(id_); }, true));
+                string name_ = t.name;
+                v.actions.Add(("친구 삭제", () => ui.ShowConfirm("친구 삭제", name_ + "을(를) 친구에서 뺄까요?\n상대의 친구 목록에서도 빠지고, 전적도 지워집니다.", 90f, "삭제", () => { _ = FriendOp(id_, "remove"); }), false));
+            }
             else if (lists != null && lists.incoming.Contains(playerId))
             {
                 v.actions.Add(("친구 요청 수락", () => { _ = FriendOp(id_, "accept"); }, true));
@@ -312,6 +372,38 @@ namespace MyFootballCareer
                 case "cancel": ui.SetStatus("친구 요청을 취소했습니다."); break;
                 case "remove": ui.SetStatus(name + "을(를) 친구에서 뺐습니다."); break;
             }
+        }
+
+        // 전적 창: 이 친구와의 전적 (친구 대전·실시간 대전 모두)
+        void ShowFriendRecord(string playerId)
+        {
+            var f = Entry(playerId, false);
+            string name = TeamNameOf(playerId);
+            var list = new List<ClubResultLine>();
+            var logs = f != null && f.matches != null ? f.matches : new List<FriendMatchLog>();
+            for (int i = 0; i < logs.Count; i++)
+            {
+                var m = logs[i].m;
+                if (m == null) continue;
+                var goals = new List<string>();
+                if (m.goalNotes != null)
+                    foreach (var g in m.goalNotes)
+                        if (g.ours) goals.Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : "(" + g.how + ")"));
+                string when = logs[i].at > 0 ? new DateTime(logs[i].at, DateTimeKind.Utc).ToLocalTime().ToString("MM/dd HH:mm") : "";
+                list.Add(new ClubResultLine { index = i, label = (logs[i].live ? "실시간" : "친선") + (when.Length > 0 ? " · " + when : ""), opponent = name, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
+            }
+            // 위쪽 줄: 지금까지 모든 경기 (목록은 최근 경기까지만 남음)
+            string summary = f == null || f.w + f.d + f.l == 0 ? "아직 겨루지 않았습니다"
+                : "통산 " + (f.w + f.d + f.l) + "경기  " + f.w + "승 " + f.d + "무 " + f.l + "패  ·  득점 " + f.gf + "  ·  실점 " + f.ga;
+            if (f != null && f.w + f.d + f.l > list.Count && list.Count > 0) summary += "\n아래는 최근 " + list.Count + "경기";
+            ui.ShowSeasonResults(name + " 전적", list, i =>
+            {
+                var e = Entry(playerId, false);
+                if (e == null || e.matches == null || i < 0 || i >= e.matches.Count || e.matches[i].m == null) return;
+                var data = SeasonSystem.ResultData(e.matches[i].m, club, clubMs, null);
+                data.label = e.matches[i].live ? "실시간 대전" : "친구 대전";
+                ui.ShowMatchResult(data.label + " 결과", data, () => ShowFriendRecord(playerId));   // 닫으면 전적 창으로
+            }, summary);
         }
 
         // 친구 대전: 친구의 지금 팀을 받아 내 기기에서 경기 (보상 없음, 친구별 전적만)

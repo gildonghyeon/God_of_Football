@@ -299,7 +299,7 @@ namespace MyFootballCareer
                 rDeadT -= dt;
                 ballX = Mathf.Clamp(ballX + rollVX * dt, -4f, W + 4f);
                 ballY = Mathf.Clamp(ballY + rollVY * dt, -4f, L + 4f);
-                float k = Mathf.Exp(-3.5f * dt); rollVX *= k; rollVY *= k;
+                float k = DExp(-3.5f * dt); rollVX *= k; rollVY *= k;
                 if (rDeadT <= 0f) { rStage = 1; rollVX = 0f; rollVY = 0f; }
                 return;
             }

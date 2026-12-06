@@ -12,6 +12,8 @@ namespace MyFootballCareer
         public Action<string> OnFriendView;              // 이 사람의 팀 보기 (계정 번호)
         public Action<string> OnFriendPlay;              // 이 친구와 대전
         public Action<string> OnFriendRemove;            // 친구 끊기
+        public Action<string> OnFriendLive;              // 이 친구에게 실시간 대전 초대
+        public Action<string> OnFriendRecord;            // 이 친구와의 전적 창
         public Action<string> OnFriendAccept;            // 받은 요청 수락
         public Action<string> OnFriendDecline;           // 받은 요청 거절
         public Action<string> OnFriendCancel;            // 보낸 요청 취소
@@ -69,12 +71,13 @@ namespace MyFootballCareer
             if (v.friends.Count == 0) Label("아직 친구가 없습니다.\n친구에게 내 코드를 알려 주거나, 친구 코드로 찾아 요청을 보내 보세요.", 18, 60).color = PixelTheme.TextDim;
             for (int i = 0; i < v.friends.Count; i++)
             {
-                var f = v.friends[i]; string id = f.playerId, name = f.teamName;
+                var f = v.friends[i]; string id = f.playerId;
                 var row = ClubModeScreen.FriendRow(Parent, font, f, i);
-                Place(PixelButton("대전", () => { if (OnFriendPlay != null) OnFriendPlay(id); }, row, 0f), .58f, .52f, .98f, .94f, 22, !v.busy);
+                // 친구 삭제는 '팀 보기' 화면에서
+                Place(PixelButton("대전", () => { if (OnFriendPlay != null) OnFriendPlay(id); }, row, 0f), .58f, .52f, .775f, .94f, 18, !v.busy);
+                Place(PixelButton("실시간 대전", () => { if (OnFriendLive != null) OnFriendLive(id); }, row, 0f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge), .785f, .52f, .98f, .94f, 15, !v.busy);
                 Place(PixelButton("팀 보기", () => { if (OnFriendView != null) OnFriendView(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .58f, .08f, .775f, .46f, 16, true);
-                Place(PixelButton("삭제", () => ShowConfirm("친구 삭제", name + "을(를) 친구에서 뺄까요?\n상대의 친구 목록에서도 빠지고, 전적도 지워집니다.", 90f, "삭제", () => { if (OnFriendRemove != null) OnFriendRemove(id); }),
-                    row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .785f, .08f, .98f, .46f, 16, !v.busy);
+                Place(PixelButton("전적", () => { if (OnFriendRecord != null) OnFriendRecord(id); }, row, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge), .785f, .08f, .98f, .46f, 16, true);
             }
 
             if (v.outgoing.Count > 0)

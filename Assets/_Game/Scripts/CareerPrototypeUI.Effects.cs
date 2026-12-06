@@ -22,6 +22,8 @@ namespace MyFootballCareer
         public string[] ReplayOwnNames, ReplayOppNames;        // 다음 경기 영상의 두 팀 주전 이름 (MVP)
         public string[] ReplayOwnLabels;                      // 다음 경기 영상의 우리 팀 이름표 (나만의 팀)
         public int ReplayYouKit;                              // 내 선수 유니폼 (골키퍼 유니폼일 수 있음)
+        public bool ReplayMirror;                             // 다음 경기 영상: 실시간 대전에 초대받은 쪽 (엔진의 1번 팀이 내 팀)
+        public LiveLink ReplayLive;                           // 다음 경기 영상: 실시간 대전 (배속·건너뛰기 투표)
         public int CreationKit;                               // 새 선수 만들기 미리보기의 유니폼 (시작 팀)
         public void ShowMatchReplay(MatchRecord record, PlayerData player, string ownTeamName, Action onFinished, TeamTactic ownTactic = null, TeamTactic oppTactic = null)
         {
@@ -33,12 +35,25 @@ namespace MyFootballCareer
                 matchView.OwnKit = ReplayOwnKit; matchView.OppKit = ReplayOppKit; matchView.YouKit = ReplayYouKit; matchView.TeamMode = ReplayTeamMode;
                 matchView.OwnLabels = ReplayOwnLabels; ReplayOwnLabels = null;
                 matchView.OwnNames = ReplayOwnNames; matchView.OppNames = ReplayOppNames; ReplayOwnNames = ReplayOppNames = null;
+                matchView.Mirror = ReplayMirror; matchView.Live = ReplayLive; ReplayMirror = false; ReplayLive = null;
             }
             if (matchView == null || !matchView.Show(safeRoot, record, player, ownTeamName, settings.attributeCap, onFinished, ownTactic ?? ReplayOwnTactic, oppTactic ?? ReplayOppTactic))
             {
                 if (onFinished != null) onFinished();
             }
         }
+
+        // 실시간 대전 중인 경기 영상
+        public void LiveVotesChanged() { if (matchView != null) matchView.ResolveVotes(); }   // 상대의 투표가 바뀜
+        public float LiveClock { get { return matchView != null ? matchView.Clock : 0f; } }
+        public bool LivePlaying { get { return matchView != null && matchView.LivePlaying; } }  // 킥오프 뒤 경기 중
+        public void LiveAlone(string why) { if (matchView != null) matchView.LiveAlone(why); }  // 상대가 나감
+        public int LiveTick { get { return matchView != null ? matchView.LiveTick : 0; } }
+        public bool LiveHolding { get { return matchView != null && matchView.LiveHolding; } }
+        public int LiveCheckTick { get { return matchView != null ? matchView.LiveCheckTick : 0; } }
+        public int LiveCheckHash { get { return matchView != null ? matchView.LiveCheckHash : 0; } }
+        public void LiveRemote(int tick, int checkTick, int checkHash) { if (matchView != null) matchView.LiveRemote(tick, checkTick, checkHash); }   // 계산 비교 (기록만)
+        public MatchReplayEngine LiveEngine { get { return matchView != null ? matchView.Engine : null; } }
 
         public void SetStatus(string message)
         {

@@ -190,5 +190,17 @@ namespace MyFootballCareer
             PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
             PixelButton("취소", () => CloseDialog(), inner, 76f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
+
+        // 두 갈래 창 (예: 실시간 대전 초대 수락/거절, 기다리는 중/취소). noLabel이 null이면 버튼 하나. 돌려준 값으로 나중에 닫을 수 있음
+        public GameObject ShowChoice(string title, string body, float bodyHeight, string yesLabel, Action onYes, string noLabel, Action onNo)
+        {
+            var inner = BuildDialog(title, body, bodyHeight);
+            if (yesLabel != null) PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
+            if (noLabel != null) PixelButton(noLabel, () => { CloseDialog(); if (onNo != null) onNo(); }, inner, 76f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            return overlay;
+        }
+
+        // ShowChoice로 연 창이 아직 떠 있으면 닫음
+        public void CloseDialogIf(GameObject dialog) { if (dialog != null && overlay == dialog) CloseDialog(); }
     }
 }
