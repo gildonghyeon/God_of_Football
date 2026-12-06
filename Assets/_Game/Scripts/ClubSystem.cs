@@ -16,6 +16,7 @@ namespace MyFootballCareer
         public float rating;            // 은퇴할 때 포지션 평점 (0~100)
         public int seasons, goals, assists, apps, trophies, age, careerNumber;
         public string lastTeam = "";    // 마지막 소속 팀
+        public string uid = "";         // 선수마다 하나뿐인 번호 (선수 키우기 쪽 은퇴 선수와 나만의 팀에 영입한 선수가 같은 사람인지 알아볼 때)
         public List<SeasonSummary> history = new List<SeasonSummary>();   // 시즌별 기록 (오래된 시즌부터)
     }
 
@@ -246,6 +247,7 @@ namespace MyFootballCareer
                 player = new PlayerData { playerName = name, position = Position.Midfielder, trait = Trait.Playmaker, shooting = 1, passing = 1, dribbling = 1, defending = 1, stamina = 1 },
                 myClub = new MyClubData { name = name, kit = Mathf.Clamp(kit, 0, TeamKits.ClubDesignCount - 1), formation = formation, style = style, active = true }
             };
+            EnsureUids(career);
             for (int i = 0; i < FoundLegends && i < career.legends.Count; i++) club.legends.Add(Copy(career.legends[i]));
             // 가장 아래 부에서 가장 약한 팀이 빠지고 그 자리를 넘겨받음
             int bottom = 1; foreach (var t in baseTeams) if (t != null) bottom = Mathf.Max(bottom, t.division);
@@ -267,8 +269,26 @@ namespace MyFootballCareer
             var list = new List<RetiredPlayer>();
             if (career == null || career.legends == null || club == null) return list;
             foreach (var lg in career.legends)
-                if (!club.legends.Exists(x => x.careerNumber == lg.careerNumber)) list.Add(lg);
+                if (!club.legends.Exists(x => SameLegend(x, lg))) list.Add(lg);
             return list;
+        }
+
+        // 나만의 팀의 선수(clubLg)가 선수 키우기 쪽 은퇴 선수(lg)와 같은 사람인지.
+        // 커리어 번호는 선수 키우기를 새로 시작하면 다시 1부터라 겹칠 수 있으므로, 고유 번호(uid)로 봄. 예전 선수는 번호와 이름이 둘 다 같아야 같은 사람
+        public static bool SameLegend(RetiredPlayer clubLg, RetiredPlayer lg)
+        {
+            if (clubLg == null || lg == null) return false;
+            if (!string.IsNullOrEmpty(clubLg.uid) && !string.IsNullOrEmpty(lg.uid)) return clubLg.uid == lg.uid;
+            return clubLg.careerNumber == lg.careerNumber && clubLg.name == lg.name;
+        }
+
+        // 고유 번호가 없는 은퇴 선수에게 붙여 줌 (바뀌었으면 true)
+        public static bool EnsureUids(SaveData s)
+        {
+            if (s == null || s.legends == null) return false;
+            bool changed = false;
+            foreach (var lg in s.legends) if (string.IsNullOrEmpty(lg.uid)) { lg.uid = System.Guid.NewGuid().ToString("N"); changed = true; }
+            return changed;
         }
 
         // 나만의 팀으로 옮길 때 복사 (선수 키우기 쪽 기록은 그대로)
@@ -279,7 +299,7 @@ namespace MyFootballCareer
                 name = lg.name, position = lg.position, trait = lg.trait, hairColor = lg.hairColor, skinTone = lg.skinTone, bootColor = lg.bootColor, kitColor = lg.kitColor,
                 shooting = lg.shooting, passing = lg.passing, dribbling = lg.dribbling, defending = lg.defending, stamina = lg.stamina, goalkeeping = lg.goalkeeping, rating = lg.rating, number = lg.number,
                 seasons = lg.seasons, goals = lg.goals, assists = lg.assists, apps = lg.apps, trophies = lg.trophies, age = lg.age, careerNumber = lg.careerNumber,
-                lastTeam = lg.lastTeam, history = new List<SeasonSummary>(lg.history ?? new List<SeasonSummary>())
+                lastTeam = lg.lastTeam, uid = lg.uid, history = new List<SeasonSummary>(lg.history ?? new List<SeasonSummary>())
             };
         }
 
@@ -545,10 +565,20 @@ namespace MyFootballCareer
         public static bool Sign(SaveData career, SaveData club, MatchSettings clubMs, TeamDefinition[] baseTeams, int careerNumber, int releaseId)
         {
             var lg = career.legends.Find(x => x.careerNumber == careerNumber);
-            if (lg == null || club.legends.Exists(x => x.careerNumber == careerNumber)) return false;
+            if (lg == null || club.legends.Exists(x => SameLegend(x, lg))) return false;
+            EnsureUids(career);
             EnsureClubSquad(club);
             var squad = Squad(club);
-            var newcomer = LegendPlayer(lg);
+            var copy = Copy(lg);
+            // 나만의 팀 안에서 커리어 번호가 겹치면(예전 선수 키우기의 선수) 팀 안에서만 새 번호 (선수단 번호가 커리어 번호로 정해지므로)
+            if (club.legends.Exists(x => x.careerNumber == copy.careerNumber))
+            {
+                int next = 1;
+                foreach (var x in club.legends) if (x.careerNumber < 9000) next = Mathf.Max(next, x.careerNumber + 1);   // 깜짝 선물 번호(9001~)는 피해서
+                while (club.legends.Exists(x => x.careerNumber == next)) next++;
+                copy.careerNumber = next;
+            }
+            var newcomer = LegendPlayer(copy);
             var out_ = squad.players.Find(p => p.id == releaseId);
             if (squad.players.Count >= SquadSize && out_ == null) return false;   // 꽉 찼으면 반드시 한 명을 내보내야 함
             if (out_ != null)
@@ -558,7 +588,7 @@ namespace MyFootballCareer
                 int slot = club.myClub.lineup.IndexOf(out_.id);
                 if (slot >= 0) club.myClub.lineup[slot] = newcomer.id;
             }
-            club.legends.Add(Copy(lg));
+            club.legends.Add(copy);
             squad.players.Add(newcomer);
             FixLineup(club);
             ApplyRoster(club, clubMs, baseTeams);

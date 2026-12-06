@@ -195,6 +195,7 @@ namespace MyFootballCareer
             if (lg == null) return;
             float before = clubMs.FindTeam(ClubSystem.ClubId).strength;
             if (!ClubSystem.Sign(current, club, clubMs, baseTeams, careerNumber, releaseId)) return;
+            saves.TrySave(current, out _);   // 은퇴 선수에게 고유 번호가 붙었을 수 있음
             clubSaves.TrySave(club, out _);
             float after = clubMs.FindTeam(ClubSystem.ClubId).strength;
             string name = club.myClub.name;
