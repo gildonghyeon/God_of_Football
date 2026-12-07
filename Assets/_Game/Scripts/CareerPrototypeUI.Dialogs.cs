@@ -31,6 +31,8 @@ namespace MyFootballCareer
             scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 40f;
             view.gameObject.AddComponent<DialogCenter>().Init(scroll, view, holder);
             var inner = Section(holder, title);
+            var frameShadow = inner.parent.gameObject.AddComponent<Shadow>();   // 창 아래 검은 그림자 (중계 화면 카드처럼)
+            frameShadow.effectColor = PixelTheme.Outline; frameShadow.effectDistance = new Vector2(8, -8);
             var b = TextNode(body, inner, bodyFont); Height(b.gameObject, bodyHeight);
             return inner;
         }
@@ -41,7 +43,16 @@ namespace MyFootballCareer
         public void ShowBestEleven(BestElevenSquadView b)
         {
             if (b == null) return;
-            var inner = BuildDialog("베스트 11", b.title, 30f, 18);
+            // 다른 팀 선수단 창과 같은 모양: 요약 카드 → 포메이션 줄 · 그림 → 선수 표 (두 칸씩, 포지션 배지 · 이름 · 평균 평점)
+            var inner = BuildDialog("베스트 11", "", 0f);
+            var body = NewRect("BestBody", inner);
+            ConfigureStack(body.gameObject, 0, 0, 0, 0, 3);
+            int mine = 0; float sum = 0f;
+            foreach (var p in b.picks) { if (p.mine) mine++; sum += p.avg; }
+            SquadDialog.StatCard(body, font,
+                (string.IsNullOrEmpty(b.title) ? "-" : b.title, "리그 · 시즌", true),
+                (b.picks.Count > 0 ? (sum / b.picks.Count).ToString("0.00") : "-", "평균 평점", false),
+                (mine + "명", "우리 선수", false));
             var layout = TacticSystem.Layout(Formation.F433);
             var queues = new Dictionary<SquadRole, Queue<BestElevenPick>>();
             foreach (SquadRole r in Enum.GetValues(typeof(SquadRole))) queues[r] = new Queue<BestElevenPick>();
@@ -54,34 +65,33 @@ namespace MyFootballCareer
                 sv.starters.Add(new SquadRowView { role = slot.role, name = p != null ? p.name : "-", rating = p != null ? p.avg : 0f, id = p != null ? b.picks.IndexOf(p) : -1 });
             }
             Action<BestElevenPick> open = p => { if (p != null && OnBestElevenPlayer != null) OnBestElevenPlayer(p, () => ShowBestEleven(b)); };
-            SquadDialog.Pitch(inner, font, sv, r => { if (r.id >= 0) open(b.picks[r.id]); }, null, null, true);   // 점을 누르면 세부 능력치
-            foreach (var p in b.picks)   // 명단: 포지션 · 이름 · 팀 · 평균 평점 (출전)
+            var formation = PixelUI.Block(body, 30);
+            PixelUI.Label(formation, font, "4-3-3 · 시즌 평균 평점 순", 20, PixelTheme.Accent, .01f, 0f, .99f, 1f, TextAnchor.MiddleLeft);
+            SquadDialog.Pitch(body, font, sv, r => { if (r.id >= 0) open(b.picks[r.id]); }, null, null, true);   // 점을 누르면 세부 능력치
+            if (b.picks.Count > 0)
             {
-                var row = NewRect("Pick", inner); Height(row.gameObject, 40);
-                var bg = row.gameObject.AddComponent<Image>(); bg.color = p.mine ? new Color(.42f, .33f, .10f, 1f) : new Color(.12f, .16f, .25f, 1f);
-                var rb = row.gameObject.AddComponent<Button>(); rb.targetGraphic = bg;   // 줄을 눌러도 세부 능력치
-                var rc = rb.colors; rc.pressedColor = new Color(.65f, .65f, .65f, 1f); rc.fadeDuration = .06f; rb.colors = rc;
-                var pick = p; rb.onClick.AddListener(() => { SoundFx.Play(Sfx.Click); open(pick); });
-                var t = TextNode("<color=#" + ColorUtility.ToHtmlStringRGB(SquadDialog.RoleColor(p.role)) + ">" + p.role + "</color>  " + p.name + (p.mine ? " ★" : "") + "  <color=#8A93A6>" + p.team + "</color>", row, 17);
-                t.rectTransform.anchorMin = new Vector2(.02f, 0f); t.rectTransform.anchorMax = new Vector2(.76f, 1f); t.rectTransform.offsetMin = t.rectTransform.offsetMax = Vector2.zero;
-                t.alignment = TextAnchor.MiddleLeft; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 17; t.color = p.mine ? Color.white : PixelTheme.Text;
-                var a = TextNode(p.avg.ToString("0.00") + "  (" + p.apps + "경기)", row, 16);
-                a.rectTransform.anchorMin = new Vector2(.74f, 0f); a.rectTransform.anchorMax = new Vector2(.98f, 1f); a.rectTransform.offsetMin = a.rectTransform.offsetMax = Vector2.zero;
-                a.alignment = TextAnchor.MiddleRight; a.color = p.mine ? PixelTheme.Accent : PixelTheme.Text;
+                // 표: 우리 선수는 금색 줄 + ★, 이름 옆에 팀 · 출전 수
+                var rows = new List<SquadRowView>();
+                for (int i = 0; i < b.picks.Count; i++)
+                {
+                    var p = b.picks[i];
+                    rows.Add(new SquadRowView { role = p.role, name = p.name, rating = p.avg, me = p.mine, legend = p.mine, tag = p.team + " · " + p.apps + "경기", id = i });
+                }
+                SquadDialog.Roster(body, font, "베스트 11", rows, r => open(b.picks[r.id]), true, "이름 · 평균 평점");
             }
-            if (b.picks.Count == 0) { var none = TextNode("출전 수가 기준(경기 수의 절반)을 채운 선수가 없습니다.", inner, 17); Height(none.gameObject, 40); none.color = PixelTheme.TextDim; }
+            else { var none = TextNode("출전 수가 기준(경기 수의 절반)을 채운 선수가 없습니다.", body, 17); Height(none.gameObject, 40); none.color = PixelTheme.TextDim; }
             CloseButton("닫기", () => CloseDialog(), inner);
         }
 
         const float CloseHeight = 64f;   // 닫기·뒤로·취소 버튼 높이 (모든 창에서 같게)
         // 닫기·뒤로 버튼: 모든 창에서 같은 높이·색 (선수 키우기 선수단 창의 닫기가 기준)
-        Button CloseButton(string label, Action action, Transform parent) { return PixelButton(label, action, parent, CloseHeight); }
+        Button CloseButton(string label, Action action, Transform parent) { return PixelButton(label, action, parent, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge); }
         void CloseDialog() { if (overlay != null) Destroy(overlay); overlay = null; }
 
         public void ShowPopup(string title, string body, float bodyHeight = 190f, Action onClose = null, int bodyFont = 24)
         {
             var inner = BuildDialog(title, body, bodyHeight, bodyFont);
-            PixelButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);
+            PrimaryButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);
         }
 
         // 카드형 팝업: build가 내용 칸(세로로 쌓임)을 채웁니다. 글자만 늘어놓는 대신 숫자 타일·배지로 보여 줍니다.
@@ -92,7 +102,7 @@ namespace MyFootballCareer
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 8);
             build(body, font);
             if (okLabel == "닫기" || okLabel == "◀ 뒤로") CloseButton(okLabel, () => { CloseDialog(); if (onClose != null) onClose(); }, inner);
-            else PixelButton(okLabel, () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);
+            else PrimaryButton(okLabel, () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);
         }
 
         // 카드형 확인 창: 내용 + 실행 버튼 + 취소
@@ -109,11 +119,15 @@ namespace MyFootballCareer
         // 경기 결과 창: 결과 배지·큰 점수, 골 타임라인, 내 기록 타일, 보상 줄
         public void ShowMatchResult(string title, MatchResultData data, Action onClose)
         {
-            var inner = BuildDialog(title, "", 0f);
+            // 중계 화면식: 제목 태그 없이 맨 위 'FULL TIME' 띠부터 창 끝까지 붙여 그림 (경기 이름은 띠 오른쪽에)
+            var inner = BuildDialog("", "", 0f);
+            var iv = inner.GetComponent<VerticalLayoutGroup>(); iv.padding = new RectOffset(0, 0, 0, 0); iv.spacing = 0;
             var body = NewRect("ResultBody", inner);
-            ConfigureStack(body.gameObject, 0, 0, 0, 0, 4);
-            MatchResultDialog.Build(body, font, data);
-            PixelButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, inner, 76f);   // 다른 창의 확인과 같은 높이
+            ConfigureStack(body.gameObject, 0, 0, 0, 0, 0);
+            MatchResultDialog.Build(body, font, data, data != null && !data.teamMode ? cardPortraitSprite : null);
+            var foot = NewRect("Foot", inner);
+            ConfigureStack(foot.gameObject, 18, 14, 18, 18, 0);
+            PrimaryButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, foot, 76f);   // 다른 창의 확인과 같은 높이
         }
 
         // 선수단 창: 팀 요약 카드, 주전(4-4-2)과 교체 선수 표
@@ -154,7 +168,7 @@ namespace MyFootballCareer
                 var fill = b.transform.GetChild(0);
                 var label = b.GetComponentInChildren<Text>(); label.gameObject.SetActive(false);
                 var rank = TextNode(r.pos.ToString(), fill, 22); rank.alignment = TextAnchor.MiddleCenter;
-                rank.color = r.zone > 0 ? new Color(.45f, .9f, .55f, 1f) : r.zone < 0 ? new Color(1f, .5f, .5f, 1f) : PixelTheme.Text;
+                rank.color = r.zone > 0 ? PixelTheme.Up : r.zone < 0 ? PixelTheme.Down : PixelTheme.Text;
                 Place(rank.rectTransform, 0f, .09f);
                 TeamKits.PreviewImage(fill, TeamKits.Home(id), .10f, .06f, .19f, .94f);
                 var name = TextNode(r.name + (r.me ? "  (내 팀)" : ""), fill, 21); name.color = r.me ? PixelTheme.Accent : PixelTheme.Text;

@@ -18,6 +18,7 @@ namespace MyFootballCareer
         public string passText;              // 예: "16/21"
         public List<string> extras = new List<string>();   // 예: "주급 +2,640", "친선 경기 보상: 노력 포인트 +816"
         public MatchBox box;                 // 경기 영상에서 센 우리 팀 기록과 MVP (영상을 못 보면 없음)
+        public string myName;                // 내 선수 이름 (MVP가 나인지 보고 평점 카드에 이름을 씀)
     }
 
     // 경기 영상에서 센 기록: 우리 팀 기록과 경기 MVP
@@ -32,100 +33,244 @@ namespace MyFootballCareer
     // 경기 결과 창의 내용: 결과 배지와 큰 점수, 골 타임라인(분 표시), 내 기록 타일, 보상 줄.
     public static class MatchResultDialog
     {
-        static readonly Color WinColor = new Color(.30f, .75f, .40f, 1f);
-        static readonly Color LossColor = new Color(.85f, .35f, .35f, 1f);
-        static readonly Color DrawColor = new Color(.55f, .60f, .70f, 1f);
-        static readonly Color OurColor = new Color(.30f, .50f, .90f, 1f);
-        static readonly Color TheirColor = new Color(.80f, .30f, .30f, 1f);
-        static readonly Color Tile = new Color(.13f, .18f, .28f, 1f);
-        static readonly Color RowA = new Color(.12f, .16f, .25f, 1f);
+        static readonly Color WinColor = PixelTheme.Win;
+        static readonly Color LossColor = PixelTheme.Loss;
+        static readonly Color DrawColor = PixelTheme.Draw;
+        static readonly Color OurColor = PixelTheme.Our;
+        static readonly Color TheirColor = PixelTheme.Their;
+        static readonly Color Tile = PixelTheme.Tile;
+        static readonly Color RowA = PixelTheme.RowA;
 
         public static Color OutcomeColor(string outcome) { return outcome == "승리" ? WinColor : outcome == "패배" ? LossColor : DrawColor; }
 
-        // parent(세로로 쌓는 칸) 안에 결과 내용을 만듭니다.
-        public static void Build(Transform parent, Font font, MatchResultData v)
+        // parent(세로로 쌓는 칸) 안에 결과 내용을 만듭니다. me: 내 선수 그림 (없으면 그림 없이)
+        public static void Build(Transform parent, Font font, MatchResultData v, Sprite me = null)
         {
             Color oc = OutcomeColor(v.outcome);
-            // 1) 점수 머리
-            var head = Block(parent, 128);
-            Label(head, font, v.label, 18, PixelTheme.TextDim, 0f, .78f, 1f, 1f, TextAnchor.MiddleCenter);
-            var pill = Img(head, oc, .38f, .56f, .62f, .78f);
-            Label(pill.rectTransform, font, v.outcome, 18, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
-            Fit(Label(head, font, v.own, 22, new Color(.65f, .80f, 1f), 0f, .02f, .32f, .56f, TextAnchor.MiddleRight), 13);
-            Label(head, font, v.gf + " - " + v.ga, 50, oc == DrawColor ? PixelTheme.Text : oc, .33f, 0f, .67f, .58f, TextAnchor.MiddleCenter);
-            Fit(Label(head, font, v.opp, 22, new Color(1f, .70f, .70f), .68f, .02f, 1f, .56f, TextAnchor.MiddleLeft), 13);
+            // 1) 위 띠: 빨간 'FULL TIME' 칸과 경기 이름
+            var band = Block(parent, 56);
+            band.gameObject.AddComponent<Image>().color = RowA;
+            var ft = Img(band, PixelTheme.Live, 0f, 0f, 0f, 1f); ft.rectTransform.offsetMax = new Vector2(190, 0);
+            Label(ft.rectTransform, font, "FULL TIME", 24, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+            var bandText = Fit(Label(band, font, v.label, 20, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleLeft), 12);
+            bandText.rectTransform.offsetMin = new Vector2(208, 0);
+            Line(band, PixelTheme.Outline, 3);
 
-            // 2) 골 타임라인
+            // 2) 점수판: 양끝 팀 색 띠, 팀 이름, 가운데 흰 점수판 (점수 + 결과 배지)
+            var head = Block(parent, 140);
+            head.gameObject.AddComponent<Image>().color = RowA;
+            var ourBar = Img(head, OurColor, 0f, 0f, 0f, 1f); ourBar.rectTransform.offsetMax = new Vector2(14, 0);
+            var theirBar = Img(head, TheirColor, 1f, 0f, 1f, 1f); theirBar.rectTransform.offsetMin = new Vector2(-14, 0);
+            var own = Fit(Label(head, font, v.own, 28, PixelTheme.Text, 0f, 0f, .5f, 1f, TextAnchor.MiddleCenter), 14);
+            own.rectTransform.offsetMin = new Vector2(16, 0); own.rectTransform.offsetMax = new Vector2(-134, 0);   // 점수판(반 폭 120)과 겹치지 않게
+            var opp = Fit(Label(head, font, v.opp, 28, PixelTheme.Text, .5f, 0f, 1f, 1f, TextAnchor.MiddleCenter), 14);
+            opp.rectTransform.offsetMin = new Vector2(134, 0); opp.rectTransform.offsetMax = new Vector2(-16, 0);
+            var plate = PixelUI.Slant(head, PixelTheme.Text, .5f, 0f, .5f, 1f); plate.Parallelogram(22f);   // 비스듬한 흰 점수판
+            plate.rectTransform.offsetMin = new Vector2(-120, 0); plate.rectTransform.offsetMax = new Vector2(120, 0);
+            Label(plate.rectTransform, font, v.gf + " - " + v.ga, 54, PixelTheme.TextDark, 0f, .36f, 1f, 1f, TextAnchor.MiddleCenter).verticalOverflow = VerticalWrapMode.Overflow;
+            var pill = Img(plate.rectTransform, oc, .5f, .1f, .5f, .36f);
+            pill.rectTransform.offsetMin = new Vector2(-48, 0); pill.rectTransform.offsetMax = new Vector2(48, 0);
+            Label(pill.rectTransform, font, v.outcome, 19, oc == DrawColor ? PixelTheme.TextDark : Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+            Line(head, PixelTheme.Outline, 3);
+
+            // 3) 골 타임라인: 우리 골은 왼쪽(노란 분 · 공 · 파란 이름 · 오른쪽 도움/방식), 상대 골은 오른쪽(빨간 이름 · 흐린 공)
+            var list = Block(parent, 0);
+            list.gameObject.AddComponent<Image>().color = RowA;
+            var lv = list.gameObject.AddComponent<VerticalLayoutGroup>();
+            lv.padding = new RectOffset(18, 18, 12, 14); lv.spacing = 4;
+            lv.childControlWidth = true; lv.childControlHeight = true; lv.childForceExpandWidth = true; lv.childForceExpandHeight = false;
+            var lle = list.GetComponent<LayoutElement>(); lle.minHeight = lle.preferredHeight = -1;   // 줄 수만큼 늘어남
             if (v.goals != null && v.goals.Count > 0)
             {
                 var sorted = new List<GoalNote>(v.goals);
                 sorted.Sort((a, b) => a.minute.CompareTo(b.minute));
+                var ball = PixelUI.Icon("ball");
                 foreach (var g in sorted)
                 {
-                    var row = Block(parent, 30);
-                    row.gameObject.AddComponent<Image>().color = RowA;
-                    var badge = Img(row, g.ours ? OurColor : TheirColor, .02f, .1f, .14f, .9f);
-                    Label(badge.rectTransform, font, g.minute + "'", 17, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
-                    Fit(Label(row, font, g.scorer + (string.IsNullOrEmpty(g.how) ? "" : " [" + g.how + "]") + (string.IsNullOrEmpty(g.assist) ? "" : "  (도움 " + g.assist + ")"), 18,
-                        g.ours ? PixelTheme.Text : new Color(1f, .78f, .78f), .17f, 0f, .7f, 1f, TextAnchor.MiddleLeft), 13);
-                    Fit(Label(row, font, g.ours ? v.own : v.opp, 15, PixelTheme.TextDim, .7f, 0f, .98f, 1f, TextAnchor.MiddleRight), 11);
+                    var row = Block(list, 38);
+                    Label(row, font, g.minute + "'", 20, g.ours ? PixelTheme.Accent : PixelTheme.TextDim, 0f, 0f, .12f, 1f, TextAnchor.MiddleLeft);
+                    string note = (string.IsNullOrEmpty(g.how) ? "" : g.how) + (string.IsNullOrEmpty(g.assist) ? "" : (string.IsNullOrEmpty(g.how) ? "" : " · ") + "도움 " + g.assist);
+                    if (g.ours)
+                    {
+                        var bi = Img(row, PixelTheme.Text, .12f, .5f, .12f, .5f); bi.sprite = ball; bi.rectTransform.sizeDelta = new Vector2(24, 24); bi.rectTransform.anchoredPosition = new Vector2(12, 0);
+                        var sc = Fit(Label(row, font, g.scorer, 21, PixelTheme.OurText, .12f, 0f, .6f, 1f, TextAnchor.MiddleLeft), 13); sc.rectTransform.offsetMin = new Vector2(34, 0);
+                        Fit(Label(row, font, note, 18, PixelTheme.TextDim, .6f, 0f, 1f, 1f, TextAnchor.MiddleRight), 11);
+                    }
+                    else
+                    {
+                        Fit(Label(row, font, note, 18, PixelTheme.TextDim, .12f, 0f, .45f, 1f, TextAnchor.MiddleLeft), 11);
+                        var sc = Fit(Label(row, font, g.scorer, 21, PixelTheme.TheirText, .45f, 0f, 1f, 1f, TextAnchor.MiddleRight), 13); sc.rectTransform.offsetMax = new Vector2(-34, 0);
+                        var bi = Img(row, new Color(1f, 1f, 1f, .6f), 1f, .5f, 1f, .5f); bi.sprite = ball; bi.rectTransform.sizeDelta = new Vector2(24, 24); bi.rectTransform.anchoredPosition = new Vector2(-12, 0);
+                    }
                 }
             }
             else
             {
-                var none = Block(parent, 28);
-                Label(none, font, "골 없음", 18, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+                var none = Block(list, 34);
+                Label(none, font, "골 없음", 20, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+            }
+            Line(list, PixelTheme.PanelEdge, 2);
+
+            // 3.5) 경기 MVP: 득점 기록 바로 아래 한 줄 (빨간 사선 MVP 표 · 이름 · 팀과 기록 · 평점)
+            bool myMvp = v.box != null && v.box.mvpOurs && !string.IsNullOrEmpty(v.box.mvpName) && v.box.mvpName == v.myName;
+            if (v.box != null && !string.IsNullOrEmpty(v.box.mvpName))
+            {
+                var mvp = Block(parent, 76);
+                mvp.gameObject.AddComponent<Image>().color = PixelTheme.GoldRow;
+                var tag = PixelUI.Slant(mvp, PixelTheme.Live, 0f, .5f, 0f, .5f); tag.RightCut(10f);
+                tag.rectTransform.sizeDelta = new Vector2(92, 36); tag.rectTransform.anchoredPosition = new Vector2(64, 0);
+                var tt = Label(tag.rectTransform, font, "MVP", 20, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter); tt.rectTransform.offsetMax = new Vector2(-8, 0);
+                var mn = Fit(Label(mvp, font, v.box.mvpName, 22, v.box.mvpOurs ? PixelTheme.Accent : PixelTheme.TheirText, 0f, .45f, .8f, .98f, TextAnchor.MiddleLeft), 13);
+                mn.rectTransform.offsetMin = new Vector2(126, 0);
+                var ml = Fit(Label(mvp, font, v.box.mvpTeam + (string.IsNullOrEmpty(v.box.mvpLine) ? "" : " · " + v.box.mvpLine), 16, PixelTheme.TextDim, 0f, .04f, .8f, .48f, TextAnchor.MiddleLeft), 11);
+                ml.rectTransform.offsetMin = new Vector2(126, 0);
+                var mr = Label(mvp, font, v.box.mvpRating.ToString("0.0"), 32, PixelTheme.Accent, .8f, 0f, 1f, 1f, TextAnchor.MiddleRight);
+                mr.rectTransform.offsetMax = new Vector2(-18, 0);
+                Line(mvp, PixelTheme.PanelEdge, 2);
             }
 
-            // 2.5) 경기 MVP와 우리 팀 기록
+            // 4) 내 기록: 왼쪽 금색 평점 카드 (내 선수 그림, MVP면 빨간 MVP 표), 오른쪽 기록 칸 (두 칸씩)
+            if (!v.teamMode)
+            {
+                var mine = Block(parent, 0);
+                var mle = mine.GetComponent<LayoutElement>(); mle.minHeight = mle.preferredHeight = -1;
+                mine.gameObject.AddComponent<Image>().color = RowA;
+                var mh = mine.gameObject.AddComponent<HorizontalLayoutGroup>();
+                mh.padding = new RectOffset(18, 18, 18, 18); mh.spacing = 16;
+                mh.childControlWidth = true; mh.childControlHeight = true; mh.childForceExpandWidth = false; mh.childForceExpandHeight = true;
+                RatingCard(mine, font, v, me, myMvp);
+                var grid = NewRect("MyStats", mine);
+                grid.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+                var gv = grid.gameObject.AddComponent<VerticalLayoutGroup>();
+                gv.spacing = 10; gv.childControlWidth = true; gv.childControlHeight = true; gv.childForceExpandWidth = true; gv.childForceExpandHeight = true;
+                if (v.bench)
+                {
+                    var b = Block(grid, 0);
+                    b.gameObject.AddComponent<Image>().color = Tile;
+                    Label(b, font, "벤치 대기\n(출전하지 못함)", 22, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+                }
+                else if (v.keeper)   // 골키퍼: 골·도움 대신 선방·선방률·클린시트
+                {
+                    Pair(grid, font, ("선방", v.defense.ToString(), v.defense > 0), ("선방률", SeasonSystem.SaveRateText(v.defense, v.ga), false));
+                    Pair(grid, font, ("클린시트", v.ga == 0 ? "O" : "-", v.ga == 0), ("실점", v.ga.ToString(), false));
+                    Pair(grid, font, ("패스", v.passText, false), (null, null, false));
+                }
+                else
+                {
+                    Pair(grid, font, ("골", v.myGoals.ToString(), v.myGoals > 0), ("도움", v.myAssists.ToString(), v.myAssists > 0));
+                    Pair(grid, font, ("유효/슈팅", v.shotsOn + "/" + v.shots, false), ("패스", v.passText, false));
+                    Pair(grid, font, ("수비", v.defense.ToString(), false), (null, null, false));
+                }
+                Line(mine, PixelTheme.PanelEdge, 2);
+            }
+
+            RectTransform pad = null;   // 팀 기록 · 보상을 담는 여백 칸 (처음 쓸 때 만듦)
+            // 5) 우리 팀 기록
             if (v.box != null)
             {
-                Block(parent, 6);
-                if (!string.IsNullOrEmpty(v.box.mvpName))
-                {
-                    var mvp = Block(parent, 62);
-                    mvp.gameObject.AddComponent<Image>().color = new Color(.22f, .19f, .10f, 1f);
-                    var tag = Img(mvp, PixelTheme.Accent, .02f, .18f, .17f, .82f);
-                    Label(tag.rectTransform, font, "MVP", 20, new Color(.1f, .1f, .12f), 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
-                    Fit(Label(mvp, font, v.box.mvpName, 22, v.box.mvpOurs ? PixelTheme.Accent : new Color(1f, .78f, .78f), .20f, .45f, .78f, .98f, TextAnchor.MiddleLeft), 13);
-                    Fit(Label(mvp, font, v.box.mvpTeam + (string.IsNullOrEmpty(v.box.mvpLine) ? "" : " · " + v.box.mvpLine), 15, PixelTheme.TextDim, .20f, .04f, .78f, .48f, TextAnchor.MiddleLeft), 11);
-                    Label(mvp, font, v.box.mvpRating.ToString("0.0"), 30, PixelTheme.Accent, .78f, 0f, .97f, 1f, TextAnchor.MiddleRight);
-                }
                 if (v.box.statNames != null)
                 {
-                    var cap = Block(parent, 26);
-                    Label(cap, font, v.own + " 경기 기록", 16, PixelTheme.TextDim, .02f, 0f, 1f, 1f, TextAnchor.MiddleLeft);
+                    var cap = Block(Pad(parent, ref pad), 34);
+                    var ct = Label(cap, font, v.own + " 경기 기록", 18, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleLeft);
+                    ct.rectTransform.offsetMin = new Vector2(4, 0);
                     var items = new (string, string, bool)[v.box.statNames.Length];
                     for (int i = 0; i < items.Length; i++) items[i] = (v.box.statNames[i], v.box.statValues[i], false);
-                    Tiles(parent, font, items);
+                    Tiles(pad, font, items);
                 }
             }
 
-            // 3) 내 기록 타일
-            Block(parent, 6);   // 간격
-            if (v.teamMode) { }   // 나만의 팀 모드: 개인 기록 없음
-            else if (v.bench)
+            // 6) 보상 칩: 돈은 노란 네모, 노력 포인트는 초록 네모. 짧으면 한 줄에 나란히, 길면 한 줄에 하나씩
+            if (v.extras != null && v.extras.Count > 0)
             {
-                var b = Block(parent, 56);
-                b.gameObject.AddComponent<Image>().color = Tile;
-                Label(b, font, "벤치 대기 (출전하지 못함)", 20, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
-            }
-            else
-            {
-                if (v.keeper)   // 골키퍼: 골·도움 대신 선방률·클린시트
-                    Tiles(parent, font, new[] { ("평점", v.rating.ToString("0.0"), true), ("선방률", SeasonSystem.SaveRateText(v.defense, v.ga), false), ("클린시트", v.ga == 0 ? "O" : "-", v.ga == 0) });
-                else Tiles(parent, font, new[] { ("평점", v.rating.ToString("0.0"), true), ("골", v.myGoals.ToString(), v.myGoals > 0), ("도움", v.myAssists.ToString(), v.myAssists > 0) });
-                if (v.keeper) Tiles(parent, font, new[] { ("선방", v.defense.ToString(), v.defense > 0), ("패스", v.passText, false), ("실점", v.ga.ToString(), false) });
-                else Tiles(parent, font, new[] { ("유효슈팅", v.shotsOn + "/" + v.shots, false), ("패스", v.passText, false), ("수비", v.defense.ToString(), false) });
-            }
-
-            // 4) 보상 줄
-            if (v.extras != null)
+                var rp = Pad(parent, ref pad);
+                bool wide = v.extras.Count > 3;
+                foreach (var e in v.extras) if (e.Length > 14) wide = true;
+                Transform host = rp;
+                if (!wide)
+                {
+                    var row = Block(rp, 52);
+                    var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+                    h.spacing = 10; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
+                    host = row;
+                }
                 foreach (var e in v.extras)
                 {
-                    var line = Block(parent, 28);
-                    Label(line, font, e, 19, PixelTheme.Accent, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+                    var chip = PixelUI.Frame(wide ? Block(rp, 52) : NewRect("Reward", host), "Chip", Tile);
+                    PixelUI.Stretch((RectTransform)chip.parent);
+                    chip.parent.GetComponent<Image>().color = PixelTheme.PanelEdge;
+                    chip.offsetMin = new Vector2(2, 2); chip.offsetMax = new Vector2(-2, -2);
+                    bool money = e.Contains("주급") || e.Contains("돈") || e.Contains("상금");
+                    bool effort = e.Contains("노력");
+                    Color c = money ? PixelTheme.Accent : effort ? PixelTheme.Up : PixelTheme.Text;
+                    var sq = Img(chip, c, 0f, .5f, 0f, .5f); sq.rectTransform.sizeDelta = new Vector2(16, 16); sq.rectTransform.anchoredPosition = new Vector2(20, 0);
+                    sq.gameObject.AddComponent<Outline>().effectColor = PixelTheme.Outline;
+                    var t = Fit(Label(chip, font, e, 20, c, 0f, 0f, 1f, 1f, TextAnchor.MiddleLeft), 12);
+                    t.rectTransform.offsetMin = new Vector2(38, 0); t.rectTransform.offsetMax = new Vector2(-8, 0);
                 }
+            }
+        }
+
+        // 금색 평점 카드: (MVP면 빨간 표) · 내 선수 그림 · 큰 평점 · '평점'
+        static void RatingCard(Transform parent, Font font, MatchResultData v, Sprite me, bool mvp)
+        {
+            var outer = NewRect("RatingCard", parent);
+            var le = outer.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 200; le.minHeight = 264;
+            outer.gameObject.AddComponent<Image>().color = PixelTheme.CardDark;
+            var gold = Img(outer, PixelTheme.CardGold, 0f, 0f, 1f, 1f); gold.rectTransform.offsetMin = new Vector2(5, 5); gold.rectTransform.offsetMax = new Vector2(-5, -5);
+            var mid = Img(gold.rectTransform, PixelTheme.CardMid, 0f, 0f, 1f, 1f); mid.rectTransform.offsetMin = new Vector2(4, 4); mid.rectTransform.offsetMax = new Vector2(-4, -4);
+            var body = Img(mid.rectTransform, PixelTheme.CardLight, 0f, 0f, 1f, 1f); body.rectTransform.offsetMin = new Vector2(4, 4); body.rectTransform.offsetMax = new Vector2(-4, -4);
+            var st = Img(body.rectTransform, Color.white, 0f, 0f, 1f, 1f); st.sprite = PixelUI.Stripes(); st.type = Image.Type.Tiled;
+            var r = body.rectTransform;
+            if (mvp)
+            {
+                var tag = Img(r, PixelTheme.Live, .5f, 1f, .5f, 1f); tag.rectTransform.sizeDelta = new Vector2(84, 30); tag.rectTransform.anchoredPosition = new Vector2(0, -24);
+                Label(tag.rectTransform, font, "MVP", 19, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+            }
+            if (me != null)
+            {
+                var pic = Img(r, Color.white, .5f, 1f, .5f, 1f); pic.sprite = me; pic.preserveAspect = true;
+                pic.rectTransform.sizeDelta = new Vector2(112, 132); pic.rectTransform.anchoredPosition = new Vector2(0, mvp ? -108 : -84);
+            }
+            string rating = v.bench ? "-" : v.rating.ToString("0.0");
+            Label(r, font, rating, 44, PixelTheme.CardDark, 0f, .16f, 1f, .38f, TextAnchor.MiddleCenter).verticalOverflow = VerticalWrapMode.Overflow;
+            Fit(Label(r, font, (string.IsNullOrEmpty(v.myName) ? "내" : v.myName) + " 평점", 18, PixelTheme.CardDark, .04f, .02f, .96f, .17f, TextAnchor.MiddleCenter), 11);
+        }
+
+        // 기록 칸 두 개 (오른쪽이 비면 빈 자리)
+        static void Pair(Transform parent, Font font, (string label, string value, bool hot) a, (string label, string value, bool hot) b)
+        {
+            var row = NewRect("Pair", parent);
+            var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 10; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
+            StatTile(row, font, a); StatTile(row, font, b);
+        }
+
+        static void StatTile(Transform parent, Font font, (string label, string value, bool hot) it)
+        {
+            if (it.label == null) { NewRect("Empty", parent); return; }
+            var tile = PixelUI.Frame(parent, "Tile", Tile);
+            tile.parent.GetComponent<Image>().color = PixelTheme.PanelEdge;
+            tile.offsetMin = new Vector2(2, 2); tile.offsetMax = new Vector2(-2, -2);
+            var l = Label(tile, font, it.label, 17, PixelTheme.TextDim, 0f, .55f, 1f, 1f, TextAnchor.MiddleLeft); l.rectTransform.offsetMin = new Vector2(14, 0);
+            var val = Fit(Label(tile, font, it.value, 30, it.hot ? PixelTheme.Accent : PixelTheme.Text, 0f, 0f, 1f, .6f, TextAnchor.MiddleLeft), 16); val.rectTransform.offsetMin = new Vector2(14, 0);
+        }
+
+        // 양옆 여백이 있는 세로 칸 (한 번 만들면 계속 그 칸을 씀)
+        static RectTransform Pad(Transform parent, ref RectTransform pad)
+        {
+            if (pad != null) return pad;
+            pad = NewRect("Pad", parent);
+            var v = pad.gameObject.AddComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset(18, 18, 12, 4); v.spacing = 8;
+            v.childControlWidth = true; v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            return pad;
+        }
+
+        // 칸 아래쪽에 가는 선 (레이아웃에 끼지 않음)
+        static void Line(Transform parent, Color c, float thick)
+        {
+            var line = Img(parent, c, 0f, 0f, 1f, 0f); line.rectTransform.offsetMax = new Vector2(0, thick);
+            line.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
         }
 
         static void Tiles(Transform parent, Font font, (string label, string value, bool hot)[] items)
@@ -136,51 +281,18 @@ namespace MyFootballCareer
             foreach (var it in items)
             {
                 var tile = NewRect("Tile", row);
-                tile.gameObject.AddComponent<Image>().color = it.hot ? new Color(.42f, .33f, .10f, 1f) : Tile;
+                tile.gameObject.AddComponent<Image>().color = it.hot ? PixelTheme.MeRow : Tile;
                 Fit(Label(tile, font, it.value, 26, it.hot ? PixelTheme.Accent : PixelTheme.Text, .03f, .36f, .97f, 1f, TextAnchor.MiddleCenter), 16);   // 칸이 여섯 개여도 넘치지 않게
                 Label(tile, font, it.label, 15, PixelTheme.TextDim, 0f, 0f, 1f, .38f, TextAnchor.MiddleCenter);
             }
         }
 
-        // ---------- 공통 ----------
-        // 칸보다 긴 글자는 칸에 맞게 작아지게 (팀 이름 등)
-        internal static Text Fit(Text t, int min)
-        {
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = min; t.resizeTextMaxSize = t.fontSize;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
-            return t;
-        }
-
-        internal static RectTransform NewRect(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return go.GetComponent<RectTransform>();
-        }
-
-        internal static RectTransform Block(Transform parent, float height)
-        {
-            var r = NewRect("Block", parent);
-            var le = r.gameObject.AddComponent<LayoutElement>(); le.minHeight = height; le.preferredHeight = height;
-            return r;
-        }
-
-        internal static Image Img(Transform parent, Color c, float x0, float y0, float x1, float y1)
-        {
-            var r = NewRect("Image", parent);
-            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
-            var img = r.gameObject.AddComponent<Image>(); img.color = c; img.raycastTarget = false;
-            return img;
-        }
-
+        // ---------- 공통 (PixelUI의 공용 도우미를 씀) ----------
+        internal static RectTransform NewRect(string name, Transform parent) { return PixelUI.NewRect(name, parent); }
+        internal static RectTransform Block(Transform parent, float height) { return PixelUI.Block(parent, height); }
+        internal static Image Img(Transform parent, Color c, float x0, float y0, float x1, float y1) { return PixelUI.Img(parent, c, x0, y0, x1, y1); }
         internal static Text Label(Transform parent, Font font, string value, int size, Color color, float x0, float y0, float x1, float y1, TextAnchor align)
-        {
-            var r = NewRect("Text", parent);
-            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
-            var t = r.gameObject.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.text = value ?? ""; t.color = color; t.alignment = align; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            return t;
-        }
+        { return PixelUI.Label(parent, font, value, size, color, x0, y0, x1, y1, align); }
+        internal static Text Fit(Text t, int min) { return PixelUI.Fit(t, min); }
     }
 }

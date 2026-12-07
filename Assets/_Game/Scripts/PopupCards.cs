@@ -34,15 +34,15 @@ namespace MyFootballCareer
     // 글자만 늘어놓던 팝업을 카드 모양으로 보여 줍니다: 큰 숫자 머리, 배지, 숫자 타일, 줄 목록.
     public static class PopupCards
     {
-        static readonly Color Tile = new Color(.13f, .18f, .28f, 1f);
-        static readonly Color RowColor = new Color(.12f, .16f, .25f, 1f);
-        static readonly Color GoldFill = new Color(.42f, .33f, .10f, 1f);
-        static readonly Color GoldRow = new Color(.24f, .20f, .09f, 1f);
-        static readonly Color UpFill = new Color(.16f, .40f, .24f, 1f);
-        static readonly Color UpText = new Color(.55f, .95f, .65f, 1f);
-        static readonly Color DownFill = new Color(.45f, .16f, .16f, 1f);
-        static readonly Color DownText = new Color(1f, .62f, .62f, 1f);
-        static readonly Color Dark = new Color(.12f, .09f, .02f, 1f);
+        static readonly Color Tile = PixelTheme.Tile;
+        static readonly Color RowColor = PixelTheme.RowA;
+        static readonly Color GoldFill = PixelTheme.MeRow;
+        static readonly Color GoldRow = PixelTheme.GoldRow;
+        static readonly Color UpFill = PixelTheme.UpFill;
+        static readonly Color UpText = PixelTheme.Up;
+        static readonly Color DownFill = PixelTheme.DownFill;
+        static readonly Color DownText = PixelTheme.Down;
+        static readonly Color Dark = PixelTheme.CardDark;
 
         // ---------- 화면별 내용 ----------
         public static void SeasonEnd(Transform p, Font f, SeasonEndData d)
@@ -82,12 +82,12 @@ namespace MyFootballCareer
                 var box = Box(p, Tile, 76);
                 if (d.score >= 0)
                 {
-                    MatchResultDialog.Label(box, f, "시즌 등급", 15, PixelTheme.TextDim, .02f, .66f, .28f, .96f, TextAnchor.MiddleCenter);
-                    MatchResultDialog.Label(box, f, d.grade, 40, PixelTheme.Accent, .02f, .02f, .28f, .70f, TextAnchor.MiddleCenter);
-                    MatchResultDialog.Label(box, f, "시즌 점수 " + d.score + " / 100", 17, PixelTheme.TextDim, .31f, .52f, .98f, .94f, TextAnchor.MiddleLeft);
+                    PixelUI.Label(box, f, "시즌 등급", 15, PixelTheme.TextDim, .02f, .66f, .28f, .96f, TextAnchor.MiddleCenter);
+                    PixelUI.Label(box, f, d.grade, 40, PixelTheme.Accent, .02f, .02f, .28f, .70f, TextAnchor.MiddleCenter);
+                    PixelUI.Label(box, f, "시즌 점수 " + d.score + " / 100", 17, PixelTheme.TextDim, .31f, .52f, .98f, .94f, TextAnchor.MiddleLeft);
                 }
                 bool any = d.offers > 0;
-                MatchResultDialog.Fit(MatchResultDialog.Label(box, f, any ? "이적 제안 " + d.offers + "건 · 커리어 탭에서 확인" : "이적 제안 없음 · 다음 시즌에 더 활약해 보세요",
+                PixelUI.Fit(PixelUI.Label(box, f, any ? "이적 제안 " + d.offers + "건 · 커리어 탭에서 확인" : "이적 제안 없음 · 다음 시즌에 더 활약해 보세요",
                     18, any ? PixelTheme.Accent : PixelTheme.TextDim, d.score >= 0 ? .31f : .03f, .06f, .98f, d.score >= 0 ? .52f : .94f,
                     d.score >= 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter), 12);
             }
@@ -102,9 +102,9 @@ namespace MyFootballCareer
             {
                 Caption(p, f, "이적");
                 var row = Box(p, Tile, 64);
-                MatchResultDialog.Fit(MatchResultDialog.Label(row, f, d.fromTeam, 20, PixelTheme.TextDim, .03f, 0f, .42f, 1f, TextAnchor.MiddleCenter), 12);
-                MatchResultDialog.Label(row, f, "→", 28, PixelTheme.Accent, .42f, 0f, .58f, 1f, TextAnchor.MiddleCenter);
-                MatchResultDialog.Fit(MatchResultDialog.Label(row, f, d.toTeam, 22, PixelTheme.Accent, .58f, 0f, .97f, 1f, TextAnchor.MiddleCenter), 12);
+                PixelUI.Fit(PixelUI.Label(row, f, d.fromTeam, 20, PixelTheme.TextDim, .03f, 0f, .42f, 1f, TextAnchor.MiddleCenter), 12);
+                PixelUI.Label(row, f, "→", 28, PixelTheme.Accent, .42f, 0f, .58f, 1f, TextAnchor.MiddleCenter);
+                PixelUI.Fit(PixelUI.Label(row, f, d.toTeam, 22, PixelTheme.Accent, .58f, 0f, .97f, 1f, TextAnchor.MiddleCenter), 12);
             }
             if (d.newWage > 0)
             {
@@ -142,23 +142,23 @@ namespace MyFootballCareer
             }
             Caption(p, f, "시즌 기록");
             if (v.history.Count == 0) { Note(p, f, "끝낸 시즌이 없습니다", PixelTheme.TextDim); return; }
-            var head = MatchResultDialog.Block(p, 24);
-            MatchResultDialog.Label(head, f, "시즌", 14, PixelTheme.TextDim, .01f, 0f, .11f, 1f, TextAnchor.MiddleCenter);
-            MatchResultDialog.Label(head, f, "순위", 14, PixelTheme.TextDim, .11f, 0f, .29f, 1f, TextAnchor.MiddleCenter);
-            MatchResultDialog.Label(head, f, "팀", 14, PixelTheme.TextDim, .30f, 0f, .64f, 1f, TextAnchor.MiddleLeft);
-            MatchResultDialog.Label(head, f, v.keeper ? "선방률 · CS" : "골 · 도움", 14, PixelTheme.TextDim, .64f, 0f, .84f, 1f, TextAnchor.MiddleCenter);
-            MatchResultDialog.Label(head, f, "평점", 14, PixelTheme.TextDim, .84f, 0f, .99f, 1f, TextAnchor.MiddleCenter);
+            var head = PixelUI.Block(p, 24);
+            PixelUI.Label(head, f, "시즌", 14, PixelTheme.TextDim, .01f, 0f, .11f, 1f, TextAnchor.MiddleCenter);
+            PixelUI.Label(head, f, "순위", 14, PixelTheme.TextDim, .11f, 0f, .29f, 1f, TextAnchor.MiddleCenter);
+            PixelUI.Label(head, f, "팀", 14, PixelTheme.TextDim, .30f, 0f, .64f, 1f, TextAnchor.MiddleLeft);
+            PixelUI.Label(head, f, v.keeper ? "선방률 · CS" : "골 · 도움", 14, PixelTheme.TextDim, .64f, 0f, .84f, 1f, TextAnchor.MiddleCenter);
+            PixelUI.Label(head, f, "평점", 14, PixelTheme.TextDim, .84f, 0f, .99f, 1f, TextAnchor.MiddleCenter);
             for (int i = 0; i < v.history.Count; i++)
             {
                 var h = v.history[i];
                 bool champ = h.finalPosition == 1;
                 var r = Box(p, champ ? GoldRow : RowColor, 34);
-                MatchResultDialog.Label(r, f, (i + 1).ToString(), 17, PixelTheme.Text, .01f, 0f, .11f, 1f, TextAnchor.MiddleCenter);
+                PixelUI.Label(r, f, (i + 1).ToString(), 17, PixelTheme.Text, .01f, 0f, .11f, 1f, TextAnchor.MiddleCenter);
                 string pos = (h.division > 0 ? h.division + "부 " : "") + (h.finalPosition > 0 ? h.finalPosition + "위" : "-");
-                MatchResultDialog.Fit(MatchResultDialog.Label(r, f, pos, 16, champ ? PixelTheme.Accent : PixelTheme.Text, .11f, 0f, .29f, 1f, TextAnchor.MiddleCenter), 10);
-                MatchResultDialog.Fit(MatchResultDialog.Label(r, f, h.teamName, 15, PixelTheme.TextDim, .30f, 0f, .64f, 1f, TextAnchor.MiddleLeft), 10);
-                MatchResultDialog.Label(r, f, h.keeper ? KeeperLine(h) : h.playerGoals + " · " + h.playerAssists, 16, (h.keeper ? h.cleanSheets : h.playerGoals + h.playerAssists) > 0 ? PixelTheme.Accent : PixelTheme.Text, .64f, 0f, .84f, 1f, TextAnchor.MiddleCenter);
-                MatchResultDialog.Label(r, f, h.appearances > 0 ? h.averageRating.ToString("0.0") : "-", 16, h.averageRating >= 7f ? UpText : PixelTheme.Text, .84f, 0f, .99f, 1f, TextAnchor.MiddleCenter);
+                PixelUI.Fit(PixelUI.Label(r, f, pos, 16, champ ? PixelTheme.Accent : PixelTheme.Text, .11f, 0f, .29f, 1f, TextAnchor.MiddleCenter), 10);
+                PixelUI.Fit(PixelUI.Label(r, f, h.teamName, 15, PixelTheme.TextDim, .30f, 0f, .64f, 1f, TextAnchor.MiddleLeft), 10);
+                PixelUI.Label(r, f, h.keeper ? KeeperLine(h) : h.playerGoals + " · " + h.playerAssists, 16, (h.keeper ? h.cleanSheets : h.playerGoals + h.playerAssists) > 0 ? PixelTheme.Accent : PixelTheme.Text, .64f, 0f, .84f, 1f, TextAnchor.MiddleCenter);
+                PixelUI.Label(r, f, h.appearances > 0 ? h.averageRating.ToString("0.0") : "-", 16, h.averageRating >= 7f ? UpText : PixelTheme.Text, .84f, 0f, .99f, 1f, TextAnchor.MiddleCenter);
             }
         }
 
@@ -242,14 +242,14 @@ namespace MyFootballCareer
             var sprite = LookSprite(v.hair, v.skin, v.kit, v.boots, b.gameObject, v.keeper);
             if (sprite != null)
             {
-                var img = MatchResultDialog.Img(b, Color.white, .02f, .03f, .36f, .97f);
+                var img = PixelUI.Img(b, Color.white, .02f, .03f, .36f, .97f);
                 img.sprite = sprite; img.preserveAspect = true;
             }
             float x0 = sprite != null ? .38f : .03f;
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, top, 16, PixelTheme.TextDim, x0, .78f, .97f, .96f, TextAnchor.MiddleLeft), 11);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, v.name, 40, PixelTheme.Accent, x0, .44f, .97f, .78f, TextAnchor.MiddleLeft), 20);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, v.position + " · " + v.trait, 20, PixelTheme.Text, x0, .25f, .97f, .44f, TextAnchor.MiddleLeft), 12);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, "평점 " + Mathf.RoundToInt(v.rating) + " · 커리어 " + v.careerNumber, 17, PixelTheme.TextDim, x0, .05f, .97f, .25f, TextAnchor.MiddleLeft), 11);
+            PixelUI.Fit(PixelUI.Label(b, f, top, 16, PixelTheme.TextDim, x0, .78f, .97f, .96f, TextAnchor.MiddleLeft), 11);
+            PixelUI.Fit(PixelUI.Label(b, f, v.name, 40, PixelTheme.Accent, x0, .44f, .97f, .78f, TextAnchor.MiddleLeft), 20);
+            PixelUI.Fit(PixelUI.Label(b, f, v.position + " · " + v.trait, 20, PixelTheme.Text, x0, .25f, .97f, .44f, TextAnchor.MiddleLeft), 12);
+            PixelUI.Fit(PixelUI.Label(b, f, "평점 " + Mathf.RoundToInt(v.rating) + " · 커리어 " + v.careerNumber, 17, PixelTheme.TextDim, x0, .05f, .97f, .25f, TextAnchor.MiddleLeft), 11);
         }
 
         // 정면 대기 그림에 외형을 입힌 그림. 그림은 owner가 사라질 때 같이 지웁니다.
@@ -292,11 +292,11 @@ namespace MyFootballCareer
         public static void ComparePlayers(Transform p, Font f, SquadRowView a, SquadRowView b)
         {
             var head = Box(p, Tile, 70);
-            MatchResultDialog.Fit(MatchResultDialog.Label(head, f, a.name + (a.legend ? " ★" : ""), 22, PixelTheme.Accent, .02f, .45f, .46f, .98f, TextAnchor.MiddleLeft), 12);
-            MatchResultDialog.Fit(MatchResultDialog.Label(head, f, Ko.RoleTag(a.role) + "  능력 " + Mathf.RoundToInt(a.rating), 16, PixelTheme.Text, .02f, .04f, .46f, .45f, TextAnchor.MiddleLeft), 11);
-            MatchResultDialog.Label(head, f, "VS", 20, PixelTheme.TextDim, .44f, 0f, .56f, 1f, TextAnchor.MiddleCenter);
-            MatchResultDialog.Fit(MatchResultDialog.Label(head, f, b.name + (b.legend ? " ★" : ""), 22, new Color(.55f, .8f, 1f, 1f), .54f, .45f, .98f, .98f, TextAnchor.MiddleRight), 12);
-            MatchResultDialog.Fit(MatchResultDialog.Label(head, f, "능력 " + Mathf.RoundToInt(b.rating) + "  " + Ko.RoleTag(b.role), 16, PixelTheme.Text, .54f, .04f, .98f, .45f, TextAnchor.MiddleRight), 11);
+            PixelUI.Fit(PixelUI.Label(head, f, a.name + (a.legend ? " ★" : ""), 22, PixelTheme.Accent, .02f, .45f, .46f, .98f, TextAnchor.MiddleLeft), 12);
+            PixelUI.Fit(PixelUI.Label(head, f, Ko.RoleTag(a.role) + "  능력 " + Mathf.RoundToInt(a.rating), 16, PixelTheme.Text, .02f, .04f, .46f, .45f, TextAnchor.MiddleLeft), 11);
+            PixelUI.Label(head, f, "VS", 20, PixelTheme.TextDim, .44f, 0f, .56f, 1f, TextAnchor.MiddleCenter);
+            PixelUI.Fit(PixelUI.Label(head, f, b.name + (b.legend ? " ★" : ""), 22, PixelTheme.OurText, .54f, .45f, .98f, .98f, TextAnchor.MiddleRight), 12);
+            PixelUI.Fit(PixelUI.Label(head, f, "능력 " + Mathf.RoundToInt(b.rating) + "  " + Ko.RoleTag(b.role), 16, PixelTheme.Text, .54f, .04f, .98f, .45f, TextAnchor.MiddleRight), 11);
             Caption(p, f, "능력치");
             bool keeper = a.role == SquadRole.GK || b.role == SquadRole.GK;
             for (int k = 0; k < 6; k++)   // GK 능력까지
@@ -314,27 +314,27 @@ namespace MyFootballCareer
         static void CompareRow(Transform p, Font f, string label, float va, float vb, bool bars = true)
         {
             var r = Box(p, RowColor, 34);
-            Color win = new Color(.95f, .78f, .25f, 1f), lose = PixelTheme.TextDim;
+            Color win = PixelTheme.Accent, lose = PixelTheme.TextDim;
             Color ca = va > vb ? win : va < vb ? lose : PixelTheme.Text, cb = vb > va ? win : vb < va ? lose : PixelTheme.Text;
-            MatchResultDialog.Label(r, f, Mathf.RoundToInt(va).ToString(), 19, ca, .01f, 0f, .12f, 1f, TextAnchor.MiddleLeft);
-            MatchResultDialog.Fit(MatchResultDialog.Label(r, f, label, 16, PixelTheme.Text, .38f, 0f, .62f, 1f, TextAnchor.MiddleCenter), 10);
-            MatchResultDialog.Label(r, f, Mathf.RoundToInt(vb).ToString(), 19, cb, .88f, 0f, .99f, 1f, TextAnchor.MiddleRight);
+            PixelUI.Label(r, f, Mathf.RoundToInt(va).ToString(), 19, ca, .01f, 0f, .12f, 1f, TextAnchor.MiddleLeft);
+            PixelUI.Fit(PixelUI.Label(r, f, label, 16, PixelTheme.Text, .38f, 0f, .62f, 1f, TextAnchor.MiddleCenter), 10);
+            PixelUI.Label(r, f, Mathf.RoundToInt(vb).ToString(), 19, cb, .88f, 0f, .99f, 1f, TextAnchor.MiddleRight);
             if (!bars) return;
-            MatchResultDialog.Img(r, new Color(.04f, .06f, .10f, 1f), .13f, .34f, .37f, .66f);
-            MatchResultDialog.Img(r, ca, .37f - .24f * Mathf.Clamp01(va / 100f), .34f, .37f, .66f);
-            MatchResultDialog.Img(r, new Color(.04f, .06f, .10f, 1f), .63f, .34f, .87f, .66f);
-            MatchResultDialog.Img(r, cb, .63f, .34f, .63f + .24f * Mathf.Clamp01(vb / 100f), .66f);
+            PixelUI.Img(r, PixelTheme.BarBack, .13f, .34f, .37f, .66f);
+            PixelUI.Img(r, ca, .37f - .24f * Mathf.Clamp01(va / 100f), .34f, .37f, .66f);
+            PixelUI.Img(r, PixelTheme.BarBack, .63f, .34f, .87f, .66f);
+            PixelUI.Img(r, cb, .63f, .34f, .63f + .24f * Mathf.Clamp01(vb / 100f), .66f);
         }
 
         // 능력치 한 줄: 이름, 막대, 숫자
         static void Bar(Transform p, Font f, string label, float value)
         {
             var b = Box(p, RowColor, 34);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, label, 17, PixelTheme.Text, .03f, 0f, .26f, 1f, TextAnchor.MiddleLeft), 11);
-            MatchResultDialog.Img(b, new Color(.04f, .06f, .10f, 1f), .28f, .32f, .86f, .68f);
-            Color c = value >= 80f ? new Color(.95f, .78f, .25f, 1f) : value >= 60f ? new Color(.45f, .85f, .55f, 1f) : value >= 40f ? new Color(.45f, .65f, .95f, 1f) : new Color(.6f, .6f, .65f, 1f);
-            MatchResultDialog.Img(b, c, .28f, .32f, .28f + .58f * Mathf.Clamp01(value / 100f), .68f);
-            MatchResultDialog.Label(b, f, Mathf.RoundToInt(value).ToString(), 19, c, .87f, 0f, .98f, 1f, TextAnchor.MiddleRight);
+            PixelUI.Fit(PixelUI.Label(b, f, label, 17, PixelTheme.Text, .03f, 0f, .26f, 1f, TextAnchor.MiddleLeft), 11);
+            PixelUI.Img(b, PixelTheme.BarBack, .28f, .32f, .86f, .68f);
+            Color c = value >= 80f ? PixelTheme.Accent : value >= 60f ? PixelTheme.Up : value >= 40f ? PixelTheme.OurText : new Color(.6f, .6f, .65f, 1f);
+            PixelUI.Img(b, c, .28f, .32f, .28f + .58f * Mathf.Clamp01(value / 100f), .68f);
+            PixelUI.Label(b, f, Mathf.RoundToInt(value).ToString(), 19, c, .87f, 0f, .98f, 1f, TextAnchor.MiddleRight);
         }
 
         // 골키퍼 시즌 한 줄: 선방률 · 클린시트
@@ -346,49 +346,49 @@ namespace MyFootballCareer
         {
             bool hasBottom = !string.IsNullOrEmpty(bottom);
             var b = Box(p, Tile, hasBottom ? 140 : 112);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, top, 18, PixelTheme.TextDim, .03f, hasBottom ? .76f : .70f, .97f, .97f, TextAnchor.MiddleCenter), 12);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, big, 56, bigColor, .03f, hasBottom ? .26f : .04f, .97f, hasBottom ? .78f : .72f, TextAnchor.MiddleCenter), 24);
-            if (hasBottom) MatchResultDialog.Fit(MatchResultDialog.Label(b, f, bottom, 18, PixelTheme.TextDim, .03f, .03f, .97f, .27f, TextAnchor.MiddleCenter), 12);
+            PixelUI.Fit(PixelUI.Label(b, f, top, 18, PixelTheme.TextDim, .03f, hasBottom ? .76f : .70f, .97f, .97f, TextAnchor.MiddleCenter), 12);
+            PixelUI.Fit(PixelUI.Label(b, f, big, 56, bigColor, .03f, hasBottom ? .26f : .04f, .97f, hasBottom ? .78f : .72f, TextAnchor.MiddleCenter), 24);
+            if (hasBottom) PixelUI.Fit(PixelUI.Label(b, f, bottom, 18, PixelTheme.TextDim, .03f, .03f, .97f, .27f, TextAnchor.MiddleCenter), 12);
         }
 
         // 가운데 정렬된 배지들 (우승, 승격 등)
         static void Pills(Transform p, Font f, List<(string text, Color fill, Color color)> items)
         {
-            var row = MatchResultDialog.Block(p, 40);
+            var row = PixelUI.Block(p, 40);
             var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = 10; h.childAlignment = TextAnchor.MiddleCenter;
             h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
             foreach (var it in items)
             {
-                var pill = MatchResultDialog.NewRect("Pill", row);
+                var pill = PixelUI.NewRect("Pill", row);
                 pill.gameObject.AddComponent<Image>().color = it.fill;
                 pill.gameObject.AddComponent<LayoutElement>().preferredWidth = 250;
-                MatchResultDialog.Fit(MatchResultDialog.Label(pill, f, it.text, 20, it.color, .04f, 0f, .96f, 1f, TextAnchor.MiddleCenter), 12);
+                PixelUI.Fit(PixelUI.Label(pill, f, it.text, 20, it.color, .04f, 0f, .96f, 1f, TextAnchor.MiddleCenter), 12);
             }
         }
 
         // 구역 제목: 작은 글자와 밑줄
         static void Caption(Transform p, Font f, string text)
         {
-            var b = MatchResultDialog.Block(p, 30);
-            MatchResultDialog.Label(b, f, text, 17, PixelTheme.TextDim, 0f, .12f, 1f, 1f, TextAnchor.MiddleLeft);
-            var line = MatchResultDialog.Img(b, PixelTheme.PanelEdge, 0f, 0f, 1f, .06f);
+            var b = PixelUI.Block(p, 30);
+            PixelUI.Label(b, f, text, 17, PixelTheme.TextDim, 0f, .12f, 1f, 1f, TextAnchor.MiddleLeft);
+            var line = PixelUI.Img(b, PixelTheme.PanelEdge, 0f, 0f, 1f, .06f);
             line.color = new Color(line.color.r, line.color.g, line.color.b, .6f);
         }
 
         // 숫자 타일 한 줄. tone 0 보통, 1 금색(강조), 2 초록(좋음), 3 빨강(나쁨)
         static void Tiles(Transform p, Font f, (string label, string value, int tone)[] items)
         {
-            var row = MatchResultDialog.Block(p, 70);
+            var row = PixelUI.Block(p, 70);
             var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = 6; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
             foreach (var it in items)
             {
-                var tile = MatchResultDialog.NewRect("Tile", row);
+                var tile = PixelUI.NewRect("Tile", row);
                 tile.gameObject.AddComponent<Image>().color = it.tone == 1 ? GoldFill : Tile;
                 Color c = it.tone == 1 ? PixelTheme.Accent : it.tone == 2 ? UpText : it.tone == 3 ? DownText : PixelTheme.Text;
-                MatchResultDialog.Fit(MatchResultDialog.Label(tile, f, it.value, 26, c, .04f, .36f, .96f, 1f, TextAnchor.MiddleCenter), 14);
-                MatchResultDialog.Fit(MatchResultDialog.Label(tile, f, it.label, 15, PixelTheme.TextDim, .04f, 0f, .96f, .38f, TextAnchor.MiddleCenter), 11);
+                PixelUI.Fit(PixelUI.Label(tile, f, it.value, 26, c, .04f, .36f, .96f, 1f, TextAnchor.MiddleCenter), 14);
+                PixelUI.Fit(PixelUI.Label(tile, f, it.label, 15, PixelTheme.TextDim, .04f, 0f, .96f, .38f, TextAnchor.MiddleCenter), 11);
             }
         }
 
@@ -400,10 +400,10 @@ namespace MyFootballCareer
             bool hasLabel = !string.IsNullOrEmpty(a.label);
             if (hasLabel)
             {
-                var badge = MatchResultDialog.Img(row, won ? PixelTheme.Accent : Tile, .015f, .12f, .32f, .88f);
-                MatchResultDialog.Fit(MatchResultDialog.Label(badge.rectTransform, f, a.label, 16, won ? Dark : PixelTheme.TextDim, .04f, 0f, .96f, 1f, TextAnchor.MiddleCenter), 10);
+                var badge = PixelUI.Img(row, won ? PixelTheme.Accent : Tile, .015f, .12f, .32f, .88f);
+                PixelUI.Fit(PixelUI.Label(badge.rectTransform, f, a.label, 16, won ? Dark : PixelTheme.TextDim, .04f, 0f, .96f, 1f, TextAnchor.MiddleCenter), 10);
             }
-            MatchResultDialog.Fit(MatchResultDialog.Label(row, f, (won ? "★ " : "") + a.text, a.level == 2 ? 20 : 17, won ? PixelTheme.Accent : PixelTheme.TextDim,
+            PixelUI.Fit(PixelUI.Label(row, f, (won ? "★ " : "") + a.text, a.level == 2 ? 20 : 17, won ? PixelTheme.Accent : PixelTheme.TextDim,
                 hasLabel ? .35f : .03f, 0f, .98f, 1f, hasLabel ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter), 11);
         }
 
@@ -411,29 +411,29 @@ namespace MyFootballCareer
         static void Change(Transform p, Font f, string label, string from, string to, Color toColor)
         {
             var b = Box(p, Tile, 58);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, label, 18, PixelTheme.TextDim, .03f, 0f, .36f, 1f, TextAnchor.MiddleLeft), 12);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, from, 22, PixelTheme.TextDim, .36f, 0f, .62f, 1f, TextAnchor.MiddleRight), 12);
-            MatchResultDialog.Label(b, f, "→", 24, PixelTheme.Accent, .62f, 0f, .72f, 1f, TextAnchor.MiddleCenter);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, to, 26, toColor, .72f, 0f, .98f, 1f, TextAnchor.MiddleLeft), 12);
+            PixelUI.Fit(PixelUI.Label(b, f, label, 18, PixelTheme.TextDim, .03f, 0f, .36f, 1f, TextAnchor.MiddleLeft), 12);
+            PixelUI.Fit(PixelUI.Label(b, f, from, 22, PixelTheme.TextDim, .36f, 0f, .62f, 1f, TextAnchor.MiddleRight), 12);
+            PixelUI.Label(b, f, "→", 24, PixelTheme.Accent, .62f, 0f, .72f, 1f, TextAnchor.MiddleCenter);
+            PixelUI.Fit(PixelUI.Label(b, f, to, 26, toColor, .72f, 0f, .98f, 1f, TextAnchor.MiddleLeft), 12);
         }
 
         // 제목 + 작은 칩들 (한 줄에 4개)
         static void Chips(Transform p, Font f, string title, string[] items, Color fill, Color color)
         {
-            var head = MatchResultDialog.Block(p, 28);
-            MatchResultDialog.Label(head, f, title, 18, color, 0f, 0f, 1f, 1f, TextAnchor.MiddleLeft);
+            var head = PixelUI.Block(p, 28);
+            PixelUI.Label(head, f, title, 18, color, 0f, 0f, 1f, 1f, TextAnchor.MiddleLeft);
             const int PerRow = 4;
             for (int i = 0; i < items.Length; i += PerRow)
             {
-                var row = MatchResultDialog.Block(p, 34);
+                var row = PixelUI.Block(p, 34);
                 var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
                 h.spacing = 6; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
                 for (int k = 0; k < PerRow; k++)
                 {
-                    var chip = MatchResultDialog.NewRect("Chip", row);
+                    var chip = PixelUI.NewRect("Chip", row);
                     if (i + k >= items.Length) continue;   // 빈 칸으로 폭을 맞춤
                     chip.gameObject.AddComponent<Image>().color = new Color(fill.r, fill.g, fill.b, .75f);
-                    MatchResultDialog.Fit(MatchResultDialog.Label(chip, f, items[i + k], 16, color, .04f, 0f, .96f, 1f, TextAnchor.MiddleCenter), 10);
+                    PixelUI.Fit(PixelUI.Label(chip, f, items[i + k], 16, color, .04f, 0f, .96f, 1f, TextAnchor.MiddleCenter), 10);
                 }
             }
         }
@@ -442,22 +442,22 @@ namespace MyFootballCareer
         {
             Gap(p, 2);
             var b = Box(p, new Color(DownFill.r, DownFill.g, DownFill.b, .55f), 36);
-            MatchResultDialog.Label(b, f, "! " + text, 18, DownText, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+            PixelUI.Label(b, f, "! " + text, 18, DownText, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
         }
 
         static void Note(Transform p, Font f, string text, Color color, int size = 17, float height = 30)
         {
-            var b = MatchResultDialog.Block(p, height);
-            MatchResultDialog.Fit(MatchResultDialog.Label(b, f, text, size, color, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter), 11);
+            var b = PixelUI.Block(p, height);
+            PixelUI.Fit(PixelUI.Label(b, f, text, size, color, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter), 11);
         }
 
         static RectTransform Box(Transform p, Color c, float height)
         {
-            var b = MatchResultDialog.Block(p, height);
+            var b = PixelUI.Block(p, height);
             b.gameObject.AddComponent<Image>().color = c;
             return b;
         }
 
-        static void Gap(Transform p, float height) { MatchResultDialog.Block(p, height); }
+        static void Gap(Transform p, float height) { PixelUI.Block(p, height); }
     }
 }

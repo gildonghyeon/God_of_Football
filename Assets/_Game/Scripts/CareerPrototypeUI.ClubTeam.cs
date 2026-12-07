@@ -52,8 +52,8 @@ namespace MyFootballCareer
         Action teamBack;          // 읽기 전용 화면(친구 팀)의 뒤로 가기
         Action<int> teamTap;      // 선수 누르기 (내 팀: 고르기, 친구 팀: 세부 능력치)
 
-        static readonly Color PitchGreen = new Color(.14f, .42f, .22f, 1f), PitchLine = new Color(1f, 1f, 1f, .35f);
-        static readonly Color SelectFill = new Color(.55f, .42f, .10f, 1f), OffFill = new Color(.45f, .16f, .16f, 1f);
+        static readonly Color PitchGreen = PixelTheme.MfColor, PitchLine = new Color(1f, 1f, 1f, .35f);
+        static readonly Color SelectFill = PixelTheme.AccentFill, OffFill = PixelTheme.DownFill;
 
         public void ShowClubTeam(ClubTeamView v)
         {
@@ -137,7 +137,7 @@ namespace MyFootballCareer
             selectionBar.offsetMin = Vector2.zero; selectionBar.offsetMax = new Vector2(0, SelectionBarHeight);
             selectionBar.gameObject.AddComponent<Image>().color = PixelTheme.Accent;
             var inner = NewRect("Fill", selectionBar); Stretch(inner); inner.offsetMin = new Vector2(0, 0); inner.offsetMax = new Vector2(0, -4);
-            inner.gameObject.AddComponent<Image>().color = new Color(.09f, .11f, .17f, 1f);
+            inner.gameObject.AddComponent<Image>().color = PixelTheme.BarBack;
             var title = TextNode(sel2 == null
                 ? "고른 선수  " + Ko.RoleTag(sel.role) + "  " + sel.name + (sel.legend ? " ★" : "") + "  ·  능력 " + Mathf.RoundToInt(sel.rating)
                 : sel.name + (sel.legend ? " ★" : "") + " (" + Mathf.RoundToInt(sel.rating) + ")   <color=#8FD0FF>↔</color>   " + sel2.name + (sel2.legend ? " ★" : "") + " (" + Mathf.RoundToInt(sel2.rating) + ")", inner, 20);
@@ -204,18 +204,18 @@ namespace MyFootballCareer
             Line(.38f, .0f, .385f, .07f); Line(.615f, .0f, .62f, .07f); Line(.38f, .065f, .62f, .07f); // 골 에어리어
         }
 
-        static readonly Color CardFill = new Color(.10f, .13f, .20f, .96f), OffEdge = new Color(.95f, .38f, .38f, 1f);
+        static readonly Color CardFill = PixelTheme.RowB, OffEdge = PixelTheme.Down;
 
         static Color RoleColor(SquadRole r)
         {
-            switch (r) { case SquadRole.GK: return new Color(.85f, .65f, .15f, 1f); case SquadRole.DF: return new Color(.30f, .50f, .90f, 1f); case SquadRole.MF: return new Color(.25f, .65f, .40f, 1f); default: return new Color(.85f, .35f, .35f, 1f); }
+            switch (r) { case SquadRole.GK: return PixelTheme.GkColor; case SquadRole.DF: return PixelTheme.DfColor; case SquadRole.MF: return PixelTheme.MfColor; default: return PixelTheme.FwColor; }
         }
 
         // 안내 막대: 고른 선수 수(0·1·2)에 따라 다음에 할 일을 안내
         void HintBar(int picked, string text0 = null)
         {
             var bar = NewRect("Hint", Parent); Height(bar.gameObject, 40);
-            bar.gameObject.AddComponent<Image>().color = picked > 0 ? SelectFill : new Color(.12f, .16f, .25f, 1f);
+            bar.gameObject.AddComponent<Image>().color = picked > 0 ? SelectFill : PixelTheme.RowA;
             string text = text0 != null ? text0 : picked == 0 ? "선수를 누르면 고를 수 있습니다 · 두 명을 고르면 비교·교체"
                         : picked == 1 ? "한 명 더 고르면 비교하거나 자리를 바꿀 수 있습니다"
                         : "두 선수를 비교하거나 교체할 수 있습니다";
@@ -290,7 +290,7 @@ namespace MyFootballCareer
         }
 
         // ---------- 선수 목록 (선수단 창과 같은 모양: 두 명씩 한 줄, 포지션 배지 · 이름 · 능력) ----------
-        static readonly Color RowA = new Color(.12f, .16f, .25f, 1f), RowB = new Color(.10f, .14f, .22f, 1f);
+        static readonly Color RowA = PixelTheme.RowA, RowB = PixelTheme.RowB;
 
         // 위에서부터 공격수 → 미드필더 → 수비수 → 골키퍼 (같은 포지션은 능력 순)
         static List<ClubPlayerView> SortByRole(List<ClubPlayerView> src, bool bySlot = false)
@@ -357,13 +357,13 @@ namespace MyFootballCareer
         }
 
         // 선수 카드 한 장: 위쪽 포지션 색 띠(자리 포지션), 이름, 능력. 고르면 금색, 맞지 않는 자리면 빨간 테두리
-        static readonly Color SecondFill = new Color(.12f, .30f, .45f, 1f), SecondEdge = new Color(.56f, .82f, 1f, 1f);
+        static readonly Color SecondFill = PixelTheme.TabActive, SecondEdge = PixelTheme.OurText;
 
         Button PlayerCard(Transform parent, ClubPlayerView p, int mark, SquadRole shown, float value, bool off, float height)
         {
             bool selected = mark > 0;
             var b = PixelButton("", () => { if (OnClubTap != null) OnClubTap(p.id); }, parent, height,
-                mark == 1 ? SelectFill : mark == 2 ? SecondFill : CardFill, mark == 1 ? PixelTheme.Accent : mark == 2 ? SecondEdge : off ? OffEdge : new Color(.25f, .30f, .42f, 1f));
+                mark == 1 ? SelectFill : mark == 2 ? SecondFill : CardFill, mark == 1 ? PixelTheme.Accent : mark == 2 ? SecondEdge : off ? OffEdge : PixelTheme.QuietEdge);
             b.GetComponentInChildren<Text>().gameObject.SetActive(false);
             var fill = (RectTransform)b.transform.GetChild(0);
             var strip = NewRect("Role", fill); strip.anchorMin = new Vector2(0f, .68f); strip.anchorMax = new Vector2(1f, 1f); strip.offsetMin = strip.offsetMax = Vector2.zero;

@@ -37,6 +37,7 @@ namespace MyFootballCareer
         public int OwnKit, OppKit;           // 두 팀 유니폼 (PlayerLook.Kits 번호, 0이면 기본 파랑·빨강 점)
         public int YouKit;                   // 내 선수 점의 유니폼 (골키퍼면 골키퍼 유니폼, 0이면 OwnKit)
         public bool TeamMode;                // 나만의 팀 모드: 내 선수 없이 팀 경기 (벤치 안내 없음)
+        public int Division;                 // 이번 경기의 리그 등급 (1부 ~ 5부, 0이면 부 구분 전): 부마다 다른 경기장 그림
         public bool Mirror;                  // 실시간 대전에 초대받은 쪽: 엔진의 1번 팀이 내 팀 (경기장을 돌려 그리고 우리·상대를 바꿔 보여 줌)
         public LiveLink Live;                // 실시간 대전: 배속·건너뛰기는 두 사람이 모두 눌러야 바뀜 (null이면 혼자)
         float paceNow = 1f;                  // 지금 화면 속도 (부드럽게 바뀜)
@@ -110,6 +111,19 @@ namespace MyFootballCareer
             }
         }
 
+        // 리그 등급별 경기장: stadium_1(1부, 큰 경기장) ~ stadium_4, 5부와 부 구분 전은 stadium(동네 구장).
+        // 잔디·흰 선 위치는 모든 그림이 같습니다 (Tools/MakeStadiums.ps1이 stadium.png의 바깥만 다시 그림).
+        readonly Dictionary<int, Sprite> stadiums = new Dictionary<int, Sprite>();
+        Sprite StadiumFor(int division)
+        {
+            int n = division >= 1 && division <= 4 ? division : 5;
+            if (stadiums.TryGetValue(n, out var s)) return s;
+            s = n < 5 ? Load("stadium_" + n, true) : null;
+            if (s == null) s = Load("stadium", true);
+            stadiums[n] = s;
+            return s;
+        }
+
         // smooth: 사진처럼 부드러운 그림은 true, 도트 그림은 false
         static Sprite Load(string name, bool smooth)
         {
@@ -128,6 +142,7 @@ namespace MyFootballCareer
             record = m; onFinished = finished; ownName = ownTeamName; oppName = m.opponentName; playerName = player.playerName;
             ownTactic = ownTactic ?? new TeamTactic(); oppTactic = oppTactic ?? new TeamTactic();
             youPosition = player.position; defenseShown = 0;
+            pitchSprite = StadiumFor(Division);
             if (m.liveInputs == null) return false;   // 이 경기의 입력이 없으면(예전에 계산한 경기) 영상 없이 결과만
             // 결과를 계산한 그 경기를 같은 입력으로 다시 재생 (화면 속 플레이가 곧 결과)
             engine = MatchReplayEngine.CreateLive(m.liveInputs);

@@ -18,7 +18,7 @@ namespace MyFootballCareer
         public Action<string> OnFriendDecline;           // 받은 요청 거절
         public Action<string> OnFriendCancel;            // 보낸 요청 취소
 
-        const int OnlineTab = 1, SettingsTab = 2;
+        const int LeagueTab = 1, OnlineTab = 2, SettingsTab = 3;   // 나만의 팀 아래 탭: 팀 · 리그 · 온라인 · 설정
         public bool OnlineTabOpen { get { return place == Where.Club && clubTab == OnlineTab && !DialogOpen && !IsMatchPlaying; } }
 
         // 서버 일이 끝나 화면을 다시 그림 (온라인 탭을 보고 있을 때만)

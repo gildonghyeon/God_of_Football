@@ -432,7 +432,7 @@ namespace MyFootballCareer
             var own = clubMs.FindTeam(ClubSystem.ClubId);
             ui.ReplayOwnTactic = TacticSystem.Of(own); ui.ReplayOppTactic = team.Tactic;
             ui.ReplayOwnKit = TeamKits.Home(ClubSystem.ClubId); ui.ReplayOppKit = TeamKits.Friend(team.kit);
-            ui.ReplayYouKit = 0; ui.ReplayTeamMode = true;
+            ui.ReplayYouKit = 0; ui.ReplayTeamMode = true; ui.ReplayDivision = club.season != null ? club.season.division : 0;
             ui.ReplayOwnLabels = TeamLabels(club, clubMs, ClubSystem.ClubId, -1, null);
             ui.ReplayOwnNames = TeamNames(club, clubMs, ClubSystem.ClubId); ui.ReplayOppNames = FriendMatch.Names(team);
             ui.ShowMatchReplay(record, club.player, club.myClub.name, () =>

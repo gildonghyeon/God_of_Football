@@ -16,10 +16,10 @@ namespace MyFootballCareer
             public Text day, reward, stamp;
         }
 
-        static readonly Color ClaimedFill = new Color(.08f, .11f, .17f, 1f);
-        static readonly Color StampColor = new Color(.45f, .95f, .55f, 1f);
-        static readonly Color Day7Edge = new Color(.78f, .55f, .90f, 1f);
-        static readonly Color Day7Fill = new Color(.30f, .18f, .40f, 1f);
+        static readonly Color ClaimedFill = PixelTheme.BarBack;
+        static readonly Color StampColor = PixelTheme.Up;
+        static readonly Color Day7Edge = PixelTheme.PurpleEdge;
+        static readonly Color Day7Fill = PixelTheme.PurpleFill;
 
         readonly Card[] cards = new Card[7];
         readonly Font font;

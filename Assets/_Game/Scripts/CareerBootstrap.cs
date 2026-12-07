@@ -92,6 +92,13 @@ namespace MyFootballCareer
                 ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, club, clubMs, null), ui.ReopenClubResults);
             };
             ui.OnCareerResults = ShowCareerResults;
+            ui.OnRecentMatch = ShowMatchDetail;
+            ui.OnClubRecent = i =>   // 나만의 팀 리그 탭 최근 결과에서 누른 경기 (닫으면 리그 탭 그대로)
+            {
+                if (club == null || i < 0 || i >= club.season.matches.Count || !club.season.matches[i].played) return;
+                var m = club.season.matches[i];
+                ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, club, clubMs, null), null);
+            };
             WireOnline();
             ui.OnOpenClub = OpenClubMode; ui.OnClubPlay = ClubPlay; ui.OnClubSquad = ClubSquad; ui.OnClubSign = ClubSign; ui.OnClubBack = ClubBack;
             baseTeams = matchSettings.teams != null ? (TeamDefinition[])matchSettings.teams.Clone() : new TeamDefinition[0];

@@ -39,12 +39,15 @@ namespace MyFootballCareer
         public Action OnCancelCreation;             // 은퇴 후 새 선수 만들기에서 취소
         public Action<string, int, Formation, TacticStyle> OnFoundClub;   // 나만의 팀 창단 (이름, 유니폼 디자인, 포메이션, 스타일)
         public Action<int> OnClubResult;
+        public Action<int> OnClubRecent;            // 나만의 팀 리그 탭 최근 결과에서 경기를 누름 (그 경기의 결과 창)
+        public Action<int> OnRecentMatch;           // 경기 탭 최근 결과에서 경기를 누름 (그 경기의 결과 창, 시즌 경기 번호)
         public Action OnCareerResults;              // 선수 키우기: 이번 시즌 전적 창            // 나만의 팀: 이번 시즌 전적에서 경기를 누름 (그 경기의 결과 창)
         public Action OnOpenClub, OnClubPlay, OnClubSquad, OnClubBack;   // 나만의 팀 모드: 열기, 경기(또는 다음 시즌), 선수단, 선수 키우기로 돌아가기
         public Action<int> OnClubSign;              // 나만의 팀 모드: 은퇴 선수 무료 영입 (커리어 번호)
         public Action OnPickCareer, OnPickClub;     // 시작 화면에서 모드 고르기
         public Action OnExitToMenu;                 // 선수 키우기 설정 탭: 모드 선택으로 나가기
         public bool ReplayTeamMode;                 // 다음 경기 영상이 나만의 팀 모드 경기인지
+        public int ReplayDivision;                  // 다음 경기 영상의 리그 등급 (경기장 그림, 0이면 동네 구장)
         Image retireFill; GameObject foundButton, clubSquadButton;
         public Action OnAccount;                    // 계정·클라우드 저장 창 (null이면 버튼을 만들지 않음)
         public Action OnResetClub;                  // 나만의 팀만 초기화
@@ -64,8 +67,7 @@ namespace MyFootballCareer
 
         // 플레이어 화면
         RectTransform[] pages = new RectTransform[5];   // 홈 / 경기 / 미션 / 커리어 / 설정
-        Image[] tabFills = new Image[5];
-        Text[] tabLabels = new Text[5];
+        PixelUI.Tab[] tabs = new PixelUI.Tab[5];   // 아래 탭 (아이콘 + 이름)
         Text attendText, attendDetail, attendNote, resetText, bonusText;
         AttendanceCards attendCards;   // 출석 7일 카드
         Button attendButton, bonusButton;
@@ -76,6 +78,7 @@ namespace MyFootballCareer
         Button rateButton;
         RectTransform[] statBars = new RectTransform[6];
         Text trainingText, seasonText, resultText, playLabel, standingsText, historyText, friendlyText, trophyText, leadersText;
+        Text ovrText;              // 홈 선수 카드의 능력치 (능력치 평균)
         Button friendlyButton;
         Button[] facilityButtons = new Button[FacilitySystem.Count];
         Text moneyText, facilityMoneyText;
@@ -160,29 +163,31 @@ namespace MyFootballCareer
             statusStrip.anchorMin = new Vector2(0, 0); statusStrip.anchorMax = new Vector2(1, 0);
             statusStrip.pivot = new Vector2(.5f, 0);
             statusStrip.offsetMin = new Vector2(0, TabHeight); statusStrip.offsetMax = new Vector2(0, TabHeight + StatusHeight);
-            statusStrip.gameObject.AddComponent<Image>().color = PixelTheme.Panel;
+            // 알림 띠: 중계 화면의 속보 띠처럼 빨간 바탕, 왼쪽에 검은 '속보' 칸
+            statusStrip.gameObject.AddComponent<Image>().color = PixelTheme.Live;
+            var stripEdge = NewRect("TopLine", statusStrip);
+            stripEdge.anchorMin = new Vector2(0, 1); stripEdge.anchorMax = new Vector2(1, 1); stripEdge.pivot = new Vector2(.5f, 1);
+            stripEdge.offsetMin = new Vector2(0, -3); stripEdge.offsetMax = Vector2.zero;
+            stripEdge.gameObject.AddComponent<Image>().color = PixelTheme.Outline;
+            var stripTag = NewRect("Tag", statusStrip);
+            stripTag.anchorMin = new Vector2(0, 0); stripTag.anchorMax = new Vector2(0, 1); stripTag.pivot = new Vector2(0, .5f);
+            stripTag.offsetMin = new Vector2(0, 0); stripTag.offsetMax = new Vector2(92, -3);
+            stripTag.gameObject.AddComponent<Image>().color = PixelTheme.Outline;
+            var tagText = TextNode("속보", stripTag, 22); Stretch(tagText.rectTransform); tagText.alignment = TextAnchor.MiddleCenter;
             stripText = TextNode("", statusStrip, 22);
             Stretch(stripText.rectTransform);
-            stripText.rectTransform.offsetMin = new Vector2(20, 4); stripText.rectTransform.offsetMax = new Vector2(-20, -4);
-            stripText.color = PixelTheme.Text;
+            stripText.rectTransform.offsetMin = new Vector2(108, 4); stripText.rectTransform.offsetMax = new Vector2(-16, -6);
+            stripText.color = Color.white;
             statusStrip.gameObject.SetActive(false);
 
-            tabBar = NewRect("TabBar", safeRoot);
-            tabBar.anchorMin = new Vector2(0, 0); tabBar.anchorMax = new Vector2(1, 0);
-            tabBar.pivot = new Vector2(.5f, 0);
-            tabBar.offsetMin = Vector2.zero; tabBar.offsetMax = new Vector2(0, TabHeight);
-            tabBar.gameObject.AddComponent<Image>().color = PixelTheme.PanelEdge;
-            var tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            tabLayout.padding = new RectOffset(10, 10, 12, 10); tabLayout.spacing = 10;
-            tabLayout.childControlWidth = true; tabLayout.childControlHeight = true;
-            tabLayout.childForceExpandWidth = true; tabLayout.childForceExpandHeight = true;
+            // 아래 탭 막대: 흰 바탕에 아이콘 + 이름 (나만의 팀 모드의 탭 막대와 같은 모양)
+            tabBar = PixelUI.TabBar(safeRoot, "TabBar", TabHeight);
             string[] tabNames = { "홈", "경기", "미션", "커리어", "설정" };
+            string[] tabIcons = { "home", "ball", "mission", "trophy", "gear" };
             for (int i = 0; i < tabNames.Length; i++)
             {
                 int index = i;
-                var tab = PixelButton(tabNames[i], () => SetPage(index), tabBar, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
-                tabFills[i] = (Image)tab.targetGraphic;
-                tabLabels[i] = tab.GetComponentInChildren<Text>();
+                tabs[i] = PixelUI.MakeTab(tabBar, font, tabNames[i], tabIcons[i], () => SetPage(index));
             }
             tabBar.gameObject.SetActive(false);
         }

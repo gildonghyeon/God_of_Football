@@ -155,6 +155,21 @@ namespace MyFootballCareer
         };
         public static int ClubDesignCount { get { return ClubDesigns.Length; } }
         public static string ClubDesignName(int i) { return ClubDesigns[Mathf.Clamp(i, 0, ClubDesigns.Length - 1)].name; }
+        // 나만의 팀 유니폼 디자인의 상의 색·무늬 (팀 탭 머리 배경). second가 없으면(단색) 장식색, 그것도 없으면 상의보다 어두운 색
+        public static void ClubDesignColors(int design, out Color shirt, out Color second, out KitPattern pattern)
+        {
+            var k = ClubDesigns[Mathf.Clamp(design, 0, ClubDesigns.Length - 1)];
+            DesignColors(k, out shirt, out second, out pattern);
+        }
+
+        // 유니폼 디자인의 상의 색 · 두 번째 색 · 무늬 (머리 배경에 씀). 두 번째 색이 없으면 테두리 색, 그것도 없으면 상의를 어둡게
+        public static void DesignColors(KitDesign k, out Color shirt, out Color second, out KitPattern pattern)
+        {
+            shirt = k.shirt; pattern = k.pattern;
+            if (k.second.a > 0) second = k.second;
+            else if (k.trim.a > 0) second = k.trim;
+            else second = new Color(shirt.r * .7f, shirt.g * .7f, shirt.b * .7f, 1f);
+        }
         static readonly List<int> clubHome = new List<int>(), clubAway = new List<int>();
         // 골키퍼 유니폼: 팀 홈 유니폼과 겹치지 않는 첫 번째 것
         static readonly KitDesign[] KeeperDesigns =

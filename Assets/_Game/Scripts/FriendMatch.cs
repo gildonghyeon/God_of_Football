@@ -93,6 +93,7 @@ namespace MyFootballCareer
         public string[] names;         // 초대한 쪽 주전 이름
         public string youName; public int youPos; public int[] you;   // 실수의 비트
         public int hostFor = -1, hostAgainst = -1;   // 초대한 쪽이 계산한 결과 (받는 쪽 계산과 같은지 확인)
+        public int division;           // start: 초대한 쪽 팀의 리그 등급 (두 사람 모두 이 등급의 경기장을 봄, 0이면 동네 구장)
 
         [UnityEngine.Scripting.Preserve] public LiveMsg() { }
     }

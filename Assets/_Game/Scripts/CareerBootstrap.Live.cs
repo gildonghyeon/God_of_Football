@@ -283,12 +283,13 @@ namespace MyFootballCareer
             var record = FriendMatch.Simulate(li, 0, myNames, FriendMatch.Names(team), club.myClub.name, team.name, club.player != null ? club.player.playerName : "", keys);
             var start = FriendMatch.StartMessage(s.matchId, li, club.myClub.name, club.myClub.kit, myNames);
             start.hostFor = record.goalsFor; start.hostAgainst = record.goalsAgainst;
+            start.division = club.season != null ? club.season.division : 0;   // 경기장은 초대한 쪽 리그 것으로 통일
             FriendMatch.PutNotes(start, record);   // 상대 기록도 이 결과로
             s.pendingKeys = keys; s.nextKeyAt = 0f;
             string error = await SendLiveAsync(s.friendId, start);
             if (live != s) return;
             if (error != null) { LiveGiveUp("상대에게 경기를 보내지 못했습니다. " + error, LiveMsg.Cancel); return; }
-            PlayLive(s, record, team.name, TeamKits.Friend(team.kit), team.Tactic, TacticSystem.Of(clubMs.FindTeam(ClubSystem.ClubId)), false);
+            PlayLive(s, record, team.name, TeamKits.Friend(team.kit), team.Tactic, TacticSystem.Of(clubMs.FindTeam(ClubSystem.ClubId)), false, start.division);
         }
 
         // 초대받은 쪽: 받은 입력으로 같은 경기를 계산 (내 팀은 엔진의 1번 팀)
@@ -313,10 +314,11 @@ namespace MyFootballCareer
                 var e = ui.LiveEngine;
                 if (e != null && e.Finished) record.box = e.BuildBox(record, playerName, names0, names1, hostName, club.myClub.name, 1);
             };
-            PlayLive(s, record, hostName, TeamKits.Friend(kit), li.own, li.opp, true);
+            PlayLive(s, record, hostName, TeamKits.Friend(kit), li.own, li.opp, true, Mathf.Clamp(m.division, 0, 9));
         }
 
-        void PlayLive(LiveSession s, MatchRecord record, string oppName, int oppKit, TeamTactic oppTactic, TeamTactic ownTactic, bool mirror)
+        // division: 경기장 그림의 리그 등급 (초대한 쪽 팀 기준, 두 사람이 같은 경기장을 봄)
+        void PlayLive(LiveSession s, MatchRecord record, string oppName, int oppKit, TeamTactic oppTactic, TeamTactic ownTactic, bool mirror, int division)
         {
             ui.CloseDialogIf(s.dialog); s.dialog = null;
             var friend = Entry(s.friendId, true);
@@ -331,7 +333,7 @@ namespace MyFootballCareer
             s.playingSince = Time.unscaledTime; s.nextPingAt = 0f;
             ui.ReplayOwnTactic = ownTactic; ui.ReplayOppTactic = oppTactic;
             ui.ReplayOwnKit = TeamKits.Home(ClubSystem.ClubId); ui.ReplayOppKit = oppKit;
-            ui.ReplayYouKit = 0; ui.ReplayTeamMode = true;
+            ui.ReplayYouKit = 0; ui.ReplayTeamMode = true; ui.ReplayDivision = division;
             ui.ReplayOwnLabels = TeamLabels(club, clubMs, ClubSystem.ClubId, -1, null);
             ui.ReplayMirror = mirror; ui.ReplayLive = s.link;
             ui.ShowMatchReplay(record, club.player, club.myClub.name, () =>

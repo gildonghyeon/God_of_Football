@@ -187,6 +187,14 @@ namespace MyFootballCareer
                 hasClub = club != null, clubActive = club != null
             };
             if (current.legends != null) { d.legends.AddRange(current.legends); d.legends.Sort((a, b) => b.rating.CompareTo(a.rating)); }
+            foreach (var m in current.season.matches)   // 홈 선수 카드: 이번 시즌 출전 · 골 · 도움
+                if (m.played && m.playerPlayed)
+                {
+                    d.seasonApps++; d.seasonGoals += m.playerGoals; d.seasonAssists += m.playerAssists;
+                    d.seasonSaves += m.defensiveActions; d.seasonConceded += m.goalsAgainst;   // 골키퍼: 선방(수비 수) · 실점 → 선방률
+                    if (m.goalsAgainst == 0) d.seasonCleanSheets++;
+                }
+            d.keeper = current.player.position == Position.Goalkeeper;
             if (club != null)
             {
                 var clubTeam = clubMs.FindTeam(ClubSystem.ClubId) ?? ClubSystem.ClubTeam(club, clubMs);

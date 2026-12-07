@@ -22,12 +22,43 @@ namespace MyFootballCareer
                            + (current.season != null ? " · 시즌 " + Mathf.Max(1, current.season.seasonNumber) : ""),
                 hasClub = club != null, legends = ClubSystem.LegendCount(current), legendNeed = ClubSystem.FoundLegends
             };
+            // 선수 카드: 능력치(능력치 평균, 홈 카드와 같은 계산), 소속 줄, 이번 시즌 기록
+            float sum = 0f; int count = Ko.AttributeCount(p.position);
+            for (int i = 0; i < count; i++) sum += Mathf.Floor(p.Get((AttributeKind)i));
+            v.ovr = count > 0 ? Mathf.RoundToInt(sum / count) : 0;
+            v.position = p.position; v.keeper = p.position == Position.Goalkeeper;
+            v.cardLine = (team != null ? team.displayName : "")
+                       + (current.season != null && current.season.division > 0 ? " · " + matchSettings.DivisionName(current.season.division) : "")
+                       + (current.season != null ? " · 시즌 " + Mathf.Max(1, current.season.seasonNumber) : "");
+            if (current.season != null)
+            {
+                int saves = 0, conceded = 0;
+                foreach (var m in current.season.matches)
+                    if (m.played && m.playerPlayed)
+                    {
+                        v.apps++; v.goals += m.playerGoals; v.assists += m.playerAssists;
+                        saves += m.defensiveActions; conceded += m.goalsAgainst;
+                        if (m.goalsAgainst == 0) v.cleanSheets++;
+                    }
+                v.saveRate = SeasonSystem.SaveRateText(saves, conceded);
+            }
             if (current.noActivePlayer) { v.noPlayer = true; v.playerName = "육성 중인 선수가 없습니다"; v.playerLine = "선수 키우기 시작을 누르면 새 선수를 만듭니다"; }
             if (club != null)
             {
                 ClubSystem.ApplyRoster(club, clubMs, baseTeams);
-                v.clubName = club.myClub.name; v.clubKit = TeamKits.Home(ClubSystem.ClubId);
-                v.clubLine = clubMs.DivisionName(club.season.division) + " · 시즌 " + club.season.seasonNumber + " · 선수 " + club.legends.Count + "명";
+                v.clubName = club.myClub.name; v.clubKit = TeamKits.Home(ClubSystem.ClubId); v.clubKitDesign = club.myClub.kit;
+                v.clubLine = clubMs.DivisionName(club.season.division) + " · 시즌 " + club.season.seasonNumber;   // 부 · 시즌 (은퇴 선수 수는 보이지 않음)
+                // 작은 기록 세 칸: 순위(한 경기라도 치렀을 때), 전력, 트로피
+                var own = clubMs.FindTeam(ClubSystem.ClubId);
+                v.clubStrength = own != null ? Mathf.RoundToInt(own.strength) : 0;
+                v.clubTrophies = club.trophies != null ? club.trophies.Count : 0;
+                bool played = false;
+                foreach (var m in club.season.matches) if (m.played) { played = true; break; }
+                if (played)
+                {
+                    var rows = SeasonSystem.Standings(club, clubMs);
+                    for (int i = 0; i < rows.Count; i++) if (rows[i].id == ClubSystem.ClubId) { v.clubRank = (i + 1) + "위"; break; }
+                }
             }
             ui.ShowModeSelect(v);
         }

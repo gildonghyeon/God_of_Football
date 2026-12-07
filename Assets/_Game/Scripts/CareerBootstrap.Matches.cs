@@ -50,7 +50,8 @@ namespace MyFootballCareer
                 if (m.goalNotes != null)
                     foreach (var g in m.goalNotes)
                         if (g.ours) goals.Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : "(" + g.how + ")"));
-                list.Add(new ClubResultLine { index = i, round = m.round, home = m.home, opponent = m.opponentName, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals) });
+                list.Add(new ClubResultLine { index = i, round = m.round, home = m.home, opponent = m.opponentName, gf = m.goalsFor, ga = m.goalsAgainst, goals = string.Join(", ", goals),
+                                              rating = m.playerPlayed ? m.rating : -1f, bench = !m.playerPlayed });   // 내 평점 (최근 결과와 같은 칸)
             }
             ui.ShowSeasonResults("시즌 " + s.seasonNumber + " 전적", list, i =>
             {
@@ -58,6 +59,15 @@ namespace MyFootballCareer
                 var m = current.season.matches[i];
                 ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, current, matchSettings, null), ShowCareerResults);
             });
+        }
+
+        // 경기 탭 '최근 결과'에서 누른 경기의 결과 창 (닫으면 경기 탭 그대로)
+        void ShowMatchDetail(int i)
+        {
+            if (blocked || current == null || i < 0 || i >= current.season.matches.Count) return;
+            var m = current.season.matches[i];
+            if (!m.played) return;
+            ui.ShowMatchResult(m.round + "라운드 경기 결과", SeasonSystem.ResultData(m, current, matchSettings, null), null);
         }
 
         // 이적 제안을 고르면 한 번 더 묻고, 확정하면 저장합니다. 확정한 뒤에는 바꿀 수 없습니다.
@@ -132,7 +142,7 @@ namespace MyFootballCareer
             // 경기 영상을 보여 준 뒤(건너뛰기 포함) 순위와 요약을 갱신하고 결과를 알려 줍니다.
             ui.ReplayOwnTactic = TacticSystem.Of(ownTeam); ui.ReplayOppTactic = TacticSystem.Of(matchSettings.FindTeam(record.opponentId));
             ui.ReplayOwnKit = TeamKits.Home(current.teamId); ui.ReplayOppKit = TeamKits.Opponent(current.teamId, record.opponentId);
-            ui.ReplayYouKit = current.player.kitColor; ui.ReplayTeamMode = false;
+            ui.ReplayYouKit = current.player.kitColor; ui.ReplayTeamMode = false; ui.ReplayDivision = current.season != null ? current.season.division : 0;
             ui.ReplayOwnNames = TeamNames(current, matchSettings, current.teamId); ui.ReplayOppNames = TeamNames(current, matchSettings, record.opponentId);
             ui.ReplayOwnLabels = TeamLabels(current, matchSettings, current.teamId, record.playerPlayed ? SquadSystem.MySlot(current, matchSettings) : -1, current.player.playerName);
             // 세리머니의 '시즌 N호 골': 이번 경기를 뺀 시즌 골 수
@@ -173,7 +183,7 @@ namespace MyFootballCareer
             string ownName = ownTeam != null ? ownTeam.displayName : current.teamId;
             ui.ReplayOwnTactic = TacticSystem.Of(ownTeam); ui.ReplayOppTactic = TacticSystem.Of(matchSettings.FindTeam(record.opponentId));
             ui.ReplayOwnKit = TeamKits.Home(current.teamId); ui.ReplayOppKit = TeamKits.Opponent(current.teamId, record.opponentId);
-            ui.ReplayYouKit = current.player.kitColor; ui.ReplayTeamMode = false;
+            ui.ReplayYouKit = current.player.kitColor; ui.ReplayTeamMode = false; ui.ReplayDivision = current.season != null ? current.season.division : 0;
             ui.ReplayOwnNames = TeamNames(current, matchSettings, current.teamId); ui.ReplayOppNames = TeamNames(current, matchSettings, record.opponentId);
             ui.ReplayOwnLabels = TeamLabels(current, matchSettings, current.teamId, record.playerPlayed ? SquadSystem.MySlot(current, matchSettings) : -1, current.player.playerName);
             ui.ShowMatchReplay(record, current.player, ownName, () =>

@@ -21,6 +21,8 @@ namespace MyFootballCareer
     {
         public string name, position, trait, team, division;
         public int season, career;
+        public int seasonApps, seasonGoals, seasonAssists;   // 이번 시즌 출전 · 골 · 도움 (홈 선수 카드)
+        public bool keeper; public int seasonCleanSheets, seasonSaves, seasonConceded;   // 골키퍼면 카드에 클린시트 · 선방률
         public long money; public int pay, agentPercent, wage;
         public int[] trophyCounts = new int[0]; public int trophyTotal;
         public List<TrophyRecord> recent = new List<TrophyRecord>();        // 최근 트로피부터
@@ -39,12 +41,12 @@ namespace MyFootballCareer
     // CareerPrototypeUI가 칸(Section) 안에 자리를 만들고, 데이터가 바뀔 때만 다시 그립니다.
     public class CareerPageView
     {
-        static readonly Color Tile = new Color(.13f, .18f, .28f, 1f);
-        static readonly Color RowA = new Color(.12f, .16f, .25f, 1f);
-        static readonly Color RowB = new Color(.10f, .14f, .22f, 1f);
-        static readonly Color GoldFill = new Color(.42f, .33f, .10f, 1f);
-        static readonly Color GoodText = new Color(.55f, .95f, .65f, 1f);
-        static readonly Color BarBack = new Color(.04f, .06f, .10f, 1f);
+        static readonly Color Tile = PixelTheme.Tile;
+        static readonly Color RowA = PixelTheme.RowA;
+        static readonly Color RowB = PixelTheme.RowB;
+        static readonly Color GoldFill = PixelTheme.MeRow;
+        static readonly Color GoodText = PixelTheme.Up;
+        static readonly Color BarBack = PixelTheme.BarBack;
 
         readonly Font font;
         RectTransform profileRoot, trophyRoot, historyRoot, retireRoot, legendRoot;
@@ -75,11 +77,14 @@ namespace MyFootballCareer
         {
             if (profileRoot == null) return;
             Clear(profileRoot);
-            var head = Box(profileRoot, Tile, 92);
-            Fit(Label(head, d.name, 30, PixelTheme.Text, .04f, .48f, .56f, .94f, TextAnchor.MiddleLeft), 16);
-            Fit(Label(head, d.position + " · " + d.trait, 18, PixelTheme.TextDim, .04f, .08f, .56f, .46f, TextAnchor.MiddleLeft), 12);
-            Fit(Label(head, d.team, 22, PixelTheme.Accent, .52f, .48f, .96f, .94f, TextAnchor.MiddleRight), 12);
-            Fit(Label(head, "시즌 " + d.season + (string.IsNullOrEmpty(d.division) ? "" : " · " + d.division), 17, PixelTheme.TextDim, .52f, .08f, .96f, .46f, TextAnchor.MiddleRight), 11);
+            // 내 선수 카드 (홈의 선수 카드와 같은 금색 카드)
+            var frame = Box(profileRoot, PixelTheme.CardDark, 100);
+            var gold = Img(frame, PixelTheme.CardGold, 0f, 0f, 1f, 1f); gold.rectTransform.offsetMin = new Vector2(3, 3); gold.rectTransform.offsetMax = new Vector2(-3, -3);
+            var head = Img(gold.rectTransform, PixelTheme.CardLight, 0f, 0f, 1f, 1f).rectTransform; head.offsetMin = new Vector2(4, 4); head.offsetMax = new Vector2(-4, -4);
+            Fit(Label(head, d.name, 30, PixelTheme.CardDark, .04f, .48f, .56f, .94f, TextAnchor.MiddleLeft), 16);
+            Fit(Label(head, d.position + " · " + d.trait, 18, PixelTheme.CardSub, .04f, .08f, .56f, .46f, TextAnchor.MiddleLeft), 12);
+            Fit(Label(head, d.team, 22, PixelTheme.CardDark, .52f, .48f, .96f, .94f, TextAnchor.MiddleRight), 12);
+            Fit(Label(head, "시즌 " + d.season + (string.IsNullOrEmpty(d.division) ? "" : " · " + d.division), 17, PixelTheme.CardSub, .52f, .08f, .96f, .46f, TextAnchor.MiddleRight), 11);
             Tiles(profileRoot, new[] {
                 ("보유 돈", SeasonSystem.Money(d.money), 1),
                 ("경기당 수입" + (d.agentPercent > 0 ? " (+" + d.agentPercent + "%)" : ""), SeasonSystem.Money(d.pay), 0),
@@ -237,7 +242,7 @@ namespace MyFootballCareer
 
         static RectTransform Stack(Transform parent, string name, float spacing)
         {
-            var r = MatchResultDialog.NewRect(name, parent);
+            var r = PixelUI.NewRect(name, parent);
             var v = r.gameObject.AddComponent<VerticalLayoutGroup>();
             v.spacing = spacing; v.childControlWidth = true; v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             return r;
@@ -255,11 +260,11 @@ namespace MyFootballCareer
             return b;
         }
 
-        static RectTransform NewRect(string name, Transform p) { return MatchResultDialog.NewRect(name, p); }
-        static RectTransform Block(Transform p, float h) { return MatchResultDialog.Block(p, h); }
-        static Image Img(Transform p, Color c, float x0, float y0, float x1, float y1) { return MatchResultDialog.Img(p, c, x0, y0, x1, y1); }
-        static Text Fit(Text t, int min) { return MatchResultDialog.Fit(t, min); }
+        static RectTransform NewRect(string name, Transform p) { return PixelUI.NewRect(name, p); }
+        static RectTransform Block(Transform p, float h) { return PixelUI.Block(p, h); }
+        static Image Img(Transform p, Color c, float x0, float y0, float x1, float y1) { return PixelUI.Img(p, c, x0, y0, x1, y1); }
+        static Text Fit(Text t, int min) { return PixelUI.Fit(t, min); }
         Text Label(Transform p, string value, int size, Color color, float x0, float y0, float x1, float y1, TextAnchor align)
-        { return MatchResultDialog.Label(p, font, value, size, color, x0, y0, x1, y1, align); }
+        { return PixelUI.Label(p, font, value, size, color, x0, y0, x1, y1, align); }
     }
 }

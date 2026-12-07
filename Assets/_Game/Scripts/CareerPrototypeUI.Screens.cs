@@ -87,7 +87,7 @@ namespace MyFootballCareer
             AddLookButtons(content, createPreview);
             traitHelp = Label("", 20, 76); traitHelp.color = PixelTheme.TextDim;
             refreshTrait();
-            PixelButton("선수 만들기", () => onCreate(nameInput.text, position, trait, newHair, newSkin, newKit, newBoots), content, 88f);
+            PrimaryButton("선수 만들기", () => onCreate(nameInput.text, position, trait, newHair, newSkin, newKit, newBoots), content, 88f);
             if (!retireMode) AccountButton(content);   // 새 기기에서 클라우드 저장을 불러올 수 있게
             if (retireMode) CloseButton("◀ 뒤로", () => { if (OnCancelCreation != null) OnCancelCreation(); }, content);
             status = Label("버튼을 눌러 포지션과 특성을 고르세요.", 22, 100);
@@ -182,21 +182,12 @@ namespace MyFootballCareer
 
             pages[0] = NewPage("HomePage"); pages[1] = NewPage("MatchPage"); pages[2] = NewPage("MissionPage"); pages[3] = NewPage("CareerPage"); pages[4] = NewPage("SettingsPage");
             lookHair = p.hairColor; lookSkin = p.skinTone; lookKit = p.kitColor; lookBoots = p.bootColor; lookGloves = p.position == Position.Goalkeeper;
-            stage.SetLook(lookHair, lookSkin, lookKit, lookBoots, lookGloves);               // 내 선수 그림을 외형에 맞게 준비
-            if (stage.Available) stage.Create(pages[0]);   // HOME 맨 위에 훈련장 장면
+            stage.SetLook(lookHair, lookSkin, lookKit, lookBoots, lookGloves);   // 내 선수 그림을 외형에 맞게 준비 (경기 골 장면에 씀. 홈에는 훈련장을 띄우지 않음)
 
             // HOME: 스크롤 없이 한 화면에 들어오도록 촘촘하게 배치합니다.
-            currentParent = Section(pages[0], "", true);
-            var nameRow = NewRect("NameRow", Parent);
-            var nameLayout = nameRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-            nameLayout.childControlWidth = true; nameLayout.childControlHeight = true;
-            nameLayout.childForceExpandWidth = false; nameLayout.childForceExpandHeight = true;
-            Height(nameRow.gameObject, 36);
-            var nameText = TextNode(p.playerName, nameRow, 26);
-            nameText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-            var infoText = TextNode(Ko.Pos(p.position) + " / " + Ko.TraitName(p.trait), nameRow, 22);
-            infoText.alignment = TextAnchor.MiddleRight; infoText.color = PixelTheme.TextDim;
-            infoText.gameObject.AddComponent<LayoutElement>().preferredWidth = 300;
+            // 맨 위 내 선수 카드 : 능력치·포지션, 내 선수 그림, 이름·특성
+            BuildPlayerCard(pages[0], p);
+            currentParent = Section(pages[0], "", true);   // 노력 포인트와 능력치
             // 노력 포인트: 방치하면 쌓이고, 아래 능력치의 +1 버튼으로 씁니다.
             trainingText = Label("", 22, 64);
             var rate = PixelButton("노력 증가량", () => { if (OnBuyEffortRate != null) OnBuyEffortRate(); }, Parent, 56f);
@@ -220,29 +211,34 @@ namespace MyFootballCareer
             matchPage = new MatchPageView(font);
             matchPage.OnBestEleven = ShowBestEleven;
             currentParent = Section(pages[1], "", true);
-            var seasonHead = NewRect("SeasonHead", Parent); Height(seasonHead.gameObject, 44);   // 왼쪽 '시즌', 오른쪽 위 경기 체력
-            var seasonTitle = TextNode("시즌", seasonHead, 26); Stretch(seasonTitle.rectTransform); seasonTitle.color = PixelTheme.Accent;
+            var seasonHead = NewRect("SeasonHead", Parent); Height(seasonHead.gameObject, 44);   // 왼쪽 사선 태그 '다음 경기', 오른쪽 경기 체력
+            var headTag = PixelUI.Slant(seasonHead, PixelTheme.Accent, 0f, .02f, 0f, .98f); headTag.RightCut(12f);   // 다른 칸의 제목 태그와 같은 모양
+            headTag.rectTransform.offsetMax = new Vector2(168, 0);
+            var seasonTitle = TextNode("다음 경기", headTag.rectTransform, 24); Stretch(seasonTitle.rectTransform); seasonTitle.color = PixelTheme.TextDark;
+            seasonTitle.rectTransform.offsetMin = new Vector2(12, 0);
             staminaText = TextNode("", seasonHead, 18); Stretch(staminaText.rectTransform);
             staminaText.alignment = TextAnchor.MiddleRight; staminaText.lineSpacing = .9f;
             matchPage.BuildNext(Parent);
-            var play = PixelButton("다음 경기", () => onPlayMatch(), Parent, 68f);   // 친선 경기 버튼과 같은 높이
+            var play = NextMatchButtons(matchPage, "경기 시작 ▶", () => onPlayMatch());   // 카드 안 버튼 줄 (나만의 팀과 같은 모양)
             playLabel = play.GetComponentInChildren<Text>(); playButton = play;
             // 시즌이 끝나고 이적 제안이 들어왔으면: 알림과 '이적 제안 확인하기' (커리어 탭의 이적 제안으로)
             offerNotice = Label("", 21, 40); offerNotice.color = PixelTheme.Accent; offerNotice.alignment = TextAnchor.MiddleCenter;
             offerButton = PixelButton("이적 제안 확인하기", () => OpenTransferOffers(), Parent, 68f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge).gameObject;
             offerNotice.gameObject.SetActive(false); offerButton.SetActive(false);
+            currentParent = Section(pages[1], "최근 결과", true);   // 최근 세 경기 (결과 · 라운드 · 상대 · 점수 · 내 평점)
             matchPage.BuildResult(Parent);
+            matchPage.OnRecent = i => { if (OnRecentMatch != null) OnRecentMatch(i); };   // 줄을 누르면 그 경기 결과 창
+            PixelButton("이번 시즌 전적 보기", () => { if (OnCareerResults != null) OnCareerResults(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
+                .GetComponentInChildren<Text>().fontSize = 22;   // 최근 결과 아래 (나만의 팀 리그 탭과 같은 자리)
             currentParent = Section(pages[1], "친선 경기", true);
             friendlyText = Label("", 22, 64);
             friendlyButton = PixelButton("친선 경기 하기", () => { if (OnPlayFriendly != null) OnPlayFriendly(); }, Parent, 68f, PixelTheme.AccentFill, PixelTheme.Accent);
             currentParent = Section(pages[1], "", true);
             tableTitle = Label("순위표", 26, 36); tableTitle.color = PixelTheme.Accent;   // "순위표 · 5부 리그" (SetTableTitle)
             matchPage.BuildTable(Parent);
-            PixelButton("이번 시즌 전적 보기", () => { if (OnCareerResults != null) OnCareerResults(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
-                .GetComponentInChildren<Text>().fontSize = 22;
             PixelButton("팀 선수단 보기", () => { if (OnOpenSquads != null) OnOpenSquads(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
                 .GetComponentInChildren<Text>().fontSize = 22;
-            currentParent = Section(pages[1], "개인 순위", true);
+            currentParent = Section(pages[1], "리그 선수 순위", true);
             matchPage.BuildLeaders(Parent);
 
             // CAREER: 선수 프로필, 이적 제안, 트로피 룸, 시즌 기록, 은퇴, 내가 키운 선수 (카드와 표로 보여 줌)

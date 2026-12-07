@@ -86,6 +86,7 @@ namespace MyFootballCareer
         {
             lookHair = p.hairColor; lookSkin = p.skinTone; lookKit = p.kitColor; lookBoots = p.bootColor; lookGloves = p.position == Position.Goalkeeper;
             if (stage != null) stage.SetLook(lookHair, lookSkin, lookKit, lookBoots, lookGloves);
+            UpdateCardPortrait();   // 홈 선수 카드 그림도 새 외형으로
         }
     }
 }

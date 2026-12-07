@@ -299,6 +299,46 @@ namespace MyFootballCareer
         }
 
         // 리그 전체 순위에서 상위 5명 + 5위 밖의 우리 팀 선수(최대 2명, 기록이 있는 선수만). 같은 기록이면 우리 팀 선수가 앞
+        // 나만의 팀 팀 개인 순위: 우리 팀 선수끼리 비교 (득점 · 도움 · 공격포인트 · 평점 · 수비 · 선방). 항목마다 상위 5명
+        public static List<LeaderBlockView> TeamLeadersView(SaveData club, Dictionary<string, SeasonLine> lines, List<SquadPlayer> squad, out string header)
+        {
+            var season = club.season;
+            int games = season != null ? Mathf.Min(season.nextMatchIndex, season.matches.Count) : 0;
+            if (games <= 0) { header = "첫 경기를 치르면 순위가 나옵니다."; return null; }
+            var ours = new List<Rival>();
+            foreach (var p in squad)
+            {
+                if (!lines.TryGetValue(p.name, out var l) || l.apps <= 0) continue;
+                ours.Add(new Rival { name = p.name, teamId = ClubSystem.ClubId, position = SquadSystem.ToPosition(p.role), played = games, apps = l.apps,
+                                     ratingSum = l.avg * l.apps, goals = l.goals, assists = l.assists, defense = l.defense, saves = l.saves });
+            }
+            header = season.matches.Count + "라운드 중 " + games + "라운드 진행 · 우리 팀 선수끼리";
+            System.Func<Rival, bool> enoughApps = r => r.played > 0 && r.apps >= BestElevenMinApps * r.played;
+            System.Func<Rival, string> perGame(System.Func<Rival, int> v) => r => r.apps > 0 ? "경기당 " + (v(r) / (float)r.apps).ToString("0.0#") : "";
+            LeaderBlockView Block(string title, System.Func<Rival, float> value, System.Func<Rival, string> text, System.Func<Rival, string> sub, System.Func<Rival, bool> qualified)
+            {
+                var list = ours.FindAll(r => (qualified == null || qualified(r)) && value(r) > 0f);   // 기록이 있는 선수만
+                list.Sort((a, b) => { int c = value(b).CompareTo(value(a)); return c != 0 ? c : string.CompareOrdinal(a.name, b.name); });
+                var block = new LeaderBlockView { title = title };
+                for (int i = 0; i < list.Count && i < 5; i++)
+                {
+                    var r = list[i];
+                    block.rows.Add(new LeaderRowView { rank = i + 1, name = r.name, team = "출전 " + r.apps + "경기", value = Mathf.RoundToInt(value(r)), role = ClubSystem.RoleOf(r.position),
+                                                       valueText = text(r), sub = sub != null ? sub(r) : "" });
+                }
+                return block;
+            }
+            return new List<LeaderBlockView>
+            {
+                Block("득점", r => r.goals, r => r.goals.ToString(), perGame(r => r.goals), null),
+                Block("도움", r => r.assists, r => r.assists.ToString(), perGame(r => r.assists), null),
+                Block("공격포인트", r => r.goals + r.assists, r => (r.goals + r.assists).ToString(), r => r.goals + "골 " + r.assists + "도움", null),
+                Block("평점", r => r.Avg, r => r.Avg.ToString("0.00"), null, enoughApps),
+                Block("수비", r => r.defense, r => r.defense.ToString(), perGame(r => r.defense), null),
+                Block("선방", r => r.saves, r => r.saves.ToString(), perGame(r => r.saves), null),
+            };
+        }
+
         static LeaderBlockView RankingOurs(MatchSettings ms, string title, List<Rival> rivals, List<Rival> ours, System.Func<Rival, float> value,
                                            System.Func<Rival, string> text, System.Func<Rival, string> sub, System.Func<Rival, bool> qualified)
         {

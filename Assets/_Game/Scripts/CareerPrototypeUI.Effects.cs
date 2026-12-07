@@ -32,7 +32,7 @@ namespace MyFootballCareer
             {
                 matchView.SeasonGoalsBefore = ReplaySeasonGoals; ReplaySeasonGoals = -1;
                 matchView.SeasonAssistsBefore = ReplaySeasonAssists; ReplaySeasonAssists = -1;
-                matchView.OwnKit = ReplayOwnKit; matchView.OppKit = ReplayOppKit; matchView.YouKit = ReplayYouKit; matchView.TeamMode = ReplayTeamMode;
+                matchView.OwnKit = ReplayOwnKit; matchView.OppKit = ReplayOppKit; matchView.YouKit = ReplayYouKit; matchView.TeamMode = ReplayTeamMode; matchView.Division = ReplayDivision;
                 matchView.OwnLabels = ReplayOwnLabels; ReplayOwnLabels = null;
                 matchView.OwnNames = ReplayOwnNames; matchView.OppNames = ReplayOppNames; ReplayOwnNames = ReplayOppNames = null;
                 matchView.Mirror = ReplayMirror; matchView.Live = ReplayLive; ReplayMirror = false; ReplayLive = null;

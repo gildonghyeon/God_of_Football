@@ -6,14 +6,14 @@ namespace MyFootballCareer
     // 한 줄 = 포지션 배지(색) · 이름 · 나이 · 능력(숫자+막대) · 이번 시즌 기록. 내 줄은 금색.
     public static class SquadDialog
     {
-        static readonly Color GkColor = new Color(.85f, .65f, .15f, 1f);
-        static readonly Color DfColor = new Color(.30f, .50f, .90f, 1f);
-        static readonly Color MfColor = new Color(.25f, .65f, .40f, 1f);
-        static readonly Color FwColor = new Color(.85f, .35f, .35f, 1f);
-        static readonly Color RowA = new Color(.12f, .16f, .25f, 1f);
-        static readonly Color RowB = new Color(.10f, .14f, .22f, 1f);
-        static readonly Color MeRow = new Color(.42f, .33f, .10f, 1f);
-        static readonly Color Card = new Color(.13f, .18f, .28f, 1f);
+        static readonly Color GkColor = PixelTheme.GkColor;
+        static readonly Color DfColor = PixelTheme.DfColor;
+        static readonly Color MfColor = PixelTheme.MfColor;
+        static readonly Color FwColor = PixelTheme.FwColor;
+        static readonly Color RowA = PixelTheme.RowA;
+        static readonly Color RowB = PixelTheme.RowB;
+        static readonly Color MeRow = PixelTheme.MeRow;
+        static readonly Color Card = PixelTheme.Tile;
 
         public static Color RoleColor(SquadRole r) { return r == SquadRole.GK ? GkColor : r == SquadRole.DF ? DfColor : r == SquadRole.MF ? MfColor : FwColor; }
 
@@ -28,26 +28,22 @@ namespace MyFootballCareer
                 Label(t, font, TacticSystem.Describe(v.tactic), 20, PixelTheme.Accent, .01f, 0f, .99f, 1f, TextAnchor.MiddleLeft);
                 if (v.layout != null) Pitch(parent, font, v, onTap);
             }
-            Header(parent, font, "1군  " + (v.tactic != null ? TacticSystem.FormationName(v.tactic.formation) : ""), true);
-            Grid(parent, font, v.starters, true, onTap);
-            Header(parent, font, "교체", false);
-            Grid(parent, font, v.subs, false, onTap);
+            Header(parent, font, "1군  " + (v.tactic != null ? TacticSystem.FormationName(v.tactic.formation) : ""), "이름 · 능력");
+            Grid(parent, font, v.starters, true, onTap, false);
+            Header(parent, font, "교체", "이름 · 능력");
+            Grid(parent, font, v.subs, false, onTap, false);
         }
 
         // 팀 요약 카드(리그·순위·팀 전력·1군 평균·평균 나이)와 유니폼 (선수단 창, 나만의 팀 팀관리/전술)
         public static void Summary(Transform parent, Font font, SquadView v)
         {
             // 팀 요약 카드: 리그 + 숫자 4개
-            var card = Block(parent, 74);
-            card.gameObject.AddComponent<Image>().color = Card;
-            var h = card.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(8, 8, 8, 8); h.spacing = 6;
-            h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
-            Stat(card, font, string.IsNullOrEmpty(v.division) ? "-" : v.division, "리그", true);
-            Stat(card, font, v.rank > 0 ? v.rank + "위" : "-", "순위", false);
-            Stat(card, font, v.strength > 0f ? v.strength.ToString("0") : "-", "팀 전력", false);
-            Stat(card, font, v.starterAvg.ToString("0"), "1군 평균", false);
-            Stat(card, font, v.avgAge > 0f ? v.avgAge.ToString("0.0") : "-", "평균 나이", false);
+            StatCard(parent, font,
+                (string.IsNullOrEmpty(v.division) ? "-" : v.division, "리그", true),
+                (v.rank > 0 ? v.rank + "위" : "-", "순위", false),
+                (v.strength > 0f ? v.strength.ToString("0") : "-", "팀 전력", false),
+                (v.starterAvg.ToString("0"), "1군 평균", false),
+                (v.avgAge > 0f ? v.avgAge.ToString("0.0") : "-", "평균 나이", false));
 
             // 유니폼: 홈·원정 두 벌
             int home = v.kitDesign >= 0 ? TeamKits.ClubDesignHome(v.kitDesign) : TeamKits.Home(v.teamId), away = v.kitDesign >= 0 ? TeamKits.ClubDesignAway(v.kitDesign) : TeamKits.Away(v.teamId);
@@ -65,12 +61,32 @@ namespace MyFootballCareer
             }
         }
 
+        // 요약 카드: 칸마다 큰 값 + 아래 작은 이름 (small이면 값이 노란 작은 글자, 리그 이름처럼 긴 값)
+        public static void StatCard(Transform parent, Font font, params (string value, string label, bool small)[] items)
+        {
+            var card = Block(parent, 74);
+            card.gameObject.AddComponent<Image>().color = Card;
+            var h = card.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(8, 8, 8, 8); h.spacing = 6;
+            h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
+            foreach (var it in items) Stat(card, font, it.value, it.label, it.small);
+        }
+
+        // 제목 줄 + 선수 표 (두 칸씩, 포지션 배지 · 이름 · 능력). 베스트 11처럼 다른 창에서도 같은 표를 씀
+        // decimals: 능력 대신 평균 평점(소수 한 자리), column: 오른쪽 위 안내 글
+        public static void Roster(Transform parent, Font font, string title, System.Collections.Generic.List<SquadRowView> rows,
+                                  System.Action<SquadRowView> onTap, bool decimals, string column)
+        {
+            Header(parent, font, title, column);
+            Grid(parent, font, rows, true, onTap, decimals);
+        }
+
         // 포메이션 그림: 잔디 위에 11자리 점과 이름 (아래가 우리 골대, 위로 공격)
         // 실제 경기장 비율에 가깝게, 가운데에 세로로 긴 판으로 그립니다. (우리 골대부터 상대 진영 일부까지)
         const float PitchW = 420f, PitchH = 440f;
         static float PitchY(float depth) { return .035f + depth * 1.25f; }   // 깊이(0=우리 골라인) -> 판 높이 비율
         // mark: 0 없음, 1 처음 고른 선수(금색), 2 두 번째 고른 선수(하늘색). home: 선수 본래 포지션 (자리와 다르면 빨간 테두리 + 이름 왼쪽에 본래 포지션)
-        static readonly Color PickGold = new Color(.98f, .80f, .28f, 1f), PickBlue = new Color(.56f, .82f, 1f, 1f), OffRed = new Color(.95f, .38f, .38f, 1f);
+        static readonly Color PickGold = PixelTheme.Accent, PickBlue = PixelTheme.OurText, OffRed = PixelTheme.Down;
         public static void Pitch(Transform parent, Font font, SquadView v, System.Action<SquadRowView> onTap,
                                  System.Func<SquadRowView, int> mark = null, System.Func<SquadRowView, SquadRole> home = null, bool decimals = false)
         {
@@ -115,11 +131,11 @@ namespace MyFootballCareer
                 string ability = m > 0 ? "<color=#10141E>" + rv + "</color>"
                                : wrong ? "<color=#F26060>" + rv + "</color>"
                                : "<color=#FBCC47>" + rv + "</color>";
-                var nameColor = m > 0 ? new Color(.06f, .08f, .12f, 1f) : Color.white;
+                var nameColor = m > 0 ? PixelTheme.TextDark : Color.white;
                 Fit(Label(name.rectTransform, font, homeText + surname + " " + ability, 15, nameColor, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter), 10);
                 if (m > 0)   // 고른 순서 (1, 2) 표시
                 {
-                    var tag = Point(box, new Color(.06f, .08f, .12f, 1f), x + 22f / PitchW, y + 20f / PitchH, 20f, 20f);
+                    var tag = Point(box, PixelTheme.TextDark, x + 22f / PitchW, y + 20f / PitchH, 20f, 20f);
                     parts.Add(tag.rectTransform);
                     Label(tag.rectTransform, font, m.ToString(), 13, pick, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
                 }
@@ -170,16 +186,16 @@ namespace MyFootballCareer
             Label(box, font, label, 14, PixelTheme.TextDim, 0f, 0f, 1f, .42f, TextAnchor.MiddleCenter);
         }
 
-        static void Header(Transform parent, Font font, string title, bool withColumns)
+        static void Header(Transform parent, Font font, string title, string column)
         {
             var row = Block(parent, 30);
             Label(row, font, title, 20, PixelTheme.Accent, .01f, 0f, .7f, 1f, TextAnchor.MiddleLeft);
-            Label(row, font, "이름 · 능력", 14, PixelTheme.TextDim, .7f, 0f, .99f, 1f, TextAnchor.MiddleRight);   // 나이·시즌 기록은 선수를 누르면
+            Label(row, font, column ?? "", 14, PixelTheme.TextDim, .6f, 0f, .99f, 1f, TextAnchor.MiddleRight);   // 나이·시즌 기록은 선수를 누르면
         }
 
         // 선수 목록을 두 줄(두 칸씩)로: 한 줄에 선수 둘
         // 위에서부터 공격수 → 미드필더 → 수비수 → 골키퍼 (같은 포지션 안에서는 원래 순서)
-        static void Grid(Transform parent, Font font, System.Collections.Generic.List<SquadRowView> source, bool starter, System.Action<SquadRowView> onTap)
+        static void Grid(Transform parent, Font font, System.Collections.Generic.List<SquadRowView> source, bool starter, System.Action<SquadRowView> onTap, bool decimals)
         {
             var list = new System.Collections.Generic.List<SquadRowView>();
             for (int role = (int)SquadRole.FW; role >= (int)SquadRole.GK; role--)
@@ -192,13 +208,13 @@ namespace MyFootballCareer
                     var cell = NewRect("Cell", line);
                     cell.anchorMin = new Vector2(k == 0 ? 0f : .505f, 0f); cell.anchorMax = new Vector2(k == 0 ? .495f : 1f, 1f);
                     cell.offsetMin = cell.offsetMax = Vector2.zero;
-                    Row(cell, font, list[i + k], (i / 2 + k) % 2, starter, onTap);
+                    Row(cell, font, list[i + k], (i / 2 + k) % 2, starter, onTap, decimals);
                 }
             }
         }
 
         // 선수 한 칸: 포지션 배지 · 이름 · 능력(숫자+막대). 나이·시즌 기록은 누르면 나오는 세부 창에서
-        static void Row(RectTransform row, Font font, SquadRowView r, int index, bool starter, System.Action<SquadRowView> onTap)
+        static void Row(RectTransform row, Font font, SquadRowView r, int index, bool starter, System.Action<SquadRowView> onTap, bool decimals)
         {
             var bg = row.gameObject.AddComponent<Image>(); bg.color = r.me ? MeRow : (index % 2 == 0 ? RowA : RowB);
             if (onTap != null)
@@ -214,47 +230,15 @@ namespace MyFootballCareer
             string name = r.name + (r.legend ? " ★" : "") + (string.IsNullOrEmpty(r.tag) ? "" : r.tag == "나" ? " ★" : " · " + r.tag);
             Fit(Label(row, font, name, 17, r.me ? Color.white : (starter ? PixelTheme.Text : PixelTheme.TextDim), .23f, 0f, .74f, 1f, TextAnchor.MiddleLeft), 11);
             // 능력: 숫자 + 막대
-            Label(row, font, r.rating.ToString("0"), 19, r.me ? PixelTheme.Accent : PixelTheme.Text, .74f, 0f, .97f, 1f, TextAnchor.MiddleRight);
+            Label(row, font, r.rating.ToString(decimals ? "0.0" : "0"), 19, r.me ? PixelTheme.Accent : PixelTheme.Text, .74f, 0f, .97f, 1f, TextAnchor.MiddleRight);
         }
 
-        // ---------- 공통 ----------
-        static RectTransform NewRect(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return go.GetComponent<RectTransform>();
-        }
-
-        static RectTransform Block(Transform parent, float height)
-        {
-            var r = NewRect("Block", parent);
-            var le = r.gameObject.AddComponent<LayoutElement>(); le.minHeight = height; le.preferredHeight = height;
-            return r;
-        }
-
-        static Image Img(Transform parent, Color c, float x0, float y0, float x1, float y1)
-        {
-            var r = NewRect("Image", parent);
-            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
-            var img = r.gameObject.AddComponent<Image>(); img.color = c; img.raycastTarget = false;
-            return img;
-        }
-
+        // ---------- 공통 (PixelUI의 공용 도우미를 씀) ----------
+        static RectTransform NewRect(string name, Transform parent) { return PixelUI.NewRect(name, parent); }
+        static RectTransform Block(Transform parent, float height) { return PixelUI.Block(parent, height); }
+        static Image Img(Transform parent, Color c, float x0, float y0, float x1, float y1) { return PixelUI.Img(parent, c, x0, y0, x1, y1); }
         static Text Label(Transform parent, Font font, string value, int size, Color color, float x0, float y0, float x1, float y1, TextAnchor align)
-        {
-            var r = NewRect("Text", parent);
-            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
-            var t = r.gameObject.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.text = value ?? ""; t.color = color; t.alignment = align; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            return t;
-        }
-
-        static Text Fit(Text t, int min)
-        {
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = min; t.resizeTextMaxSize = t.fontSize;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
-            return t;
-        }
+        { return PixelUI.Label(parent, font, value, size, color, x0, y0, x1, y1, align); }
+        static Text Fit(Text t, int min) { return PixelUI.Fit(t, min); }
     }
 }

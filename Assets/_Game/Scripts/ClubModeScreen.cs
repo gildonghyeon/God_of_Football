@@ -9,6 +9,7 @@ namespace MyFootballCareer
     {
         public string name, tactic, division;
         public int kit, season, legends;
+        public int kitDesign;               // 나만의 팀 유니폼 디자인 번호 (팀 탭 머리 배경의 색·무늬)
         public int squadCount;              // 선수단 인원 (최대 19)
         public float strength;
         public bool complete;               // 이번 시즌 경기를 모두 마침
@@ -16,10 +17,12 @@ namespace MyFootballCareer
         public int round, rounds;
         public int w, d, l, gf, ga;
         public List<TableRowView> table = new List<TableRowView>();
-        public List<ClubResultLine> results = new List<ClubResultLine>();   // 이번 시즌 치른 경기 전부 (1라운드부터)
+        public List<ClubResultLine> results = new List<ClubResultLine>();   // 이번 시즌 치른 경기 전부 (최근 경기부터)
         public List<RetiredPlayer> free = new List<RetiredPlayer>();   // 무료 영입 후보
         public List<SeasonSummary> history = new List<SeasonSummary>();
-        public string leadersHeader;                                // 개인 순위 (우리 팀 선수끼리)
+        public string leadersHeader;                                // 리그 선수 순위 (리그 전체, 우리 팀 선수는 금색)
+        public string teamLeadersHeader;                            // 팀 개인 순위 (우리 팀 선수끼리)
+        public List<LeaderBlockView> teamLeaders;
         public List<LeaderBlockView> leaders;
         public BestElevenSquadView best;
         public List<TrophyRecord> trophies = new List<TrophyRecord>();   // 나만의 팀 트로피 룸                            // 시즌이 끝나면 베스트 11 스쿼드
@@ -33,6 +36,8 @@ namespace MyFootballCareer
         public bool home;
         public string opponent = "", goals = "";
         public string label = "";             // 있으면 "NR · 홈" 대신 (친구 전적: "온라인 · 12/07 21:30")
+        public float rating = -1f;            // 선수 키우기: 내 평점 (-1이면 평점 칸 없음: 나만의 팀 · 친구 전적)
+        public bool bench;                    // 선수 키우기: 벤치에서 지켜본 경기
     }
 
     // 게임을 켰을 때의 모드 선택 화면에 보여 줄 내용
@@ -44,63 +49,48 @@ namespace MyFootballCareer
         public bool noPlayer;                      // 육성 중인 선수 없음 (은퇴 뒤): 그림은 그림자처럼
         public bool hasClub;                       // 나만의 팀이 있으면 선택 가능
         public string clubName = "", clubLine = "";
-        public int clubKit, legends, legendNeed;
+        public int clubKit, clubKitDesign, legends, legendNeed;   // clubKitDesign: 나만의 팀 유니폼 디자인 번호 (카드 배경 색·무늬)
+        // 선수 카드 (홈 선수 카드와 같은 모양): 능력치, 포지션, 소속 줄, 이번 시즌 경기 · 골 · 도움 (골키퍼: 경기 · 클린시트 · 선방률)
+        public int ovr; public Position position; public string cardLine = "";
+        public bool keeper; public int apps, goals, assists, cleanSheets; public string saveRate = "-";
+        // 나만의 팀 카드의 작은 기록 세 칸
+        public string clubRank = "-"; public int clubStrength, clubTrophies;
     }
 
     // 나만의 팀 모드 화면의 카드들 (버튼은 CareerPrototypeUI가 붙임)
     public static class ClubModeScreen
     {
-        static readonly Color Tile = new Color(.13f, .18f, .28f, 1f);
-        static readonly Color RowA = new Color(.12f, .16f, .25f, 1f), RowB = new Color(.10f, .14f, .22f, 1f);
-        static readonly Color MeRow = new Color(.42f, .33f, .10f, 1f);
-        static readonly Color UpZone = new Color(.35f, .85f, .5f, 1f), DownZone = new Color(.95f, .4f, .4f, 1f);
+        static readonly Color Tile = PixelTheme.Tile;
+        static readonly Color RowA = PixelTheme.RowA, RowB = PixelTheme.RowB;
+        static readonly Color MeRow = PixelTheme.MeRow;
+        static readonly Color UpZone = PixelTheme.Up, DownZone = PixelTheme.Down;
 
         static RectTransform Box(Transform p, Color c, float h)
         {
-            var b = MatchResultDialog.Block(p, h);
+            var b = PixelUI.Block(p, h);
             var img = b.gameObject.AddComponent<Image>(); img.color = c; img.raycastTarget = false;
             return b;
         }
         static Text L(Transform p, Font f, string s, int size, Color c, float x0, float y0, float x1, float y1, TextAnchor a, int min = 10)
-        { return MatchResultDialog.Fit(MatchResultDialog.Label(p, f, s, size, c, x0, y0, x1, y1, a), min); }
-
-        // 팀 카드: 유니폼, 이름, 부·시즌, 전술, 전력, 이번 시즌 성적
-        public static void Header(Transform p, Font f, ClubModeView v)
-        {
-            var b = Box(p, Tile, 150);
-            TeamKits.PreviewImage(b, v.kit, .02f, .06f, .20f, .94f);
-            L(b, f, v.name, 34, PixelTheme.Accent, .23f, .62f, .97f, .96f, TextAnchor.MiddleLeft, 18);
-            L(b, f, v.division + " · 시즌 " + v.season, 20, PixelTheme.Text, .23f, .38f, .97f, .62f, TextAnchor.MiddleLeft, 12);
-            L(b, f, v.tactic + " · 전력 " + v.strength.ToString("0") + " · 내가 키운 선수 " + v.legends + "명", 16, PixelTheme.TextDim, .23f, .06f, .97f, .36f, TextAnchor.MiddleLeft, 10);
-            var row = MatchResultDialog.Block(p, 64);
-            var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.spacing = 6; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
-            foreach (var (label, value) in new[] { ("승 · 무 · 패", v.w + " · " + v.d + " · " + v.l), ("득점 · 실점", v.gf + " · " + v.ga), ("진행", v.round + " / " + v.rounds) })
-            {
-                var t = MatchResultDialog.NewRect("Tile", row);
-                t.gameObject.AddComponent<Image>().color = Tile;
-                L(t, f, value, 24, PixelTheme.Text, .04f, .38f, .96f, 1f, TextAnchor.MiddleCenter, 12);
-                L(t, f, label, 14, PixelTheme.TextDim, .04f, 0f, .96f, .40f, TextAnchor.MiddleCenter, 10);
-            }
-        }
+        { return PixelUI.Fit(PixelUI.Label(p, f, s, size, c, x0, y0, x1, y1, a), min); }
 
         // 트로피 룸: 종류별 개수(받은 것은 금색)와 최근 트로피 (시즌 · 리그 · 종류 · 내용)
         static readonly TrophyKind[] ClubTrophyKinds = { TrophyKind.LeagueTitle, TrophyKind.Promotion, TrophyKind.TopScorer, TrophyKind.TopAssists, TrophyKind.TopDefender, TrophyKind.BestEleven };
-        static readonly Color Gold = new Color(.36f, .29f, .10f, 1f);
+        static readonly Color Gold = PixelTheme.MeRow;
 
         public static void Trophies(Transform p, Font f, List<TrophyRecord> list)
         {
             list = list ?? new List<TrophyRecord>();
             for (int i = 0; i < ClubTrophyKinds.Length; i += 3)
             {
-                var row = MatchResultDialog.Block(p, 70);
+                var row = PixelUI.Block(p, 70);
                 var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
                 h.spacing = 6; h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
                 for (int k = i; k < i + 3 && k < ClubTrophyKinds.Length; k++)
                 {
                     var kind = ClubTrophyKinds[k];
                     int n = list.FindAll(t => t.kind == kind).Count;
-                    var cell = MatchResultDialog.NewRect("Trophy", row);
+                    var cell = PixelUI.NewRect("Trophy", row);
                     cell.gameObject.AddComponent<Image>().color = n > 0 ? Gold : Tile;
                     L(cell, f, n > 0 ? "★ " + n : "-", 24, n > 0 ? PixelTheme.Accent : PixelTheme.TextDim, .04f, .40f, .96f, .98f, TextAnchor.MiddleCenter);
                     L(cell, f, AwardSystem.KindName(kind), 14, n > 0 ? PixelTheme.Text : PixelTheme.TextDim, .04f, .02f, .96f, .42f, TextAnchor.MiddleCenter);
@@ -108,13 +98,13 @@ namespace MyFootballCareer
             }
             if (list.Count == 0)
             {
-                var none = MatchResultDialog.Block(p, 44);
+                var none = PixelUI.Block(p, 44);
                 L(none, f, "아직 트로피가 없습니다. 우승·승격과 시즌 시상으로 채워 보세요.", 16, PixelTheme.TextDim, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
                 return;
             }
             // 화면에는 가장 최근 시즌만 (시즌이 쌓여도 길어지지 않게). 지난 시즌은 '시즌별 트로피 보기' 창에서
             var seasons = TrophySeasons(list);
-            var cap = MatchResultDialog.Block(p, 26);
+            var cap = PixelUI.Block(p, 26);
             L(cap, f, "최근 시즌 트로피", 16, PixelTheme.TextDim, 0f, 0f, .6f, 1f, TextAnchor.MiddleLeft);
             L(cap, f, "총 " + list.Count + "개 · " + seasons.Count + "시즌", 16, PixelTheme.Accent, .5f, 0f, 1f, 1f, TextAnchor.MiddleRight);
             TrophySeason(p, f, list, seasons[0]);
@@ -153,7 +143,7 @@ namespace MyFootballCareer
 
         public static void Table(Transform p, Font f, ClubModeView v)
         {
-            var head = MatchResultDialog.Block(p, 24);
+            var head = PixelUI.Block(p, 24);
             L(head, f, "순위", 14, PixelTheme.TextDim, .01f, 0f, .10f, 1f, TextAnchor.MiddleCenter);
             L(head, f, "팀", 14, PixelTheme.TextDim, .12f, 0f, .60f, 1f, TextAnchor.MiddleLeft);
             L(head, f, "승 · 무 · 패", 14, PixelTheme.TextDim, .60f, 0f, .80f, 1f, TextAnchor.MiddleCenter);
@@ -163,7 +153,7 @@ namespace MyFootballCareer
             {
                 var t = v.table[i];
                 var r = Box(p, t.me ? MeRow : i % 2 == 0 ? RowA : RowB, 32);
-                if (t.zone != 0) MatchResultDialog.Img(r, t.zone > 0 ? UpZone : DownZone, 0f, 0f, .008f, 1f);
+                if (t.zone != 0) PixelUI.Img(r, t.zone > 0 ? UpZone : DownZone, 0f, 0f, .008f, 1f);
                 L(r, f, t.pos.ToString(), 17, PixelTheme.Text, .01f, 0f, .10f, 1f, TextAnchor.MiddleCenter);
                 L(r, f, t.name, 16, t.me ? PixelTheme.Accent : PixelTheme.Text, .12f, 0f, .60f, 1f, TextAnchor.MiddleLeft);
                 L(r, f, t.w + " · " + t.d + " · " + t.l, 16, PixelTheme.Text, .60f, 0f, .80f, 1f, TextAnchor.MiddleCenter);
@@ -172,45 +162,28 @@ namespace MyFootballCareer
             }
         }
 
-        // 무료 영입 후보 한 줄: 모습, 이름·포지션·평점, 영입 버튼 자리(오른쪽 28%는 비워 둠). 줄 자체를 돌려줍니다.
-        // 전적 한 줄: 왼쪽 승·무·패 칸(색), 라운드·홈/원정·상대, 오른쪽 점수, 아래 우리 팀 득점자
+        // 이번 시즌 전적 창의 한 줄: 경기 탭 '최근 결과'와 같은 줄 (MatchPageView.FillResultRow)
         public static RectTransform ResultRow(Transform p, Font f, ClubResultLine r, int index)
         {
-            var b = Box(p, index % 2 == 0 ? RowA : RowB, string.IsNullOrEmpty(r.goals) ? 54 : 74);
-            L(b, f, "›", 26, PixelTheme.TextDim, .955f, 0f, 1f, 1f, TextAnchor.MiddleCenter, 12);   // 누를 수 있다는 표시
-            bool win = r.gf > r.ga, draw = r.gf == r.ga;
-            var badge = MatchResultDialog.Img(b, win ? new Color(.22f, .6f, .35f, 1f) : draw ? new Color(.4f, .42f, .48f, 1f) : new Color(.72f, .25f, .25f, 1f), .015f, .14f, .10f, .86f);
-            L(badge.rectTransform, f, win ? "승" : draw ? "무" : "패", 22, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter, 12);
-            float top = string.IsNullOrEmpty(r.goals) ? .0f : .42f;
-            L(b, f, (string.IsNullOrEmpty(r.label) ? r.round + "R · " + (r.home ? "홈" : "원정") : r.label) + " · " + r.opponent, 19, PixelTheme.Text, .13f, top, .76f, 1f, TextAnchor.MiddleLeft, 12);
-            L(b, f, r.gf + " - " + r.ga, 26, win ? PixelTheme.Accent : PixelTheme.Text, .74f, top, .95f, 1f, TextAnchor.MiddleCenter, 14);
-            if (!string.IsNullOrEmpty(r.goals)) L(b, f, "골  " + r.goals, 14, PixelTheme.TextDim, .13f, .04f, .95f, .44f, TextAnchor.MiddleLeft, 10);
+            var b = Box(p, index % 2 == 0 ? RowA : RowB, 52);
+            MatchPageView.FillResultRow(b, f, new RecentMatchRow
+            {
+                index = r.index, round = r.round, home = r.home, opp = r.opponent, gf = r.gf, ga = r.ga, label = r.label,
+                outcome = r.gf > r.ga ? "승리" : r.gf < r.ga ? "패배" : "무승부",
+                rating = r.rating, bench = r.bench, noRating = r.rating < 0f && !r.bench
+            });
             return b;
         }
 
+        // 무료 영입 후보 한 줄: 모습, 이름·포지션·평점, 영입 버튼 자리(오른쪽 28%는 비워 둠). 줄 자체를 돌려줍니다.
         public static RectTransform FreeRow(Transform p, Font f, RetiredPlayer lg, int index)
         {
             var r = Box(p, index % 2 == 0 ? RowA : RowB, 76);
             var sprite = PopupCards.LookSprite(lg.hairColor, lg.skinTone, lg.kitColor, lg.bootColor, r.gameObject, lg.position == Position.Goalkeeper);
-            if (sprite != null) { var img = MatchResultDialog.Img(r, Color.white, .01f, .04f, .12f, .96f); img.sprite = sprite; img.preserveAspect = true; }
+            if (sprite != null) { var img = PixelUI.Img(r, Color.white, .01f, .04f, .12f, .96f); img.sprite = sprite; img.preserveAspect = true; }
             L(r, f, lg.name, 20, PixelTheme.Text, .14f, .50f, .70f, .96f, TextAnchor.MiddleLeft, 12);
             L(r, f, Ko.Pos(lg.position) + " · 평점 " + Mathf.RoundToInt(lg.rating) + " · " + ClubSystem.LegendLine(lg), 14, PixelTheme.TextDim, .14f, .06f, .70f, .50f, TextAnchor.MiddleLeft, 10);
             return r;
-        }
-
-        // 모드 카드: 왼쪽 그림(선수 모습 또는 팀 유니폼), 오른쪽 모드 이름·설명. 비활성이면 흐리게
-        // shadow: 선수 그림을 검은 그림자로 (빈 자리)
-        public static RectTransform ModeCard(Transform p, Font f, string mode, string title, string line, Sprite art, int kit, bool enabled, bool shadow = false)
-        {
-            var b = Box(p, enabled ? Tile : new Color(.09f, .11f, .16f, 1f), 200);
-            Color dim = shadow ? new Color(0f, 0f, 0f, .55f) : enabled ? Color.white : new Color(1f, 1f, 1f, .35f);
-            if (art != null) { var img = MatchResultDialog.Img(b, dim, .05f, .15f, .28f, .85f); img.sprite = art; img.preserveAspect = true; }   // 나만의 팀 카드의 선수 그림과 같은 크기
-            else if (kit > 0) { var k = TeamKits.PreviewImage(b, kit, .05f, .15f, .28f, .85f); if (k != null) k.color = dim; }
-            else L(b, f, "?", 64, PixelTheme.TextDim, .03f, .05f, .30f, .95f, TextAnchor.MiddleCenter, 30);
-            L(b, f, mode, 18, enabled ? PixelTheme.TextDim : new Color(.5f, .5f, .55f, 1f), .34f, .74f, .97f, .94f, TextAnchor.MiddleLeft, 12);
-            L(b, f, title, shadow ? 26 : 34, shadow ? PixelTheme.TextDim : enabled ? PixelTheme.Accent : new Color(.45f, .45f, .5f, 1f), .34f, .40f, .97f, .74f, TextAnchor.MiddleLeft, 16);
-            L(b, f, line, 17, enabled ? PixelTheme.Text : new Color(.45f, .45f, .5f, 1f), .34f, .08f, .97f, .40f, TextAnchor.MiddleLeft, 11);
-            return b;
         }
 
         // 나만의 팀 시즌 결산
@@ -222,7 +195,7 @@ namespace MyFootballCareer
             L(b, f, teams + "팀 중", 16, PixelTheme.TextDim, .03f, .03f, .97f, .24f, TextAnchor.MiddleCenter, 10);
             if (move != 0)
             {
-                var m = Box(p, move > 0 ? new Color(.16f, .40f, .24f, 1f) : new Color(.45f, .16f, .16f, 1f), 44);
+                var m = Box(p, move > 0 ? PixelTheme.UpFill : PixelTheme.DownFill, 44);
                 L(m, f, move > 0 ? "▲ 승격!" : "▼ 강등", 22, Color.white, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
             }
             var r = Box(p, RowA, 40);
@@ -233,12 +206,12 @@ namespace MyFootballCareer
         {
             var b = Box(p, Tile, 170);
             var sprite = PopupCards.LookSprite(lg.hairColor, lg.skinTone, lg.kitColor, lg.bootColor, b.gameObject, lg.position == Position.Goalkeeper);
-            if (sprite != null) { var img = MatchResultDialog.Img(b, Color.white, .02f, .03f, .32f, .97f); img.sprite = sprite; img.preserveAspect = true; }
+            if (sprite != null) { var img = PixelUI.Img(b, Color.white, .02f, .03f, .32f, .97f); img.sprite = sprite; img.preserveAspect = true; }
             L(b, f, club + " 무료 영입", 16, PixelTheme.TextDim, .35f, .72f, .97f, .94f, TextAnchor.MiddleLeft, 11);
             L(b, f, lg.name, 36, PixelTheme.Accent, .35f, .38f, .97f, .72f, TextAnchor.MiddleLeft, 18);
             L(b, f, Ko.Pos(lg.position) + " · 평점 " + Mathf.RoundToInt(lg.rating), 18, PixelTheme.Text, .35f, .10f, .97f, .38f, TextAnchor.MiddleLeft, 12);
             var r = Box(p, RowA, 40);
-            L(r, f, "팀 전력 " + before.ToString("0") + " → " + after.ToString("0"), 20, after > before ? new Color(.55f, .95f, .65f, 1f) : PixelTheme.Text, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
+            L(r, f, "팀 전력 " + before.ToString("0") + " → " + after.ToString("0"), 20, after > before ? PixelTheme.Up : PixelTheme.Text, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
         }
 
         // ---------- 온라인 친구 대전 ----------

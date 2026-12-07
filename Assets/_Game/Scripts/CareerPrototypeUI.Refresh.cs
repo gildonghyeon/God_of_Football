@@ -15,6 +15,7 @@ namespace MyFootballCareer
         void UpdateStats(PlayerData p)
         {
             float cap = Mathf.Max(1f, settings.attributeCap);
+            float sum = 0f; int count = 0;
             for (int i = 0; i < statTexts.Length; i++)
             {
                 if (statTexts[i] == null) continue;
@@ -22,7 +23,9 @@ namespace MyFootballCareer
                 float value = p.Get(kind);
                 statTexts[i].text = Ko.Attr(kind) + "  " + Mathf.Floor(value).ToString("0") + (value >= settings.attributeCap ? "  최대" : "");
                 SetFill(statBars[i], value / cap);
+                sum += Mathf.Floor(value); count++;
             }
+            if (ovrText != null && count > 0) ovrText.text = Mathf.RoundToInt(sum / count).ToString();   // 선수 카드의 능력치 (보이는 능력치의 평균)
         }
 
         // 플레이어 화면이 열려 있을 때만 능력치와 훈련 진행도를 갱신합니다.
@@ -67,7 +70,7 @@ namespace MyFootballCareer
             if (text == lastStamina) return;
             lastStamina = text;
             staminaText.text = text;
-            if (playButton != null) ((Image)playButton.targetGraphic).color = canPlay ? PixelTheme.ButtonFill : PixelTheme.QuietFill;
+            if (playButton != null) ((Image)playButton.targetGraphic).color = canPlay ? PixelTheme.Primary : PixelTheme.QuietFill;   // 경기할 수 있으면 노란 주요 버튼
         }
 
         public void SetFriendly(string info, bool ready)
@@ -98,6 +101,7 @@ namespace MyFootballCareer
         public void SetCareer(CareerPageData data)
         {
             if (careerPage != null) careerPage.Set(data);
+            SetCardCareer(data);   // 홈 선수 카드의 소속 · 이번 시즌 기록
             if (data == null) return;
             if (retireFill != null) retireFill.color = data.canRetire ? PixelTheme.PurpleFill : PixelTheme.QuietFill;
             if (clubSquadButton != null && clubSquadButton.activeSelf != data.clubActive) clubSquadButton.SetActive(data.clubActive);

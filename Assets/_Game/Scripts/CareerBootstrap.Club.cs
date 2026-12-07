@@ -66,7 +66,7 @@ namespace MyFootballCareer
             var s = club.season;
             var v = new ClubModeView
             {
-                name = club.myClub.name, kit = TeamKits.Home(ClubSystem.ClubId), season = s.seasonNumber, legends = club.legends.Count,
+                name = club.myClub.name, kit = TeamKits.Home(ClubSystem.ClubId), kitDesign = club.myClub.kit, season = s.seasonNumber, legends = club.legends.Count,
                 tactic = TacticSystem.FormationName(club.myClub.formation) + " · " + TacticSystem.StyleName(club.myClub.style),
                 division = clubMs.DivisionName(s.division), strength = team != null ? team.strength : 0f,
                 complete = SeasonSystem.IsComplete(club), round = s.nextMatchIndex, rounds = s.matches.Count,
@@ -93,6 +93,7 @@ namespace MyFootballCareer
             ClubSystem.EnsureClubSquad(club);
             v.squadCount = ClubSystem.Squad(club).players.Count;
             v.leaders = ClubLeaders(out v.leadersHeader, out v.best);
+            v.teamLeaders = AwardSystem.TeamLeadersView(club, ClubSystem.SeasonLines(club, clubMs, settings), ClubSystem.Squad(club).players, out v.teamLeadersHeader);   // 팀 탭: 우리 팀 선수끼리의 순위
             bool newTrophies = AwardSystem.BackfillClubTrophies(club);                // 트로피 룸 전에 끝난 시즌의 우승·승격
             if (AwardSystem.EnsureAwards(club, clubMs, settings)) newTrophies = true;   // 시즌이 끝나면 트로피 (한 번만)
             if (newTrophies) clubSaves.TrySave(club, out _);
@@ -123,7 +124,7 @@ namespace MyFootballCareer
             var own = clubMs.FindTeam(ClubSystem.ClubId);
             ui.ReplayOwnTactic = TacticSystem.Of(own); ui.ReplayOppTactic = TacticSystem.Of(clubMs.FindTeam(record.opponentId));
             ui.ReplayOwnKit = TeamKits.Home(ClubSystem.ClubId); ui.ReplayOppKit = TeamKits.Opponent(ClubSystem.ClubId, record.opponentId);
-            ui.ReplayYouKit = 0; ui.ReplayTeamMode = true;
+            ui.ReplayYouKit = 0; ui.ReplayTeamMode = true; ui.ReplayDivision = club.season != null ? club.season.division : 0;
             ui.ReplayOwnLabels = TeamLabels(club, clubMs, ClubSystem.ClubId, -1, null);   // 우리 팀 이름표: 지금 뛰는 자리의 포지션 + 이름
             ui.ReplayOwnNames = TeamNames(club, clubMs, ClubSystem.ClubId); ui.ReplayOppNames = TeamNames(club, clubMs, record.opponentId);
             ui.ShowMatchReplay(record, club.player, club.myClub.name, () =>

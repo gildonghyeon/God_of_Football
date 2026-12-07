@@ -51,9 +51,9 @@ namespace MyFootballCareer
         // 받을 보상이 있으면 미션 탭 이름에 ! 표시
         public void SetMissionBadge(bool on)
         {
-            if (tabLabels[2] == null) return;
-            tabLabels[2].text = on ? "미션 !" : "미션";
-            tabLabels[2].color = on ? PixelTheme.Accent : PixelTheme.Text;
+            if (tabs[2] == null) return;
+            tabs[2].label.text = on ? "미션 !" : "미션";
+            tabs[2].SetAlert(on);
         }
         public void SetLeaders(string text) { if (leadersText != null) SetLines(leadersText, text, 2); }
 
@@ -68,7 +68,7 @@ namespace MyFootballCareer
         {
             if (playLabel == null) return;
             if (historyText != null) SetLines(historyText, history, 2);
-            playLabel.text = seasonComplete ? "다음 시즌 시작" : "다음 경기";
+            playLabel.text = seasonComplete ? "다음 시즌 시작" : "경기 시작 ▶";
             tSeasonComplete = seasonComplete;
             UpdateOfferNotice();
         }
@@ -149,27 +149,27 @@ namespace MyFootballCareer
             if (transferRoot == null) return;
             foreach (Transform child in transferRoot) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
             var cur = tCurrent;
-            Color good = new Color(.55f, .95f, .65f, 1f);
+            Color good = PixelTheme.Up;
             if (cur != null)
             {
                 var section = Section(transferRoot, "소속 팀", true);
                 var card = NewRect("Current", section);
-                card.gameObject.AddComponent<Image>().color = new Color(.12f, .20f, .34f, 1f);
+                card.gameObject.AddComponent<Image>().color = PixelTheme.RowB;
                 ConfigureStack(card.gameObject, 12, 10, 12, 12, 8);
                 var head = NewRect("Head", card); Height(head.gameObject, 84);
                 TeamKits.PreviewImage(head, TeamKits.Home(cur.teamId), 0f, 0f, .13f, 1f);
-                MatchResultDialog.Fit(MatchResultDialog.Label(head, font, cur.name, 24, PixelTheme.Text, .15f, .45f, .78f, .95f, TextAnchor.MiddleLeft), 14);
-                MatchResultDialog.Fit(MatchResultDialog.Label(head, font, TeamKits.Name(cur.teamId), 16, PixelTheme.TextDim, .15f, .05f, .78f, .45f, TextAnchor.MiddleLeft), 11);
-                MatchResultDialog.Label(head, font, cur.division > 0 ? cur.division + "부" : "", 18, PixelTheme.TextDim, .78f, .45f, 1f, .95f, TextAnchor.MiddleRight);
+                PixelUI.Fit(PixelUI.Label(head, font, cur.name, 24, PixelTheme.Text, .15f, .45f, .78f, .95f, TextAnchor.MiddleLeft), 14);
+                PixelUI.Fit(PixelUI.Label(head, font, TeamKits.Name(cur.teamId), 16, PixelTheme.TextDim, .15f, .05f, .78f, .45f, TextAnchor.MiddleLeft), 11);
+                PixelUI.Label(head, font, cur.division > 0 ? cur.division + "부" : "", 18, PixelTheme.TextDim, .78f, .45f, 1f, .95f, TextAnchor.MiddleRight);
                 if (cur.position > 0)   // 이번 시즌 순위 (시즌 중에는 지금 순위, 1위 금색). 이적 제안 카드와 같은 모양
-                    MatchResultDialog.Label(head, font, "이번 시즌 " + (cur.seasonDivision > 0 ? cur.seasonDivision + "부 " : "") + cur.position + "위" + (cur.teams > 0 ? " / " + cur.teams : ""), 16,
+                    PixelUI.Label(head, font, "이번 시즌 " + (cur.seasonDivision > 0 ? cur.seasonDivision + "부 " : "") + cur.position + "위" + (cur.teams > 0 ? " / " + cur.teams : ""), 16,
                         cur.position == 1 ? PixelTheme.Accent : PixelTheme.Text, .62f, .05f, 1f, .45f, TextAnchor.MiddleRight);
                 var tiles = TileRow(card);
                 MiniTile(tiles, "전력", cur.strength.ToString("0"), null, PixelTheme.TextDim);
                 MiniTile(tiles, "선발 확률", Mathf.RoundToInt(cur.startChance * 100f) + "%", null, PixelTheme.TextDim);
                 MiniTile(tiles, "주급", cur.wage > 0 ? SeasonSystem.Money(cur.wage) : "-", null, PixelTheme.TextDim);
                 MiniTile(tiles, "중시 능력", Ko.Attr(cur.focus), null, PixelTheme.TextDim);
-                MatchResultDialog.Label(NewRectH(card, 24), font, "내 평점 " + cur.myRating + "  ·  팀 요구 평점 " + cur.required, 16,
+                PixelUI.Label(NewRectH(card, 24), font, "내 평점 " + cur.myRating + "  ·  팀 요구 평점 " + cur.required, 16,
                     cur.myRating >= cur.required ? good : PixelTheme.DangerEdge, 0f, 0f, 1f, 1f, TextAnchor.MiddleCenter);
                 string curId = cur.teamId;
                 PixelButton("선수단 보기", () => { if (OnShowSquad != null) OnShowSquad(curId); }, card, 52f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
@@ -198,12 +198,12 @@ namespace MyFootballCareer
                 bool agreed = id == pendingTeamId;
                 // 제안 카드: 팀 이름 + 숫자 타일(지금 팀과의 차이) + 버튼 두 개
                 var card = NewRect("Offer", body);
-                card.gameObject.AddComponent<Image>().color = agreed ? new Color(.30f, .24f, .08f, 1f) : new Color(.13f, .18f, .28f, 1f);
+                card.gameObject.AddComponent<Image>().color = agreed ? PixelTheme.MeRow : PixelTheme.Tile;
                 ConfigureStack(card.gameObject, 12, 10, 12, 12, 8);
                 var head = NewRect("Head", card); Height(head.gameObject, 84);
                 TeamKits.PreviewImage(head, TeamKits.Home(offer.teamId), 0f, 0f, .13f, 1f);
-                MatchResultDialog.Fit(MatchResultDialog.Label(head, font, offer.teamName, 24, PixelTheme.Accent, .15f, .45f, .7f, .95f, TextAnchor.MiddleLeft), 14);
-                MatchResultDialog.Fit(MatchResultDialog.Label(head, font, TeamKits.Name(offer.teamId), 16, PixelTheme.TextDim, .15f, .05f, .7f, .45f, TextAnchor.MiddleLeft), 11);
+                PixelUI.Fit(PixelUI.Label(head, font, offer.teamName, 24, PixelTheme.Accent, .15f, .45f, .7f, .95f, TextAnchor.MiddleLeft), 14);
+                PixelUI.Fit(PixelUI.Label(head, font, TeamKits.Name(offer.teamId), 16, PixelTheme.TextDim, .15f, .05f, .7f, .45f, TextAnchor.MiddleLeft), 11);
                 // 부: 지금보다 높은 부면 ▲ 초록, 낮은 부면 ▼ 빨강
                 string divText = offer.division > 0 ? offer.division + "부" : "";
                 Color divColor = PixelTheme.TextDim;
@@ -212,9 +212,9 @@ namespace MyFootballCareer
                     bool up = offer.division < cur.division;
                     divText = (up ? "▲ " : "▼ ") + divText; divColor = up ? good : PixelTheme.DangerEdge;
                 }
-                MatchResultDialog.Label(head, font, agreed ? "확정" : divText, 18, agreed ? PixelTheme.Accent : divColor, .7f, .45f, 1f, .95f, TextAnchor.MiddleRight);
+                PixelUI.Label(head, font, agreed ? "확정" : divText, 18, agreed ? PixelTheme.Accent : divColor, .7f, .45f, 1f, .95f, TextAnchor.MiddleRight);
                 if (offer.lastPosition > 0)   // 이번 시즌 그 팀의 최종 순위 (1위 금색)
-                    MatchResultDialog.Label(head, font, "이번 시즌 " + (offer.lastDivision > 0 ? offer.lastDivision + "부 " : "") + offer.lastPosition + "위" + (offer.lastTeams > 0 ? " / " + offer.lastTeams : ""), 16,
+                    PixelUI.Label(head, font, "이번 시즌 " + (offer.lastDivision > 0 ? offer.lastDivision + "부 " : "") + offer.lastPosition + "위" + (offer.lastTeams > 0 ? " / " + offer.lastTeams : ""), 16,
                         offer.lastPosition == 1 ? PixelTheme.Accent : PixelTheme.Text, .62f, .05f, 1f, .45f, TextAnchor.MiddleRight);
                 var tiles = TileRow(card);
                 Color dc = PixelTheme.TextDim;
@@ -246,7 +246,7 @@ namespace MyFootballCareer
         static string Delta(float diff, string format, out Color color)
         {
             if (Mathf.Abs(diff) < 0.5f) { color = PixelTheme.TextDim; return "="; }
-            color = diff > 0f ? new Color(.55f, .95f, .65f, 1f) : PixelTheme.DangerEdge;
+            color = diff > 0f ? PixelTheme.Up : PixelTheme.DangerEdge;
             return (diff > 0f ? "▲ " : "▼ ") + Mathf.Abs(diff).ToString(format);
         }
 
@@ -264,11 +264,11 @@ namespace MyFootballCareer
         void MiniTile(Transform row, string label, string value, string delta, Color deltaColor)
         {
             var tile = NewRect("Tile", row);
-            tile.gameObject.AddComponent<Image>().color = new Color(.09f, .12f, .19f, 1f);
-            MatchResultDialog.Fit(MatchResultDialog.Label(tile, font, value, 21, PixelTheme.Text, .04f, .50f, .96f, .98f, TextAnchor.MiddleCenter), 12);
+            tile.gameObject.AddComponent<Image>().color = PixelTheme.BarBack;
+            PixelUI.Fit(PixelUI.Label(tile, font, value, 21, PixelTheme.Text, .04f, .50f, .96f, .98f, TextAnchor.MiddleCenter), 12);
             if (!string.IsNullOrEmpty(delta))
-                MatchResultDialog.Fit(MatchResultDialog.Label(tile, font, delta, 14, deltaColor, .04f, .27f, .96f, .52f, TextAnchor.MiddleCenter), 10);
-            MatchResultDialog.Fit(MatchResultDialog.Label(tile, font, label, 13, PixelTheme.TextDim, .04f, .02f, .96f, .29f, TextAnchor.MiddleCenter), 9);
+                PixelUI.Fit(PixelUI.Label(tile, font, delta, 14, deltaColor, .04f, .27f, .96f, .52f, TextAnchor.MiddleCenter), 10);
+            PixelUI.Fit(PixelUI.Label(tile, font, label, 13, PixelTheme.TextDim, .04f, .02f, .96f, .29f, TextAnchor.MiddleCenter), 9);
         }
 
         // 돈, 주급, 동시 훈련 레벨과 다음 레벨 가격 (price < 0이면 최고 레벨)

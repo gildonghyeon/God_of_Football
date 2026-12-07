@@ -732,11 +732,25 @@ namespace MyFootballCareer
             var next = season.matches[season.nextMatchIndex];
             v.header = "시즌 " + season.seasonNumber + " · " + where + " · " + next.round + " / " + season.matches.Count + " 라운드";
             v.own = TeamName(save, ms); v.opp = next.opponentName; v.home = next.home; v.ownId = save.teamId; v.oppId = next.opponentId;
+            SetRanks(v, save, ms);
             var ownT = TacticSystem.Of(ms.FindTeam(save.teamId)); var oppT = TacticSystem.Of(ms.FindTeam(next.opponentId));
             v.ownTactic = TacticSystem.Describe(ownT); v.oppTactic = TacticSystem.Describe(oppT);
             string role = "내 역할 " + TacticSystem.KindName(TacticSystem.KindAt(ownT.formation, SquadSystem.MySlot(save, ms)));
             v.note = role + (season.division > 0 ? "   ·   내 평점 " + PlayerRating(save, ms, career).ToString("0") + " / 권장 " + ms.RecommendedRating(season.division).ToString("0") : "");
             return v;
+        }
+
+        // 다음 경기 카드의 팀 이름 아래 작은 글: "4위 · 승점 18" (순위표에 없으면 빈 글자)
+        static void SetRanks(NextMatchView v, SaveData save, MatchSettings ms)
+        {
+            var table = Standings(save, ms);
+            v.ownRank = RankText(table, v.ownId); v.oppRank = RankText(table, v.oppId);
+        }
+
+        static string RankText(List<StandingRow> table, string id)
+        {
+            int i = table.FindIndex(r => r.id == id);
+            return i < 0 ? "" : (i + 1) + "위 · 승점 " + table[i].Points;
         }
 
         // 나만의 팀의 다음 경기 카드 (선수 키우기와 같은 카드)
@@ -762,33 +776,31 @@ namespace MyFootballCareer
             var next = season.matches[season.nextMatchIndex];
             v.header = "시즌 " + season.seasonNumber + " · " + where + " · " + next.round + " / " + season.matches.Count + " 라운드";
             v.own = TeamName(save, ms); v.opp = next.opponentName; v.home = next.home; v.ownId = save.teamId; v.oppId = next.opponentId;
+            SetRanks(v, save, ms);
             var ownTeam = ms.FindTeam(save.teamId); var oppTeam = ms.FindTeam(next.opponentId);
             v.ownTactic = ownTeam != null ? TacticSystem.Describe(TacticSystem.Of(ownTeam)) : "";
             v.oppTactic = oppTeam != null ? TacticSystem.Describe(TacticSystem.Of(oppTeam)) : "";
             return v;
         }
 
+        // 경기 탭 '최근 결과': 치른 경기 중 최근 세 경기 (최근 경기부터)
         public static ResultView LastView(SaveData save, MatchSettings ms)
         {
             var season = save.season;
             var v = new ResultView();
-            if (season.nextMatchIndex <= 0 || season.nextMatchIndex > season.matches.Count) return v;
-            var m = season.matches[season.nextMatchIndex - 1];
-            v.any = true;
-            v.label = "지난 경기 · " + m.round + "라운드";
-            v.own = TeamName(save, ms); v.opp = m.opponentName; v.gf = m.goalsFor; v.ga = m.goalsAgainst;
-            v.outcome = m.goalsFor > m.goalsAgainst ? "승리" : (m.goalsFor < m.goalsAgainst ? "패배" : "무승부");
-            var own = new List<string>(); var opp = new List<string>();
-            if (m.goalNotes != null)
-                foreach (var g in m.goalNotes)
-                    (g.ours ? own : opp).Add(g.minute + "' " + g.scorer + (string.IsNullOrEmpty(g.how) ? "" : " [" + g.how + "]") + (string.IsNullOrEmpty(g.assist) ? "" : " (" + g.assist + ")"));
-            v.ownGoals = string.Join("\n", own); v.oppGoals = string.Join("\n", opp);
-            int passPercent = m.passesAttempted > 0 ? Mathf.RoundToInt(100f * m.passesCompleted / m.passesAttempted) : 0;
-            v.myLine = !m.playerPlayed ? "벤치 대기 (출전하지 못함)" + (m.wage > 0 ? "   주급 +" + Money(m.wage) : "")
-                : save.player.position == Position.Goalkeeper && !save.teamMode
-                  ? "평점 " + m.rating.ToString("0.0") + "   선방 " + m.defensiveActions + "   선방률 " + SaveRateText(m.defensiveActions, m.goalsAgainst) + (m.goalsAgainst == 0 ? "   클린시트" : "") + "   패스 " + passPercent + "%"
-                  : "평점 " + m.rating.ToString("0.0") + "   골 " + m.playerGoals + "   도움 " + m.playerAssists
-                  + "   유효슈팅 " + m.playerShotsOn + "/" + m.playerShots + "   패스 " + passPercent + "%";
+            int last = Mathf.Min(season.nextMatchIndex, season.matches.Count) - 1;
+            for (int i = last; i >= 0 && v.recent.Count < 3; i--)
+            {
+                var m = season.matches[i];
+                if (!m.played) continue;
+                v.recent.Add(new RecentMatchRow
+                {
+                    index = i, round = m.round, opp = m.opponentName, home = m.home, gf = m.goalsFor, ga = m.goalsAgainst,
+                    outcome = m.goalsFor > m.goalsAgainst ? "승리" : (m.goalsFor < m.goalsAgainst ? "패배" : "무승부"),
+                    bench = !m.playerPlayed, rating = m.rating
+                });
+            }
+            v.any = v.recent.Count > 0;
             return v;
         }
 
@@ -803,7 +815,7 @@ namespace MyFootballCareer
                 outcome = m.goalsFor > m.goalsAgainst ? "승리" : (m.goalsFor < m.goalsAgainst ? "패배" : "무승부"),
                 bench = !m.playerPlayed, rating = m.rating, myGoals = m.playerGoals, myAssists = m.playerAssists,
                 shots = m.playerShots, shotsOn = m.playerShotsOn, defense = m.defensiveActions, keeper = save.player.position == Position.Goalkeeper, teamMode = save.teamMode,
-                passText = m.passesCompleted + "/" + m.passesAttempted,
+                passText = m.passesCompleted + "/" + m.passesAttempted, myName = save.player != null ? save.player.playerName : "",
             };
             if (m.goalNotes != null) v.goals.AddRange(m.goalNotes);
             if (m.box != null && m.box.statNames != null && m.box.statNames.Length > 0) v.box = m.box;   // 우리 팀 기록과 MVP (예전 저장의 경기에는 없음)
