@@ -219,7 +219,7 @@ namespace MyFootballCareer
             staminaText = TextNode("", seasonHead, 18); Stretch(staminaText.rectTransform);
             staminaText.alignment = TextAnchor.MiddleRight; staminaText.lineSpacing = .9f;
             matchPage.BuildNext(Parent);
-            var play = NextMatchButtons(matchPage, "경기 시작 ▶", () => onPlayMatch());   // 카드 안 버튼 줄 (나만의 팀과 같은 모양)
+            var play = NextMatchButtons(matchPage, "경기 시작 ▶", () => onPlayMatch());   // 카드 안 버튼 줄 (감독 커리어와 같은 모양)
             playLabel = play.GetComponentInChildren<Text>(); playButton = play;
             // 시즌이 끝나고 이적 제안이 들어왔으면: 알림과 '이적 제안 확인하기' (커리어 탭의 이적 제안으로)
             offerNotice = Label("", 21, 40); offerNotice.color = PixelTheme.Accent; offerNotice.alignment = TextAnchor.MiddleCenter;
@@ -267,7 +267,7 @@ namespace MyFootballCareer
             careerPage.BuildRetire(Parent);
             var retire = PixelButton("은퇴하기", () => { if (OnRetire != null) OnRetire(); }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             retireFill = (Image)retire.targetGraphic;
-            currentParent = Section(pages[3], "내가 키운 선수 · 나만의 팀", true);   // 은퇴 선수 목록 (누르면 커리어 기록)
+            currentParent = Section(pages[3], "내가 키운 선수 · 감독 커리어", true);   // 은퇴 선수 목록 (누르면 커리어 기록)
             careerPage.BuildLegends(Parent);
 
             // 미션: 출석 보상, 일일 미션

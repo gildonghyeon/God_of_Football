@@ -57,10 +57,10 @@ namespace MyFootballCareer
             var tag = NewRect("ModeTag", slot);
             tag.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             tag.anchorMin = tag.anchorMax = new Vector2(0f, 1f); tag.pivot = new Vector2(0f, 1f);
-            tag.anchoredPosition = new Vector2(18f, 0f); tag.sizeDelta = new Vector2(300f, ModeTagHeight);
+            tag.anchoredPosition = new Vector2(18f, 0f); tag.sizeDelta = new Vector2(350f, ModeTagHeight);
             // 이름 칸 (번호 칸 뒤에 겹쳐 놓음)
             var nameEdge = PixelUI.Slant(tag, PixelTheme.Outline, 0f, 0f, 0f, 1f);
-            nameEdge.rectTransform.offsetMin = new Vector2(56, 0); nameEdge.rectTransform.offsetMax = new Vector2(248, 0); nameEdge.Parallelogram(14);
+            nameEdge.rectTransform.offsetMin = new Vector2(56, 0); nameEdge.rectTransform.offsetMax = new Vector2(306, 0); nameEdge.Parallelogram(14);   // '선수 커리어'가 줄지 않게
             var nameFill = PixelUI.Slant(nameEdge.transform, labelFill, 0f, 0f, 1f, 1f);
             nameFill.rectTransform.offsetMin = new Vector2(4, 3); nameFill.rectTransform.offsetMax = new Vector2(-4, -3); nameFill.Parallelogram(12);
             PixelUI.Fit(PixelUI.Label(nameEdge.transform, font, label, 22, labelText, .14f, 0f, .9f, 1f, TextAnchor.MiddleCenter), 14);
@@ -138,9 +138,9 @@ namespace MyFootballCareer
             sep.gameObject.AddComponent<Image>().color = PixelTheme.Outline;
             var foot = NewRect("Foot", body);
             ConfigureStack(foot.gameObject, 14, 14, 14, 16, 0);
-            PrimaryButton(v.noPlayer ? "새 선수 만들기 ▶" : "선수 키우기 시작 ▶", () => { if (OnPickCareer != null) OnPickCareer(); }, foot, 84f);
+            PrimaryButton(v.noPlayer ? "새 선수 만들기 ▶" : "선수 커리어 시작 ▶", () => { if (OnPickCareer != null) OnPickCareer(); }, foot, 84f);
 
-            ModeTag(slot, "01", "선수 키우기", PixelTheme.Accent, PixelTheme.TextDark, false);
+            ModeTag(slot, "01", "선수 커리어", PixelTheme.Accent, PixelTheme.TextDark, false);
         }
 
         // 나만의 팀 팀 탭 머리 (디자인 후보 N1): 화면 폭 전체에 우리 팀 유니폼 색·무늬 배경 + 부·시즌 칩, 큰 유니폼, 팀 이름.
@@ -228,15 +228,20 @@ namespace MyFootballCareer
             goals.rectTransform.offsetMax = new Vector2(-18, 0);
         }
 
-        // 머리 배경 위 무늬: 줄무늬(세로), 후프(가로), 반반(오른쪽 절반), 어깨띠(사선 띠), 단색(옅은 빗금)
+        // 머리 배경 위 무늬: 줄무늬(세로), 후프(가로), 반반(오른쪽 절반), 어깨띠(사선 띠). 단색은 무늬 없음.
+        // 눈이 피로하지 않게 무늬는 아주 옅게(.14) 깔고, 그 위를 살짝 어둡게 덮어 글자가 잘 보이게 함
         void KitPatternOverlay(RectTransform band, KitPattern pattern, Color second)
         {
-            var tint = new Color(second.r, second.g, second.b, .35f);
-            if (pattern == KitPattern.Halves) { PixelUI.Img(band, tint, .5f, 0f, 1f, 1f); return; }
-            if (pattern == KitPattern.Sash) { var s = PixelUI.Slant(band, tint, .22f, 0f, .62f, 1f); s.Parallelogram(150); return; }
-            var img = PixelUI.Img(band, pattern == KitPattern.Solid ? Color.white : tint, 0f, 0f, 1f, 1f);
-            img.type = Image.Type.Tiled;
-            img.sprite = pattern == KitPattern.Stripes ? StripeSprite(true) : pattern == KitPattern.Hoops ? StripeSprite(false) : PixelUI.Stripes();
+            var tint = new Color(second.r, second.g, second.b, .14f);
+            if (pattern == KitPattern.Halves) PixelUI.Img(band, tint, .5f, 0f, 1f, 1f);
+            else if (pattern == KitPattern.Sash) { var s = PixelUI.Slant(band, tint, .22f, 0f, .62f, 1f); s.Parallelogram(150); }
+            else if (pattern == KitPattern.Stripes || pattern == KitPattern.Hoops)
+            {
+                var img = PixelUI.Img(band, tint, 0f, 0f, 1f, 1f);
+                img.type = Image.Type.Tiled;
+                img.sprite = StripeSprite(pattern == KitPattern.Stripes);
+            }
+            PixelUI.Img(band, new Color(0f, 0f, 0f, .18f), 0f, 0f, 1f, 1f);   // 전체를 살짝 어둡게
         }
 
         // 줄무늬 한 칸 (흰색, Image.color로 물들임): 26칸 칠하고 52칸 비움. vertical이면 세로 줄무늬
@@ -343,7 +348,7 @@ namespace MyFootballCareer
             var ch = chips.gameObject.AddComponent<HorizontalLayoutGroup>();
             ch.spacing = 8; ch.childAlignment = TextAnchor.UpperLeft;
             ch.childControlWidth = true; ch.childControlHeight = true; ch.childForceExpandWidth = false; ch.childForceExpandHeight = true;
-            var line = HeadChip(chips, open ? v.clubLine : "선수 키우기에서 은퇴한 선수로 창단", new Color(0f, 0f, 0f, .45f), Color.white);
+            var line = HeadChip(chips, open ? v.clubLine : "선수 커리어에서 은퇴한 선수로 창단", new Color(0f, 0f, 0f, .45f), Color.white);
             line.fontSize = 20; line.resizeTextForBestFit = true; line.resizeTextMinSize = 12; line.resizeTextMaxSize = 20;
 
             // 팀 이름 (창단 전이면 안내)
@@ -392,15 +397,15 @@ namespace MyFootballCareer
             sep.gameObject.AddComponent<Image>().color = PixelTheme.Outline;
             var foot = NewRect("Foot", body);
             ConfigureStack(foot.gameObject, 14, 14, 14, 16, 0);
-            if (open) PixelButton("나만의 팀 시작 ▶", () => { if (OnPickClub != null) OnPickClub(); }, foot, 84f, PixelTheme.TabActive, PixelTheme.Bar);
-            else if (canFound) PixelButton("나만의 팀 만들기 ▶", () => ShowFoundDialog(), foot, 84f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);   // 나만의 팀이 없을 때 여기서 창단
+            if (open) PixelButton("감독 커리어 시작 ▶", () => { if (OnPickClub != null) OnPickClub(); }, foot, 84f, PixelTheme.TabActive, PixelTheme.Bar);
+            else if (canFound) PixelButton("내 팀 창단 ▶", () => ShowFoundDialog(), foot, 84f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);   // 감독 커리어가 없을 때 여기서 창단
             else
             {
-                var locked = PixelButton("은퇴 선수 " + v.legendNeed + "명이 모이면 창단", () => SetStatus("은퇴 선수 " + v.legendNeed + "명이 모이면 나만의 팀을 만들 수 있습니다."), foot, 84f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+                var locked = PixelButton("은퇴 선수 " + v.legendNeed + "명이 모이면 창단", () => SetStatus("은퇴 선수 " + v.legendNeed + "명이 모이면 내 팀을 만들 수 있습니다."), foot, 84f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
                 var lt = locked.GetComponentInChildren<Text>(); lt.color = PixelTheme.TextDim; lt.fontSize = 22;
             }
 
-            ModeTag(slot, "02", "나만의 팀", open ? PixelTheme.Our : canFound ? PixelTheme.PurpleFill : PixelTheme.QuietEdge, Color.white, !open && !canFound);
+            ModeTag(slot, "02", "감독 커리어", open ? PixelTheme.Our : canFound ? PixelTheme.PurpleFill : PixelTheme.QuietEdge, Color.white, !open && !canFound);
         }
     }
 }

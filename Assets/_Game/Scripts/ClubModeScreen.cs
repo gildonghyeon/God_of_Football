@@ -76,7 +76,6 @@ namespace MyFootballCareer
 
         // 트로피 룸: 종류별 개수(받은 것은 금색)와 최근 트로피 (시즌 · 리그 · 종류 · 내용)
         static readonly TrophyKind[] ClubTrophyKinds = { TrophyKind.LeagueTitle, TrophyKind.Promotion, TrophyKind.TopScorer, TrophyKind.TopAssists, TrophyKind.TopDefender, TrophyKind.BestEleven };
-        static readonly Color Gold = PixelTheme.MeRow;
 
         public static void Trophies(Transform p, Font f, List<TrophyRecord> list)
         {
@@ -91,7 +90,8 @@ namespace MyFootballCareer
                     var kind = ClubTrophyKinds[k];
                     int n = list.FindAll(t => t.kind == kind).Count;
                     var cell = PixelUI.NewRect("Trophy", row);
-                    cell.gameObject.AddComponent<Image>().color = n > 0 ? Gold : Tile;
+                    cell.gameObject.AddComponent<Image>().color = n > 0 ? PixelTheme.CardMid : Tile;   // 받은 트로피: 금빛 테두리만 (바탕은 다른 칸과 같은 어두운 색)
+                    if (n > 0) { var inside = PixelUI.NewRect("Inside", cell); PixelUI.Stretch(inside); inside.offsetMin = new Vector2(3, 3); inside.offsetMax = new Vector2(-3, -3); inside.gameObject.AddComponent<Image>().color = Tile; }
                     L(cell, f, n > 0 ? "★ " + n : "-", 24, n > 0 ? PixelTheme.Accent : PixelTheme.TextDim, .04f, .40f, .96f, .98f, TextAnchor.MiddleCenter);
                     L(cell, f, AwardSystem.KindName(kind), 14, n > 0 ? PixelTheme.Text : PixelTheme.TextDim, .04f, .02f, .96f, .42f, TextAnchor.MiddleCenter);
                 }
@@ -133,7 +133,8 @@ namespace MyFootballCareer
                 var got = items.FindAll(t => t.kind == kind);
                 bool won = got.Count > 0;
                 bool tall = kind == TrophyKind.BestEleven;   // 최대 11명 이름 → 두 줄
-                var r = Box(p, won ? Gold : (i % 2 == 0 ? RowA : RowB), tall ? 68 : 34);
+                var r = Box(p, i % 2 == 0 ? RowA : RowB, tall ? 68 : 34);   // 받은 부문: 줄 바탕은 그대로, 왼쪽에 금빛 막대
+                if (won) { var bar = PixelUI.NewRect("Won", r); bar.anchorMin = Vector2.zero; bar.anchorMax = new Vector2(0f, 1f); bar.offsetMin = Vector2.zero; bar.offsetMax = new Vector2(5, 0); bar.gameObject.AddComponent<Image>().color = PixelTheme.Accent; }
                 L(r, f, "★ " + AwardSystem.KindName(kind), 17, won ? PixelTheme.Accent : new Color(.45f, .48f, .55f, 1f), .03f, 0f, .30f, 1f, TextAnchor.MiddleLeft);
                 string detail = won ? string.Join(" / ", got.ConvertAll(t => t.detail)) : "·  ·  ·";   // 못 받은 부문은 점선처럼 비움
                 var d = L(r, f, detail, 15, won ? PixelTheme.Text : new Color(.38f, .41f, .48f, 1f), .30f, tall ? .06f : 0f, .98f, tall ? .94f : 1f, TextAnchor.MiddleRight);   // 받은 사람·빈 표시 모두 오른쪽에 붙임

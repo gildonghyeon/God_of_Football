@@ -251,7 +251,7 @@ namespace MyFootballCareer
             if (!inClub) return;
             ui.RefreshOnline();
             if (error != null) { ui.ShowPopup("친구를 찾지 못했습니다", error, 80f); return; }
-            if (found == null || team == null) { ui.ShowPopup("친구를 찾지 못했습니다", "코드를 다시 확인해 주세요.\n친구가 나만의 팀의 온라인 탭을 한 번 열어야 코드가 등록됩니다.", 110f); return; }
+            if (found == null || team == null) { ui.ShowPopup("친구를 찾지 못했습니다", "코드를 다시 확인해 주세요.\n친구가 감독 커리어의 온라인 탭을 한 번 열어야 코드가 등록됩니다.", 110f); return; }
             if (found.playerId == cloudBackend.PlayerId) { ui.SetStatus("내 친구 코드입니다."); return; }
             onlineTeams[found.playerId] = team;
             ShowFriendTeam(found.playerId);

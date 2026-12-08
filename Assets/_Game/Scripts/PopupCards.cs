@@ -168,11 +168,11 @@ namespace MyFootballCareer
             CareerRecord(p, f, v, "은퇴하면 '내가 키운 선수'에 남습니다");
             Caption(p, f, "은퇴 후");
             Note(p, f, "내가 키운 선수 " + (legends + 1) + "명이 됩니다", PixelTheme.Text);
-            Note(p, f, need > 0 ? "은퇴 선수는 나만의 팀 모드의 선수가 됩니다" : "나만의 팀 모드에서 무료로 영입할 수 있습니다", PixelTheme.TextDim, 15);
+            Note(p, f, need > 0 ? "은퇴 선수는 감독 커리어의 선수가 됩니다" : "감독 커리어에서 무료로 영입할 수 있습니다", PixelTheme.TextDim, 15);
             Note(p, f, "새 선수를 만들어 처음부터 시작합니다.", PixelTheme.Text);
             Note(p, f, "트로피 · 리그 상황은 그대로", PixelTheme.TextDim, 15);
             if (need > 0)
-                Note(p, f, legends + 1 >= need ? "나만의 팀을 창단할 수 있게 됩니다!" : "나만의 팀 창단까지 " + (need - legends - 1) + "명 더", PixelTheme.Accent, 15);
+                Note(p, f, legends + 1 >= need ? "내 팀을 창단할 수 있게 됩니다!" : "내 팀 창단까지 " + (need - legends - 1) + "명 더", PixelTheme.Accent, 15);
         }
 
         // 은퇴 직후 한 번 보여 주는 커리어 카드
@@ -181,21 +181,21 @@ namespace MyFootballCareer
             CareerRecord(p, f, v, "은퇴 · 커리어 카드");
             Caption(p, f, "내가 키운 선수");
             Note(p, f, "내가 키운 선수 " + legends + "명", PixelTheme.Text);
-            if (hasClub) Note(p, f, "나만의 팀 모드에서 무료로 영입할 수 있습니다", PixelTheme.Accent, 15);
-            else if (canFound) Note(p, f, "맨 처음 화면에서 나만의 팀을 만들 수 있습니다!", PixelTheme.Accent, 15);
-            else Note(p, f, "나만의 팀 창단까지 " + Mathf.Max(0, need - legends) + "명 더", PixelTheme.TextDim, 15);
+            if (hasClub) Note(p, f, "감독 커리어에서 무료로 영입할 수 있습니다", PixelTheme.Accent, 15);
+            else if (canFound) Note(p, f, "맨 처음 화면에서 내 팀을 만들 수 있습니다!", PixelTheme.Accent, 15);
+            else Note(p, f, "내 팀 창단까지 " + Mathf.Max(0, need - legends) + "명 더", PixelTheme.TextDim, 15);
         }
 
         public static void RetireDone(Transform p, Font f, string oldName, string newName, int legends, int need, bool canFound)
         {
             Hero(p, f, oldName + " 은퇴", newName, PixelTheme.Accent, "새 커리어가 시작됩니다");
             Tiles(p, f, new[] { ("내가 키운 선수", legends + "명", 1), ("창단 조건", Mathf.Min(legends, need) + " / " + need, canFound ? 2 : 0) });
-            if (canFound) Note(p, f, "커리어 탭에서 나만의 팀 모드를 시작할 수 있습니다!", PixelTheme.Accent);
+            if (canFound) Note(p, f, "커리어 탭에서 감독 커리어를 시작할 수 있습니다!", PixelTheme.Accent);
         }
 
         public static void ClubFounded(Transform p, Font f, string name, int kitIndex, string tactic, int legends, float strength, string division, bool offered)
         {
-            Hero(p, f, "나만의 팀 창단", name, PixelTheme.Accent, tactic);
+            Hero(p, f, "내 팀 창단", name, PixelTheme.Accent, tactic);
             var kit = Box(p, Tile, 120);
             TeamKits.PreviewImage(kit, kitIndex, .36f, .04f, .64f, .96f);
             Tiles(p, f, new[] { ("은퇴 선수", legends + "명", 1), ("팀 전력", strength.ToString("0"), 0) });

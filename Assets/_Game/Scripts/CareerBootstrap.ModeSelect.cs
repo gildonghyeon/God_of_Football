@@ -42,7 +42,7 @@ namespace MyFootballCareer
                     }
                 v.saveRate = SeasonSystem.SaveRateText(saves, conceded);
             }
-            if (current.noActivePlayer) { v.noPlayer = true; v.playerName = "육성 중인 선수가 없습니다"; v.playerLine = "선수 키우기 시작을 누르면 새 선수를 만듭니다"; }
+            if (current.noActivePlayer) { v.noPlayer = true; v.playerName = "육성 중인 선수가 없습니다"; v.playerLine = "선수 커리어 시작을 누르면 새 선수를 만듭니다"; }
             if (club != null)
             {
                 ClubSystem.ApplyRoster(club, clubMs, baseTeams);

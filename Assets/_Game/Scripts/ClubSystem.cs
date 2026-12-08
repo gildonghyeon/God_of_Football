@@ -16,7 +16,7 @@ namespace MyFootballCareer
         public float rating;            // 은퇴할 때 포지션 평점 (0~100)
         public int seasons, goals, assists, apps, trophies, age, careerNumber;
         public string lastTeam = "";    // 마지막 소속 팀
-        public string uid = "";         // 선수마다 하나뿐인 번호 (선수 키우기 쪽 은퇴 선수와 나만의 팀에 영입한 선수가 같은 사람인지 알아볼 때)
+        public string uid = "";         // 선수마다 하나뿐인 번호 (선수 커리어 쪽 은퇴 선수와 감독 커리어에 영입한 선수가 같은 사람인지 알아볼 때)
         public List<SeasonSummary> history = new List<SeasonSummary>();   // 시즌별 기록 (오래된 시즌부터)
     }
 

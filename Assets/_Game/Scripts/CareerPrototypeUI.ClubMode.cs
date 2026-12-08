@@ -43,7 +43,7 @@ namespace MyFootballCareer
                 currentParent = Section(content, "다음 경기", true);
                 var nextCard = new MatchPageView(font);
                 nextCard.BuildNext(Parent);
-                NextMatchButtons(nextCard, v.complete ? "다음 시즌 시작" : "경기 시작 ▶", () => { if (OnClubPlay != null) OnClubPlay(); });   // 선수 키우기와 같은 카드 안 버튼 줄
+                NextMatchButtons(nextCard, v.complete ? "다음 시즌 시작" : "경기 시작 ▶", () => { if (OnClubPlay != null) OnClubPlay(); });   // 선수 커리어와 같은 카드 안 버튼 줄
                 nextCard.SetNext(v.next, OpponentTap(v.next));
                 // 최근 결과: 선수 키우기 경기 탭과 같은 표 (개인 평점 칸 없음). 누르면 그 경기 결과 창
                 currentParent = Section(content, "최근 결과", true);
@@ -59,7 +59,7 @@ namespace MyFootballCareer
                 }
                 recent.any = recent.recent.Count > 0;
                 recentCard.SetResult(recent);
-                PixelButton("이번 시즌 전적 보기", () => ShowClubResults(v), Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;   // 최근 결과 아래 (선수 키우기와 같은 자리)
+                PixelButton("이번 시즌 전적 보기", () => ShowClubResults(v), Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;   // 최근 결과 아래 (선수 커리어와 같은 자리)
                 currentParent = Section(content, "순위표 · " + v.division, true);
                 ClubModeScreen.Table(Parent, font, v);
                 PixelButton("팀 선수단 보기", () => { if (OnOpenSquads != null) OnOpenSquads(); }, Parent, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge).GetComponentInChildren<Text>().fontSize = 22;
@@ -93,7 +93,7 @@ namespace MyFootballCareer
             currentParent = Section(content, "무료 영입 · 내가 키운 선수", true);
             Label("선수단 " + v.squadCount + " / " + ClubSystem.SquadSize + "명 (1군 11 + 교체 8)" + (v.squadCount >= ClubSystem.SquadSize ? " · 영입하려면 한 명을 방출해야 합니다" : ""), 17, 32).color = PixelTheme.TextDim;
             if (v.free.Count == 0)
-                Label("영입할 수 있는 은퇴 선수가 없습니다.\n선수 키우기 모드에서 은퇴한 선수는 여기서 무료로 영입할 수 있습니다.", 18, 60).color = PixelTheme.TextDim;
+                Label("영입할 수 있는 은퇴 선수가 없습니다.\n선수 커리어에서 은퇴한 선수는 여기서 무료로 영입할 수 있습니다.", 18, 60).color = PixelTheme.TextDim;
             for (int i = 0; i < v.free.Count; i++)
             {
                 var lg = v.free[i];
@@ -120,7 +120,7 @@ namespace MyFootballCareer
                 // 선수 키우기 탭 막대와 같은 모양 (흰 바탕, 아이콘 + 이름). 탭 4개를 고르게 나눔
                 clubBar = PixelUI.TabBar(safeRoot, "ClubTabBar", TabHeight);
                 string[] names = { "팀", "리그", "온라인", "설정" };
-                string[] icons = { "team", "ball", "online", "gear" };   // 리그는 선수 키우기 경기 탭과 같은 아이콘
+                string[] icons = { "team", "ball", "online", "gear" };   // 리그는 선수 커리어 경기 탭과 같은 아이콘
                 clubTabs = new PixelUI.Tab[names.Length];
                 for (int i = 0; i < names.Length; i++)
                 {
@@ -200,8 +200,8 @@ namespace MyFootballCareer
         void BuildSettings(Transform page, bool clubMode)
         {
             currentParent = Section(page, "모드", true);
-            Label(clubMode ? "맨 처음 화면으로 나가 선수 키우기 모드로 바꿀 수 있습니다. 진행 상황은 저장됩니다."
-                           : "맨 처음 화면으로 나가 나만의 팀 모드로 바꿀 수 있습니다. 진행 상황은 저장됩니다.", 20, 56).color = PixelTheme.TextDim;
+            Label(clubMode ? "맨 처음 화면으로 나가 선수 커리어로 바꿀 수 있습니다. 진행 상황은 저장됩니다."
+                           : "맨 처음 화면으로 나가 감독 커리어로 바꿀 수 있습니다. 진행 상황은 저장됩니다.", 20, 56).color = PixelTheme.TextDim;
             PixelButton("◀ 모드 선택으로 나가기", () =>
             {
                 if (clubMode) { clubTab = 0; if (OnClubBack != null) OnClubBack(); }
@@ -238,13 +238,13 @@ namespace MyFootballCareer
             currentParent = Section(page, "초기화", true);
             if (clubMode)   // 나만의 팀만 초기화 (선수 키우기는 그대로)
             {
-                Label("나만의 팀(선수단·시즌·기록)을 지웁니다. 선수 키우기는 그대로입니다.", 20, 56).color = PixelTheme.TextDim;
-                PixelButton("나만의 팀 초기화", () => { if (OnResetClub != null) OnResetClub(); }, Parent, 68f, PixelTheme.DangerFill, PixelTheme.DangerEdge);
+                Label("감독 커리어(선수단·시즌·기록)를 지웁니다. 선수 커리어는 그대로입니다.", 20, 56).color = PixelTheme.TextDim;
+                PixelButton("감독 커리어 초기화", () => { if (OnResetClub != null) OnResetClub(); }, Parent, 68f, PixelTheme.DangerFill, PixelTheme.DangerEdge);
             }
             else            // 선수 키우기만 초기화 (나만의 팀은 그대로)
             {
-                Label("지금 선수와 진행 상황을 지우고 새 선수로 시작합니다. 나만의 팀은 그대로입니다.", 20, 56).color = PixelTheme.TextDim;
-                PixelButton("선수 키우기 초기화", () => { if (OnResetSave != null) OnResetSave(); }, Parent, 68f, PixelTheme.DangerFill, PixelTheme.DangerEdge);
+                Label("지금 선수와 진행 상황을 지우고 새 선수로 시작합니다. 감독 커리어는 그대로입니다.", 20, 56).color = PixelTheme.TextDim;
+                PixelButton("선수 커리어 초기화", () => { if (OnResetSave != null) OnResetSave(); }, Parent, 68f, PixelTheme.DangerFill, PixelTheme.DangerEdge);
             }
         }
 
@@ -252,7 +252,7 @@ namespace MyFootballCareer
         public void ShowFoundDialog()
         {
             int kit = 0; var formation = Formation.F433; var style = TacticStyle.Possession;
-            var inner = BuildDialog("나만의 팀 창단", "은퇴 선수 5명과 새 선수들로 팀을 만듭니다.\n나만의 팀 모드에서 가장 아래 부부터 시작합니다.", 70f, 20);
+            var inner = BuildDialog("내 팀 창단", "은퇴 선수 5명과 새 선수들로 팀을 만듭니다.\n감독 커리어에서 가장 아래 부부터 시작합니다.", 70f, 20);
             var input = NameField(inner, "팀 이름 (예: Legends FC)", 20);
             var kitRow = NewRect("KitRow", inner); Height(kitRow.gameObject, 130);
             kitRow.gameObject.AddComponent<Image>().color = PixelTheme.BarBack;

@@ -64,7 +64,7 @@ namespace MyFootballCareer
         {
             if (staminaText == null) return;
             var sb = new System.Text.StringBuilder("경기 체력 ");
-            for (int i = 0; i < max; i++) sb.Append(i < have ? "<color=#FFD23F>■</color>" : "<color=#4A5570>■</color>");
+            for (int i = 0; i < max; i++) sb.Append(i < have ? "<color=#D4AF37>■</color>" : "<color=#4A5570>■</color>");
             sb.Append(" ").Append(have).Append('/').Append(max).Append("\n<size=14><color=#9AA6C0>").Append(next).Append("</color></size>");
             string text = sb.ToString();
             if (text == lastStamina) return;

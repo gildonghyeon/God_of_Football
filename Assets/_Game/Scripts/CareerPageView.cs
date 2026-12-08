@@ -106,7 +106,8 @@ namespace MyFootballCareer
                     var cell = NewRect("Trophy", row);
                     if (i + k >= kinds) continue;   // 빈 칸으로 폭을 맞춤
                     int n = d.trophyCounts[i + k];
-                    cell.gameObject.AddComponent<Image>().color = n > 0 ? GoldFill : Tile;
+                    cell.gameObject.AddComponent<Image>().color = n > 0 ? PixelTheme.CardMid : Tile;   // 받은 트로피: 금빛 테두리만 (바탕은 다른 칸과 같은 어두운 색)
+                    if (n > 0) { var inside = NewRect("Inside", cell); PixelUI.Stretch(inside); inside.offsetMin = new Vector2(3, 3); inside.offsetMax = new Vector2(-3, -3); inside.gameObject.AddComponent<Image>().color = Tile; }
                     Label(cell, n > 0 ? "★ " + n : "-", 24, n > 0 ? PixelTheme.Accent : PixelTheme.TextDim, .04f, .40f, .96f, .98f, TextAnchor.MiddleCenter);
                     Fit(Label(cell, AwardSystem.KindName((TrophyKind)(i + k)), 14, n > 0 ? PixelTheme.Text : PixelTheme.TextDim, .04f, .02f, .96f, .42f, TextAnchor.MiddleCenter), 10);
                 }
@@ -164,7 +165,7 @@ namespace MyFootballCareer
             Clear(retireRoot);
             Note(retireRoot, d.canRetire ? "시즌이 끝났습니다. 원하면 지금 은퇴할 수 있습니다." : "시즌이 끝나면 은퇴할 수 있습니다.",
                  d.canRetire ? PixelTheme.Accent : PixelTheme.TextDim);
-            Note(retireRoot, "은퇴하면 새 선수로 다시 시작하고, 은퇴한 선수는 나만의 팀에서 함께할 수 있습니다.", PixelTheme.TextDim, 15);
+            Note(retireRoot, "은퇴하면 새 선수로 다시 시작하고, 은퇴한 선수는 감독 커리어에서 함께할 수 있습니다.", PixelTheme.TextDim, 15);
         }
 
         // ---------- 내가 키운 선수 · 나만의 팀 ----------
@@ -185,12 +186,12 @@ namespace MyFootballCareer
             {
                 int n = d.legends.Count;
                 var cap = Block(legendRoot, 30);
-                Label(cap, "나만의 팀 창단", 16, PixelTheme.TextDim, 0f, 0f, .5f, 1f, TextAnchor.MiddleLeft);
+                Label(cap, "내 팀 창단", 16, PixelTheme.TextDim, 0f, 0f, .5f, 1f, TextAnchor.MiddleLeft);
                 Label(cap, Mathf.Min(n, d.legendNeed) + " / " + d.legendNeed, 16, n >= d.legendNeed ? GoodText : PixelTheme.Accent, .5f, 0f, 1f, 1f, TextAnchor.MiddleRight);
                 var bar = Box(legendRoot, BarBack, 12);
                 Img(bar, n >= d.legendNeed ? PixelTheme.Bar : PixelTheme.Accent, 0f, 0f, Mathf.Clamp01(d.legendNeed > 0 ? (float)n / d.legendNeed : 1f), 1f);
-                Note(legendRoot, n >= d.legendNeed ? "창단할 수 있습니다! 맨 처음 화면에서 나만의 팀을 만드세요."
-                                                    : "은퇴 선수 " + d.legendNeed + "명을 모으면 맨 처음 화면에서 나만의 팀을 만들 수 있습니다.",
+                Note(legendRoot, n >= d.legendNeed ? "창단할 수 있습니다! 맨 처음 화면에서 내 팀을 만드세요."
+                                                    : "은퇴 선수 " + d.legendNeed + "명을 모으면 맨 처음 화면에서 내 팀을 만들 수 있습니다.",
                      n >= d.legendNeed ? PixelTheme.Accent : PixelTheme.TextDim, 15);
             }
             if (d.legends.Count == 0) { Note(legendRoot, "아직 은퇴한 선수가 없습니다.", PixelTheme.TextDim); return; }

@@ -535,7 +535,7 @@ namespace MyFootballCareer
             chipLayout.spacing = 6; chipLayout.childControlWidth = true; chipLayout.childControlHeight = true;
             chipLayout.childForceExpandWidth = true; chipLayout.childForceExpandHeight = true;
             System.Array.Clear(chipValues, 0, chipValues.Length);   // 지난 경기 칸 지우기 (골키퍼는 4칸)
-            string[] chipNames = TeamMode ? new[] { "유효슈팅", "패스", "태클", "선방" }   // 나만의 팀: 우리 팀 기록 (유효슈팅/슈팅, 패스·태클은 성공/시도, 선방은 횟수)
+            string[] chipNames = TeamMode ? new[] { "유효슈팅", "패스", "태클", "선방" }   // 감독 커리어: 우리 팀 기록 (유효슈팅/슈팅, 패스·태클은 성공/시도, 선방은 횟수)
                 : youPosition == Position.Goalkeeper
                 ? new[] { "선방", "실점", "선방률", "패스" }   // 골키퍼: 골·도움 대신 (4칸)
                 : new[] { "골", "도움", "유효슈팅", "패스", "태클" };

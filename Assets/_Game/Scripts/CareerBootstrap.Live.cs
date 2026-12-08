@@ -200,7 +200,7 @@ namespace MyFootballCareer
             if (live != s) return;
             if (error != null) { live = null; ui.ShowPopup("초대를 보내지 못했습니다", error, 80f); return; }
             s.since = Time.unscaledTime;
-            s.dialog = ui.ShowChoice("온라인 대전", s.friendName + "에게 초대를 보냈습니다.\n상대가 수락하기를 기다리는 중...\n\n친구가 게임을 켜고 나만의 팀 화면에 있어야 받을 수 있습니다.", 170f,
+            s.dialog = ui.ShowChoice("온라인 대전", s.friendName + "에게 초대를 보냈습니다.\n상대가 수락하기를 기다리는 중...\n\n친구가 게임을 켜고 감독 커리어 화면에 있어야 받을 수 있습니다.", 170f,
                 null, null, "취소", () => { if (live == s) LiveGiveUp(null, LiveMsg.Cancel); });
         }
 
@@ -215,7 +215,7 @@ namespace MyFootballCareer
             {
                 case LiveMsg.Accept: if (live.host && live.phase == LivePhase.Inviting) _ = StartLiveAsHost(); break;
                 case LiveMsg.Decline: if (live.phase != LivePhase.Playing) LiveGiveUp(live.friendName + "이(가) 초대를 거절했습니다.", null); break;
-                case LiveMsg.Busy: if (live.phase != LivePhase.Playing) LiveGiveUp(live.friendName + "은(는) 지금 대전할 수 없습니다.\n(경기 중이거나 나만의 팀 화면이 아님)", null); break;
+                case LiveMsg.Busy: if (live.phase != LivePhase.Playing) LiveGiveUp(live.friendName + "은(는) 지금 대전할 수 없습니다.\n(경기 중이거나 감독 커리어 화면이 아님)", null); break;
                 case LiveMsg.Cancel: if (live.phase != LivePhase.Playing) LiveGiveUp(live.host ? live.friendName + "이(가) 대전을 취소했습니다." : "상대가 초대를 취소했습니다.", null); break;
                 case LiveMsg.Start: if (!live.host && live.phase == LivePhase.Accepted) StartLiveAsGuest(m); break;
                 case LiveMsg.State: OnLiveState(m); break;

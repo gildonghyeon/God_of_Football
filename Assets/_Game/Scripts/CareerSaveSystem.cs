@@ -10,7 +10,7 @@ namespace MyFootballCareer
     {
         const int CurrentVersion = 21;
         readonly string fileName;
-        public CareerSaveSystem(string fileName = "football-career-v1.json") { this.fileName = fileName; }   // 나만의 팀 모드는 다른 파일
+        public CareerSaveSystem(string fileName = "football-career-v1.json") { this.fileName = fileName; }   // 감독 커리어는 다른 파일
         // 자동 점검(테스트)은 진짜 저장을 건드리지 않도록 다른 폴더를 씁니다. 평소에는 null
         public static string RootOverride;
         // 한 번이라도 테스트가 돌면 켜지고 꺼지지 않음: 테스트 뒤 남은 게임 오브젝트가 앱을 끌 때 저장하더라도 진짜 저장 폴더에는 절대 쓰지 않음
@@ -387,8 +387,8 @@ namespace MyFootballCareer
         // 클라우드 저장으로 바꾸기: 둘 다 올바른지 먼저 확인하고, 이 기기 저장은 .archived- 이름으로 옮긴 뒤 새 파일을 놓음. 중간에 실패하면 되돌림
         public static bool TryImport(CareerSaveSystem career, string careerJson, CareerSaveSystem club, string clubJson, out string message)
         {
-            if (!TryParsePlain(careerJson, out var a) || a.teamMode) { message = "클라우드의 선수 키우기 저장이 올바르지 않습니다."; return false; }
-            if (clubJson != null && (!TryParsePlain(clubJson, out var b) || !b.teamMode)) { message = "클라우드의 나만의 팀 저장이 올바르지 않습니다."; return false; }
+            if (!TryParsePlain(careerJson, out var a) || a.teamMode) { message = "클라우드의 선수 커리어 저장이 올바르지 않습니다."; return false; }
+            if (clubJson != null && (!TryParsePlain(clubJson, out var b) || !b.teamMode)) { message = "클라우드의 감독 커리어 저장이 올바르지 않습니다."; return false; }
             string suffix = ".archived-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
             var moved = new List<string>(); var placed = new List<string>(); var incoming = new List<string>();
             try

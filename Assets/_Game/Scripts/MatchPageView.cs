@@ -303,7 +303,7 @@ namespace MyFootballCareer
         static readonly Dictionary<string, int> leaderTabs = new Dictionary<string, int>();   // 고른 항목 (화면을 다시 그려도 유지, 모드마다 따로)
         public string LeaderKey = "career";
         int leaderTab { get { return leaderTabs.TryGetValue(LeaderKey, out var t) ? t : 0; } set { leaderTabs[LeaderKey] = value; } }
-        static readonly Color TabOn = PixelTheme.Accent, TabOff = PixelTheme.QuietFill;   // 항목 버튼: 고르면 노란 칸에 어두운 글자
+        static readonly Color TabOn = PixelTheme.TabActive, TabOff = PixelTheme.QuietFill;   // 항목 버튼: 고르면 파란 칸에 흰 글자 (다른 고르기 칸과 같은 모양)
 
         public void SetLeaders(string header, List<LeaderBlockView> blocks, BestElevenSquadView best)
         {
@@ -331,7 +331,7 @@ namespace MyFootballCareer
                 var img = tab.gameObject.AddComponent<Image>(); img.color = on ? TabOn : TabOff;
                 var button = tab.gameObject.AddComponent<Button>(); button.targetGraphic = img;
                 button.onClick.AddListener(() => { if (leaderTab == index) return; SoundFx.Play(Sfx.Click); leaderTab = index; RenderLeaders(); });
-                Fit(Text(tab, lBlocks[i].title, 17, on ? PixelTheme.TextDark : PixelTheme.TextDim, .02f, 0f, .98f, 1f, TextAnchor.MiddleCenter), 11);
+                Fit(Text(tab, lBlocks[i].title, 17, on ? PixelTheme.Text : PixelTheme.TextDim, .02f, 0f, .98f, 1f, TextAnchor.MiddleCenter), 11);
             }
 
             // 고른 항목의 순위 (상위 5명 + 내 순위)

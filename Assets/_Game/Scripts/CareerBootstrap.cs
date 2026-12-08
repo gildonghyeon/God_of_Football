@@ -174,7 +174,7 @@ namespace MyFootballCareer
         void ResetSave()
         {
             if (blocked || current == null) return;
-            ui.ShowConfirm("선수 키우기를 초기화할까요?", "지금 선수와 진행 상황은 지우지 않고 옆으로 옮겨 두고, 새 선수로 처음부터 시작합니다.\n나만의 팀과 은퇴한 선수들은 그대로 남습니다.", 230f, "초기화", DoResetSave);
+            ui.ShowConfirm("선수 커리어를 초기화할까요?", "지금 선수와 진행 상황은 지우지 않고 옆으로 옮겨 두고, 새 선수로 처음부터 시작합니다.\n감독 커리어와 은퇴한 선수들은 그대로 남습니다.", 230f, "초기화", DoResetSave);
         }
 
         List<RetiredPlayer> carryLegends; int carryRetireCount;   // 선수 키우기 초기화 뒤 새 선수에게 넘길 은퇴 선수
@@ -183,7 +183,7 @@ namespace MyFootballCareer
         void ResetClub()
         {
             if (blocked || current == null || club == null) return;
-            ui.ShowConfirm("나만의 팀을 초기화할까요?", "나만의 팀(선수단·시즌·기록)을 지우지 않고 옆으로 옮겨 둡니다.\n선수 키우기는 그대로이고, 은퇴 선수가 " + ClubSystem.FoundLegends + "명 이상이면 맨 처음 화면에서 다시 창단할 수 있습니다.", 230f, "초기화", DoResetClub);
+            ui.ShowConfirm("감독 커리어를 초기화할까요?", "감독 커리어(선수단·시즌·기록)를 지우지 않고 옆으로 옮겨 둡니다.\n선수 커리어는 그대로이고, 은퇴 선수가 " + ClubSystem.FoundLegends + "명 이상이면 맨 처음 화면에서 다시 창단할 수 있습니다.", 230f, "초기화", DoResetClub);
         }
 
         void DoResetClub()
@@ -195,7 +195,7 @@ namespace MyFootballCareer
             saves.TrySave(current, out _);
             ui.ReplayTeamMode = false;
             ShowModeSelect();
-            ui.SetStatus("나만의 팀을 초기화했습니다.");
+            ui.SetStatus("감독 커리어를 초기화했습니다.");
         }
 
         void DoResetSave()

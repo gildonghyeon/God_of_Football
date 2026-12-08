@@ -25,13 +25,13 @@ namespace MyFootballCareer
         public static readonly Color QuietFill = Hex(0x1C2D5E);      // 보조·닫기·비활성
         public static readonly Color QuietEdge = Hex(0x3D5292);
         public static readonly Color AccentFill = Hex(0x6B5208);     // 보상·강조 (어두운 금색, 글자는 밝게)
-        public static readonly Color Accent = Hex(0xFFD400);
+        public static readonly Color Accent = Hex(0xD4AF37);            // 강조색: 클래식 메탈 골드 (예전 FFD400은 너무 쨍해서 바꿈)
         public static readonly Color PurpleFill = Hex(0x4A2A6B);     // 이적·은퇴 같은 특별한 동작
         public static readonly Color PurpleEdge = Hex(0xB88AE8);
         public static readonly Color DangerFill = Hex(0x8A1424);     // 지우기·초기화
         public static readonly Color DangerEdge = Hex(0xFF5A6E);
-        public static readonly Color Primary = Hex(0xFFD400);        // 가장 중요한 버튼 하나 (경기 시작 등): 밝은 노랑 + 어두운 글자
-        public static readonly Color PrimaryEdge = Hex(0xFFF0A0);
+        public static readonly Color Primary = Hex(0xD4AF37);        // 가장 중요한 버튼 하나 (경기 시작 등): 메탈 골드 + 어두운 글자
+        public static readonly Color PrimaryEdge = Hex(0xEBD48A);
         public static readonly Color TabActive = Hex(0x1F4FC0);      // 고른 칸 (부 고르기 등)
 
         // 글자
