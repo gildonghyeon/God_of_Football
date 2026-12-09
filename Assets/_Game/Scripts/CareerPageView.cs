@@ -81,14 +81,14 @@ namespace MyFootballCareer
         {
             if (profileRoot == null) return;
             Clear(profileRoot);
-            // 내 선수 카드 (홈의 선수 카드와 같은 금색 카드)
-            var frame = Box(profileRoot, PixelTheme.CardDark, 100);
-            var gold = Img(frame, PixelTheme.CardGold, 0f, 0f, 1f, 1f); gold.rectTransform.offsetMin = new Vector2(3, 3); gold.rectTransform.offsetMax = new Vector2(-3, -3);
-            var head = Img(gold.rectTransform, PixelTheme.CardLight, 0f, 0f, 1f, 1f).rectTransform; head.offsetMin = new Vector2(4, 4); head.offsetMax = new Vector2(-4, -4);
-            Fit(Label(head, d.name, 30, PixelTheme.CardDark, .04f, .48f, .56f, .94f, TextAnchor.MiddleLeft), 16);
-            Fit(Label(head, d.position + " · " + d.trait, 18, PixelTheme.CardSub, .04f, .08f, .56f, .46f, TextAnchor.MiddleLeft), 12);
-            Fit(Label(head, d.team, 22, PixelTheme.CardDark, .52f, .48f, .96f, .94f, TextAnchor.MiddleRight), 12);
-            Fit(Label(head, "시즌 " + d.season + (string.IsNullOrEmpty(d.division) ? "" : " · " + d.division), 17, PixelTheme.CardSub, .52f, .08f, .96f, .46f, TextAnchor.MiddleRight), 11);
+            // 내 선수 카드: 어두운 바탕에 금빛 테두리만 (밝은 금색 카드는 너무 쨍해서)
+            var frame = Box(profileRoot, PixelTheme.CardMid, 100);
+            var gold = Img(frame, PixelTheme.RowB, 0f, 0f, 1f, 1f); gold.rectTransform.offsetMin = new Vector2(2, 2); gold.rectTransform.offsetMax = new Vector2(-2, -2);
+            var head = gold.rectTransform;
+            Fit(Label(head, d.name, 30, PixelTheme.Accent, .05f, .48f, .56f, .94f, TextAnchor.MiddleLeft), 16);
+            Fit(Label(head, d.position + " · " + d.trait, 18, PixelTheme.TextDim, .05f, .08f, .56f, .46f, TextAnchor.MiddleLeft), 12);
+            Fit(Label(head, d.team, 22, PixelTheme.Text, .52f, .48f, .95f, .94f, TextAnchor.MiddleRight), 12);
+            Fit(Label(head, "시즌 " + d.season + (string.IsNullOrEmpty(d.division) ? "" : " · " + d.division), 17, PixelTheme.TextDim, .52f, .08f, .95f, .46f, TextAnchor.MiddleRight), 11);
             Tiles(profileRoot, new[] {
                 ("보유 돈", SeasonSystem.Money(d.money), 1),
                 ("경기당 수입" + (d.agentPercent > 0 ? " (+" + d.agentPercent + "%)" : ""), SeasonSystem.Money(d.pay), 0),

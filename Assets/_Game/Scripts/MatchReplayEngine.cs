@@ -115,8 +115,53 @@ namespace MyFootballCareer
                 SkillDribble[i] = Mathf.Clamp01(a[2] / cap); SkillDefend[i] = Mathf.Clamp01(a[3] / cap);
                 if (a.Length >= 5) SkillStamina[i] = Mathf.Clamp01(a[4] / cap);
                 if (a.Length >= 6) SkillKeep[i] = Mathf.Clamp01(a[5] / cap);
+                Style[i] = (int)SquadSystem.StyleOf(dots[i].def.role, a);   // 선수 정보에 보이는 것과 같은 플레이 유형
             }
         }
+
+        // ---------- 플레이 유형 ----------
+        // 선수마다 플레이 유형(-1이면 없음). 능력치를 조금 올려 주고, 판단과 움직임도 조금 바꿈:
+        //  피니셔: 슈팅↑, 슈팅 자리에서 더 과감하게 슛 / 플레이메이커: 패스↑, 침투 패스를 더 자주
+        //  드리블러: 드리블↑, 1대1 돌파 시도 더 자주 / 볼 위너·스토퍼: 수비↑ / 압박형 공격수: 수비·체력↑, 수비 때 더 높이서 압박
+        //  박스 투 박스: 체력↑, 공격 때 상자 앞까지 더 올라가고 더 자주 침투 / 빌드업 수비수: 패스↑
+        //  공격형 풀백: 체력·드리블↑, 더 높이·더 자주 오버래핑 / 샷 스토퍼: GK 능력↑ / 스위퍼 키퍼: 패스↑, 골문 앞으로 더 나와 섬
+        public readonly int[] Style = new int[22];
+        const float StyleSkill = 0.04f;
+
+        bool Is(int i, Trait t) { return i >= 0 && i < 22 && Style[i] == (int)t; }
+
+        public void ApplyStyles()
+        {
+            for (int i = 0; i < 22; i++)
+            {
+                if (Style[i] < 0) continue;
+                switch ((Trait)Style[i])
+                {
+                    case Trait.Finisher: Up(SkillShoot, i, 1f); break;
+                    case Trait.Playmaker: case Trait.BallPlaying: case Trait.SweeperKeeper: Up(SkillPass, i, 1f); break;
+                    case Trait.Dribbler: Up(SkillDribble, i, 1f); break;
+                    case Trait.BallWinner: case Trait.Stopper: Up(SkillDefend, i, 1f); break;
+                    case Trait.Pressing: Up(SkillDefend, i, .5f); Up(SkillStamina, i, .5f); break;
+                    case Trait.BoxToBox: Up(SkillStamina, i, 1f); break;
+                    case Trait.Overlapping: Up(SkillStamina, i, .5f); Up(SkillDribble, i, .5f); break;
+                    case Trait.ShotStopper: Up(SkillKeep, i, 1f); break;
+                }
+            }
+            int y = YouIdx;   // 내 선수는 따로 쓰는 값(stats)에도 같은 만큼
+            if (y < 0 || stats == null || Style[y] < 0) return;
+            switch ((Trait)Style[y])
+            {
+                case Trait.Finisher: stats.shootN = Mathf.Clamp01(stats.shootN + StyleSkill); break;
+                case Trait.Playmaker: case Trait.BallPlaying: case Trait.SweeperKeeper: stats.passAccuracy = Mathf.Min(0.98f, stats.passAccuracy + StyleSkill * 0.75f); break;
+                case Trait.Dribbler: stats.dribbleN = Mathf.Clamp01(stats.dribbleN + StyleSkill); break;
+                case Trait.Pressing: stats.staminaN = Mathf.Clamp01(stats.staminaN + StyleSkill * .5f); break;
+                case Trait.BoxToBox: stats.staminaN = Mathf.Clamp01(stats.staminaN + StyleSkill); break;
+                case Trait.Overlapping: stats.staminaN = Mathf.Clamp01(stats.staminaN + StyleSkill * .5f); stats.dribbleN = Mathf.Clamp01(stats.dribbleN + StyleSkill * .5f); break;
+                case Trait.ShotStopper: stats.keepN = Mathf.Clamp01(stats.keepN + StyleSkill); break;
+            }
+        }
+
+        static void Up(float[] a, int i, float share) { a[i] = Mathf.Clamp01(a[i] + StyleSkill * share); }
         float ShootN(int i) { return i == YouIdx ? stats.shootN : SkillShoot[i]; }
         float PassN(int i) { return i == YouIdx ? stats.passAccuracy : SkillPass[i]; }
         float DribbleN(int i) { return i == YouIdx ? stats.dribbleN : SkillDribble[i]; }
@@ -139,7 +184,7 @@ namespace MyFootballCareer
         public MatchReplayEngine(int youSlot, System.Random rng, TeamTactic ours, TeamTactic theirs)
         {
             this.rng = rng; this.youSlot = youSlot;
-            for (int i = 0; i < 22; i++) { SkillShoot[i] = SkillPass[i] = SkillDribble[i] = SkillDefend[i] = SkillKeep[i] = SkillStamina[i] = 0.5f; }   // 능력치를 모르면 보통
+            for (int i = 0; i < 22; i++) { SkillShoot[i] = SkillPass[i] = SkillDribble[i] = SkillDefend[i] = SkillKeep[i] = SkillStamina[i] = 0.5f; Style[i] = -1; }   // 능력치를 모르면 보통, 플레이 유형 없음
             int offsides = rng.NextDouble() < 0.5 ? 2 : 3;
             for (int k = 0; k < offsides; k++) offsideMoments.Add(Rand(5f, 80f));
             offsideMoments.Sort();

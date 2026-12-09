@@ -308,13 +308,14 @@ namespace MyFootballCareer
         // 선수 세부 능력치: 포지션·나이·능력, 능력치 막대, 이번 시즌 기록
         public static void PlayerDetail(Transform p, Font f, SquadRowView r, string division)
         {
-            Hero(p, f, Ko.RoleTag(r.role) + (r.me ? " · 내 선수" : r.legend ? " · 내가 키운 선수 ★" : ""), r.name, r.me || r.legend ? PixelTheme.Accent : PixelTheme.Text,
+            string style = r.StyleName();
+            Hero(p, f, Ko.RoleTag(r.role) + (style.Length > 0 ? " · " + style : "") + (r.me ? " · 내 선수" : r.legend ? " · 내가 키운 선수 ★" : ""), r.name, r.me || r.legend ? PixelTheme.Accent : PixelTheme.Text,
                  (r.number > 0 ? "등번호 " + r.number + " · " : "") + (r.age > 0 ? r.age + "세 · " : "") + "능력 " + Mathf.RoundToInt(r.rating));
             if (r.attrs != null)
             {
                 Caption(p, f, "능력치");
                 for (int k = 0; k < 6; k++) Bar(p, f, Ko.Attr((AttributeKind)k), r.attrs[k]);   // GK 능력까지 모든 선수에게 보여 줌
-                if (!r.me && !r.legend) Note(p, f, "능력과 포지션으로 추정한 값입니다", PixelTheme.TextDim, 14);
+                if (!r.me && !r.legend) { Note(p, f, "능력과 포지션으로 추정한 값입니다", PixelTheme.TextDim, 14); Note(p, f, "플레이 유형은 가장 두드러진 능력치로 정해집니다", PixelTheme.TextDim, 14); }
             }
             Caption(p, f, "이번 시즌" + (string.IsNullOrEmpty(division) ? "" : " · " + division));
             if (r.line == null) Note(p, f, "1군으로 뛴 기록이 없습니다", PixelTheme.TextDim);
@@ -333,10 +334,10 @@ namespace MyFootballCareer
         {
             var head = Box(p, Tile, 70);
             PixelUI.Fit(PixelUI.Label(head, f, a.name + (a.legend ? " ★" : ""), 22, PixelTheme.Accent, .02f, .45f, .46f, .98f, TextAnchor.MiddleLeft), 12);
-            PixelUI.Fit(PixelUI.Label(head, f, Ko.RoleTag(a.role) + "  능력 " + Mathf.RoundToInt(a.rating), 16, PixelTheme.Text, .02f, .04f, .46f, .45f, TextAnchor.MiddleLeft), 11);
+            PixelUI.Fit(PixelUI.Label(head, f, Ko.RoleTag(a.role) + " " + a.StyleName() + "  능력 " + Mathf.RoundToInt(a.rating), 16, PixelTheme.Text, .02f, .04f, .46f, .45f, TextAnchor.MiddleLeft), 11);
             PixelUI.Label(head, f, "VS", 20, PixelTheme.TextDim, .44f, 0f, .56f, 1f, TextAnchor.MiddleCenter);
             PixelUI.Fit(PixelUI.Label(head, f, b.name + (b.legend ? " ★" : ""), 22, PixelTheme.OurText, .54f, .45f, .98f, .98f, TextAnchor.MiddleRight), 12);
-            PixelUI.Fit(PixelUI.Label(head, f, "능력 " + Mathf.RoundToInt(b.rating) + "  " + Ko.RoleTag(b.role), 16, PixelTheme.Text, .54f, .04f, .98f, .45f, TextAnchor.MiddleRight), 11);
+            PixelUI.Fit(PixelUI.Label(head, f, "능력 " + Mathf.RoundToInt(b.rating) + "  " + b.StyleName() + " " + Ko.RoleTag(b.role), 16, PixelTheme.Text, .54f, .04f, .98f, .45f, TextAnchor.MiddleRight), 11);
             Caption(p, f, "능력치");
             bool keeper = a.role == SquadRole.GK || b.role == SquadRole.GK;
             for (int k = 0; k < 6; k++)   // GK 능력까지

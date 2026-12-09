@@ -18,7 +18,7 @@ namespace MyFootballCareer
         public static PlayerData Copy(PlayerData p)
         {
             if (p == null) return null;
-            return new PlayerData { playerName = p.playerName, position = p.position, shooting = p.shooting, passing = p.passing, dribbling = p.dribbling,
+            return new PlayerData { playerName = p.playerName, position = p.position, trait = p.trait, shooting = p.shooting, passing = p.passing, dribbling = p.dribbling,
                                     defending = p.defending, stamina = p.stamina, goalkeeping = p.goalkeeping };
         }
 
@@ -143,7 +143,9 @@ namespace MyFootballCareer
                 e.SkillShoot[i] = Mathf.Clamp01(li.you.shooting / cap); e.SkillPass[i] = Mathf.Clamp01(li.you.passing / cap);
                 e.SkillDribble[i] = Mathf.Clamp01(li.you.dribbling / cap); e.SkillDefend[i] = Mathf.Clamp01(li.you.defending / cap);
                 e.SkillKeep[i] = Mathf.Clamp01(li.you.goalkeeping / cap); e.SkillStamina[i] = Mathf.Clamp01(li.you.stamina / cap);
+                e.Style[i] = (int)li.you.trait;   // 내 선수는 고른 플레이 유형
             }
+            e.ApplyStyles();
             e.SetPower(li.powerFor, li.powerAgainst);
             return e;
         }
@@ -233,6 +235,8 @@ namespace MyFootballCareer
                 bool me = team == 0 && s == youSlot && youSlot >= 0;
                 if (!me && (names == null || s >= names.Length || string.IsNullOrEmpty(names[s]))) continue;
                 float r = me && record.rating > 0f ? record.rating : PlayerRating(i, record, side);
+                box.players.Add(new BoxPlayer { name = me ? playerName : names[s], team = team == side ? 0 : 1, role = (int)e.dots[i].def.role,
+                                                goals = e.PGoals[i], assists = e.PAssists[i], rating = r, me = me && side == 0 });
                 if (r > bestR || (r == bestR && best >= 0 && e.PGoals[i] > e.PGoals[best])) { bestR = r; best = i; }
             }
             if (best >= 0)
@@ -241,6 +245,9 @@ namespace MyFootballCareer
                 bool me = team == 0 && s == youSlot && youSlot >= 0;
                 box.mvpName = me ? playerName : (team == 0 ? OwnNames : OppNames)[s];
                 box.mvpOurs = team == side; box.mvpTeam = team == 0 ? ownName : oppName; box.mvpRating = bestR;
+                string mvpName = box.mvpName;
+                var mvpRow = box.players.Find(p => p.name == mvpName && p.team == (team == side ? 0 : 1));
+                if (mvpRow != null) mvpRow.mvp = true;
                 var parts = new List<string>();
                 if (e.PGoals[best] > 0) parts.Add(e.PGoals[best] + "골");
                 if (e.PAssists[best] > 0) parts.Add(e.PAssists[best] + "도움");

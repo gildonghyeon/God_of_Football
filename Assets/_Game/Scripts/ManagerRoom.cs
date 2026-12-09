@@ -135,24 +135,51 @@ namespace MyFootballCareer
             return Active(s) && s.consultSeed == Seed(s) && s.consultState == 0 && s.consultPosition >= 0 && !SeasonSystem.IsComplete(s);
         }
 
-        // 시즌 중 한 번: 다른 필드 포지션 평점이 주 포지션보다 충분히 높으면 감독이 면담을 요청. 새로 요청했으면 true
+        // 시즌 중 한 번: 다른 필드 포지션 평점이 주 포지션보다 충분히 높고, 그 자리 주전보다 낫고, 팀 전체로 봐도 그 자리가 나으면 감독이 면담을 요청. 새로 요청했으면 true
         public static bool EnsureConsult(SaveData s, MatchSettings ms, CareerSettings career)
         {
             if (!Active(s) || s.player.position == Position.Goalkeeper || s.consultSeed == Seed(s)) return false;
             int played = s.season.nextMatchIndex, left = s.season.matches.Count - played;
             if (played < ConsultAfter || left < ConsultAfter) return false;
             var main = s.player.position;
-            float need = RatingAt(s, ms, career, main) + ConsultGap, best = need;
+            float mine = RatingAt(s, ms, career, main);
+            float bestGain = 0f;
             int pick = -1;
             foreach (var p in Outfield)
             {
                 if (p == main) continue;
                 float r = RatingAt(s, ms, career, p);
-                if (r >= best) { best = r; pick = (int)p; }
+                if (r < mine + ConsultGap) continue;   // 1) 그 자리 평점이 주 포지션보다 충분히 높고
+                if (!SquadFit(s, ms, main, mine, p, r, out float gain)) continue;   // 2) 그 자리 주전보다 낫고, 3) 팀 전체로 봐도 그게 나을 때
+                if (gain > bestGain) { bestGain = gain; pick = (int)p; }
             }
             if (pick < 0) return false;
             s.consultSeed = Seed(s); s.consultPosition = pick; s.consultState = 0;
             return true;
+        }
+
+        // 팀 선수단과 비교: 내가 target 자리로 가면
+        //  - 그 자리 주전 중 가장 약한 선수(내가 밀어낼 선수)보다 내 그 자리 평점이 높아야 하고
+        //  - 주전 11명 합계가 더 좋아져야 함: (내 target 평점 - 밀려날 target 주전) + (내 자리에 들어올 main 선수 - 내 main 평점) > 0
+        //  gain: 주전 합계가 얼마나 좋아지는지 (클수록 감독이 그 자리를 권함)
+        static bool SquadFit(SaveData s, MatchSettings ms, Position main, float mainRating, Position target, float targetRating, out float gain)
+        {
+            gain = 0f;
+            var squad = SquadSystem.Find(s, s.teamId);
+            var team = ms.FindTeam(s.teamId);
+            if (squad == null || team == null) return false;
+            var counts = TacticSystem.RoleCounts(TacticSystem.Of(team).formation);
+            var mainRole = ClubSystem.RoleOf(main); var targetRole = ClubSystem.RoleOf(target);
+            int nMain = counts[(int)mainRole], nTarget = counts[(int)targetRole];
+            if (nMain <= 0 || nTarget <= 0) return false;
+            var mains = squad.players.FindAll(p => p.role == mainRole); mains.Sort((a, b) => b.rating.CompareTo(a.rating));
+            var targets = squad.players.FindAll(p => p.role == targetRole); targets.Sort((a, b) => b.rating.CompareTo(a.rating));
+            // 지금: 내가 main 자리 하나를 차지 → main 주전은 위에서 nMain-1명, target 주전은 위에서 nTarget명
+            float pushedOut = nTarget - 1 < targets.Count ? targets[nTarget - 1].rating : 0f;   // 내가 target으로 가면 빠질 가장 약한 target 주전
+            float comesIn = nMain - 1 < mains.Count ? mains[nMain - 1].rating : 0f;               // 내가 비운 main 자리에 들어올 선수
+            if (targetRating <= pushedOut) return false;
+            gain = (targetRating - pushedOut) + (comesIn - mainRating);
+            return gain > 0f;
         }
 
         // 면담에 답함. 답했으면 true
@@ -196,14 +223,14 @@ namespace MyFootballCareer
                 v.ratingNow = Mathf.FloorToInt(now); v.ratingThere = Mathf.FloorToInt(there);
                 v.startNow = Mathf.RoundToInt(MatchSimulation.StartChance(team, now) * 100f);
                 v.startThere = Mathf.RoundToInt(MatchSimulation.StartChance(team, there + TrustBonus) * 100f);
-                v.consultLine = "\"" + s.player.playerName + ", 네 " + Reason(s, ms, target) + " 능력이면 " + Ko.Pos(target) + "로 뛰어도 충분히 통할 것 같다. 이번 시즌 남은 경기, 그 자리에서 뛰어 보겠나?\"";
+                v.consultLine = "\"" + s.player.playerName + ", 네 " + Reason(s, ms, target) + " 능력이면 " + Ko.Pos(target) + "로 뛰어도 충분히 통할 것 같다. 지금 우리 " + Ko.Pos(target) + "보다 네가 낫고, 팀 전체로 봐도 그쪽이 균형이 맞아. 이번 시즌 남은 경기, 그 자리에서 뛰어 보겠나?\"";
             }
 
-            if (complete && !string.IsNullOrEmpty(s.pendingTeamId) && !NegotiationDone(s)) { v.talk = 3; v.status = "이적이 확정되어 새 팀과 계약합니다"; }
+            if (complete && !string.IsNullOrEmpty(s.pendingTeamId) && !NegotiationDone(s)) { v.talk = 3; v.status = "감독이 면담을 요청하면 입장할 수 있습니다."; }
             else if (NegotiationDone(s))
             {
                 v.talk = 2; v.result = s.wageTalkWage; v.ask = s.wageTalkAsk; v.won = s.wageTalkWon;
-                v.status = "연봉협상 완료 · 잔류하면 다음 시즌 주급 " + SeasonSystem.Money(s.wageTalkWage);
+                v.status = "감독이 면담을 요청하면 입장할 수 있습니다.";   // 협상을 마친 뒤엔 결과 대신 안내만
             }
             else if (complete)
             {

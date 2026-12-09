@@ -15,13 +15,14 @@ namespace MyFootballCareer
         // 결과는 기준점(ax, ay)이 천천히 따라가서, 공이 빨리 움직여도 선수 위치가 툭툭 바뀌지 않습니다.
         void FormationTarget(ReplayDot d, float dt)
         {
+            int me = Idx(d.team, d.slot);
             int poss = carrier >= 0 ? dots[carrier].team : lastPoss;
             bool attacking = poss == d.team;
             float bd = Mathf.Clamp01(BallDepth(d.team));
             float depth, x;
             if (d.slot == 0)
             {
-                depth = 0.02f + 0.09f * bd;   // 공이 가까우면 골라인 가까이(2m), 멀면 조금 앞으로 나옴(최대 약 12m)
+                depth = 0.02f + 0.09f * bd + (Is(me, Trait.SweeperKeeper) ? 0.03f * bd : 0f);   // 공이 가까우면 골라인 가까이(2m), 멀면 조금 앞으로 나옴(최대 약 12m, 스위퍼 키퍼는 조금 더)
                 x = 34f + (ballX - 34f) * 0.2f;
             }
             else
@@ -32,16 +33,18 @@ namespace MyFootballCareer
                 if (attacking && counterT[d.team] > 0f && d.def.role != SquadRole.DF) depth += 0.08f;   // 역습: 앞으로 달려 나감
                 float adv = attacking ? Mathf.Clamp01((bd - 0.35f) / 0.35f) : 0f;   // 공이 중앙선을 넘어 들어간 정도
                 if (attacking) depth += SupportPush(d.def.kind) * st.support * adv;   // 팀 전체가 같이 올라섬
+                if (attacking && Is(me, Trait.BoxToBox)) depth += 0.06f * adv;      // 박스 투 박스: 상자 앞까지 더 올라감
+                if (!attacking && Is(me, Trait.Pressing)) depth += 0.04f;            // 압박형 공격수: 수비 때 더 높이서 압박
                 float rx = d.team == 0 ? d.def.x : W - d.def.x;
                 float width = attacking ? st.attackWidth : st.defendWidth;   // 수비 때는 가운데로 좁힘
                 float slide = attacking ? 0.22f : st.slide;                 // 수비 때는 공 쪽으로 쏠림
                 x = 34f + (rx - 34f) * width + (ballX - 34f) * slide + d.ox;
                 bool wideBack = d.def.kind == SlotKind.FB || d.def.kind == SlotKind.WB;
                 bool ballSide = (rx < 34f) == (ballX < 34f);
-                if (attacking && wideBack && ballSide && bd > 0.45f) depth += 0.12f * st.overlap;   // 공 쪽 풀백·윙백 오버래핑
+                if (attacking && wideBack && ballSide && bd > 0.45f) depth += 0.12f * st.overlap * (Is(me, Trait.Overlapping) ? 1.6f : 1f);   // 공 쪽 풀백·윙백 오버래핑
                 if (d.runT > 0f) { depth += 0.16f; x += d.runDx; }                                  // 공 없이 침투
             }
-            depth = d.slot == 0 ? Mathf.Clamp(depth, 0.02f, 0.12f) : Mathf.Clamp(depth, MinOutfield, 0.95f);   // 필드 선수는 골키퍼보다 뒤로 가지 않음
+            depth = d.slot == 0 ? Mathf.Clamp(depth, 0.02f, Is(me, Trait.SweeperKeeper) ? 0.15f : 0.12f) : Mathf.Clamp(depth, MinOutfield, 0.95f);   // 필드 선수는 골키퍼보다 뒤로 가지 않음
             float fx = Mathf.Clamp(x, 2f, W - 2f), fy = DepthY(d.team, depth);
             if (!d.started) { d.ax = fx; d.ay = fy; d.started = true; }
             // 공격 때 뒤쪽 줄(수비·미드필더)은 빨리 따라 올라와 간격을 좁힙니다.
@@ -92,6 +95,8 @@ namespace MyFootballCareer
                 if (counterT[d.team] > 0f && front) rate *= 6f;   // 역습: 앞쪽 선수들이 한꺼번에 뛰어듦
                 bool onLine = Dp(d.team, d.y) > SafeDepth(d.team) - 0.06f;   // 마지막 수비수 어깨(6m 안)에 있는 선수
                 if (front && onLine && BallDepth(d.team) > 0.35f) rate *= 3f;   // 라인 위의 공격수는 뒷공간을 자주 노림
+                if (Is(i, Trait.BoxToBox) || Is(i, Trait.Overlapping)) rate *= 1.8f;   // 박스 투 박스·공격형 풀백은 더 자주 침투
+                else if (Is(i, Trait.Finisher)) rate *= 1.3f;
                 if (rng.NextDouble() < rate * dt)
                 {
                     d.runT = Rand(2.5f, 4.5f); d.runAge = 0f;

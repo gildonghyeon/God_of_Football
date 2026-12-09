@@ -251,7 +251,7 @@ namespace MyFootballCareer
             if (c.slot != 0 && depth > st.shotDepth - 0.04f - LongShotReach - (me ? 0.04f : 0f) && central)
             {
                 // 골문에 가까울수록, 앞에서 패스를 많이 돌렸을수록 슈팅 (내 선수는 조금 더 과감하게)
-                float shootP = Mathf.Clamp(0.5f + (depth - st.shotDepth) * 3f + 0.2f * finalPasses + (me ? 0.2f : 0f), 0.15f, 0.95f);
+                float shootP = Mathf.Clamp(0.5f + (depth - st.shotDepth) * 3f + 0.2f * finalPasses + (me ? 0.2f : 0f) + (Is(carrier, Trait.Finisher) ? 0.12f : 0f), 0.15f, 0.95f);   // 피니셔는 더 과감하게
                 if (rng.NextDouble() < shootP)
                 {
                     TakeShot(c, false, 1.6f, SetPiece.None);   // 자리·능력으로 골·선방·빗나감
@@ -279,7 +279,7 @@ namespace MyFootballCareer
                     float fw = Dp(c.team, m.y) - depth;
                     if (fw > bestFw && DistTo(m, c.x, c.y) < 45f) { bestFw = fw; runner = Idx(c.team, s); }
                 }
-                float throughP = st.counter ? 0.45f : st.wing ? 0.25f : 0.3f;
+                float throughP = (st.counter ? 0.45f : st.wing ? 0.25f : 0.3f) + (Is(carrier, Trait.Playmaker) || Is(carrier, Trait.BallPlaying) ? 0.2f : 0f);   // 플레이메이커·빌드업 수비수는 침투 패스를 더 자주
                 if (runner >= 0 && rng.NextDouble() < throughP)
                 {
                     StartPass(carrier, runner, -1f, 19f);
@@ -295,7 +295,7 @@ namespace MyFootballCareer
             if (!open && c.slot != 0 && presser >= 0 && presser != beaten && DistTo(dots[presser], c.x, c.y) < 3f && Dp(c.team, dots[presser].y) > depth)
             {
                 float dr = DribbleN(carrier) - 0.5f * Fatigue(carrier), df = SkillDefend[presser] - 0.5f * Fatigue(presser);
-                if (rng.NextDouble() < Mathf.Clamp(0.15f + 0.8f * (dr - avgDribble), 0.05f, 0.5f))
+                if (rng.NextDouble() < Mathf.Clamp(0.15f + 0.8f * (dr - avgDribble) + (Is(carrier, Trait.Dribbler) ? 0.12f : 0f), 0.05f, 0.6f))   // 드리블러는 돌파를 더 자주
                 {
                     if (rng.NextDouble() < Mathf.Clamp(0.4f + 1.2f * (dr - df), 0.1f, 0.85f))
                     { beaten = presser; beatenT = 1.6f; c.vx *= 1.2f; c.vy *= 1.2f; decideT = Rand(0.4f, 0.7f); return; }   // 제침: 그 수비는 잠깐 뒤처짐

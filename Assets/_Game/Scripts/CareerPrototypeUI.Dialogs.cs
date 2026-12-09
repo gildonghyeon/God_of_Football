@@ -128,7 +128,23 @@ namespace MyFootballCareer
             MatchResultDialog.Build(body, font, data, data != null && !data.teamMode ? cardPortraitSprite : null);
             var foot = NewRect("Foot", inner);
             ConfigureStack(foot.gameObject, 18, 14, 18, 18, 0);
+            if (data != null && data.box != null && data.box.players != null && data.box.players.Count > 0)   // 두 팀 선수 평점 (닫으면 이 결과 창으로)
+            {
+                PixelButton("선수 평점 보기", () => { SoundFx.Play(Sfx.Click); ShowMatchRatings(title, data, onClose); }, foot, 64f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
+                    .GetComponentInChildren<Text>().fontSize = 22;
+                var gap = NewRect("Gap", foot); Height(gap.gameObject, 10);
+            }
             PrimaryButton("확인", () => { CloseDialog(); if (onClose != null) onClose(); }, foot, 76f);   // 다른 창의 확인과 같은 높이
+        }
+
+        // 선수 평점 창: 두 팀 선수를 평점 순으로 (골·도움, MVP 표시). '◀ 뒤로'면 경기 결과 창으로
+        public void ShowMatchRatings(string title, MatchResultData data, Action onClose)
+        {
+            var inner = BuildDialog("선수 평점", "", 0f);
+            var body = NewRect("RatingBody", inner);
+            ConfigureStack(body.gameObject, 0, 0, 0, 0, 3);
+            MatchResultDialog.Ratings(body, font, data);
+            CloseButton("◀ 뒤로", () => ShowMatchResult(title, data, onClose), inner);
         }
 
         // 선수단 창: 팀 요약 카드, 주전(4-4-2)과 교체 선수 표

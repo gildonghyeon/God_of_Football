@@ -28,6 +28,18 @@ namespace MyFootballCareer
         public string mvpName, mvpTeam, mvpLine;
         public float mvpRating;
         public bool mvpOurs;
+        public List<BoxPlayer> players = new List<BoxPlayer>();   // 두 팀 선수 평점 (경기 결과 창의 '선수 평점 보기'). 예전 기록에는 없음
+    }
+
+    // 경기에 뛴 선수 한 명의 평점
+    [System.Serializable] public class BoxPlayer
+    {
+        public string name;
+        public int team;        // 0 이 기록을 보는 팀(우리), 1 상대
+        public int role;        // SquadRole
+        public int goals, assists;
+        public float rating;
+        public bool me, mvp;
     }
 
     // 경기 결과 창의 내용: 결과 배지와 큰 점수, 골 타임라인(분 표시), 내 기록 타일, 보상 줄.
@@ -209,17 +221,55 @@ namespace MyFootballCareer
                 }
             }
         }
+        // 선수 평점 창의 내용: 왼쪽 우리 팀, 오른쪽 상대 팀. 팀마다 머리 칸(팀 색 띠 · 우리 팀/상대 팀 · 이름 · 평균) + 선수 줄, 평점 높은 순
+        const float RatingRowH = 60f, RatingHeadH = 84f;
+        public static void Ratings(Transform parent, Font font, MatchResultData v)
+        {
+            var ours = v.box.players.FindAll(p => p.team == 0);
+            var theirs = v.box.players.FindAll(p => p.team == 1);
+            int rows = Mathf.Max(ours.Count, theirs.Count);
+            var area = Block(parent, RatingHeadH + 4f + rows * (RatingRowH + 3f));
+            RatingColumn(area, font, ours, v.own, true, 0f, .495f);
+            RatingColumn(area, font, theirs, v.opp, false, .505f, 1f);
+        }
 
-        // 금색 평점 카드: (MVP면 빨간 표) · 내 선수 그림 · 큰 평점 · '평점'
+        static void RatingColumn(RectTransform area, Font font, List<BoxPlayer> list, string teamName, bool ours, float x0, float x1)
+        {
+            list.Sort((a, b) => b.rating.CompareTo(a.rating));
+            var col = NewRect(ours ? "Ours" : "Theirs", area);
+            col.anchorMin = new Vector2(x0, 0f); col.anchorMax = new Vector2(x1, 1f); col.offsetMin = col.offsetMax = Vector2.zero;
+            var vl = col.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 3; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            Color tc = ours ? OurColor : TheirColor;
+            // 머리 칸: 위쪽 팀 색 띠, '우리 팀'/'상대 팀', 팀 이름, 평균 평점
+            var head = Block(col, RatingHeadH);
+            head.gameObject.AddComponent<Image>().color = RowA;
+            Img(head, tc, 0f, 1f, 1f, 1f).rectTransform.offsetMin = new Vector2(0, -8);
+            Label(head, font, ours ? "우리 팀" : "상대 팀", 16, tc, .05f, .56f, .95f, .88f, TextAnchor.MiddleLeft);
+            Fit(Label(head, font, teamName, 21, PixelTheme.Text, .05f, .08f, .70f, .56f, TextAnchor.MiddleLeft), 12);
+            float sum = 0f; foreach (var p in list) sum += p.rating;
+            Label(head, font, list.Count > 0 ? "평균 " + (sum / list.Count).ToString("0.0") : "-", 16, PixelTheme.TextDim, .62f, .08f, .95f, .56f, TextAnchor.MiddleRight);
+            // 선수 줄: 이름(위) · 포지션과 골/도움(아래) · 평점(오른쪽)
+            for (int i = 0; i < list.Count; i++)
+            {
+                var p = list[i];
+                var row = Block(col, RatingRowH);
+                row.gameObject.AddComponent<Image>().color = p.me ? PixelTheme.MeRow : i % 2 == 0 ? Tile : RowA;
+                Img(row, tc, 0f, 0f, 0f, 1f).rectTransform.offsetMax = new Vector2(4, 0);   // 왼쪽 가는 팀 색 줄
+                Fit(Label(row, font, p.name, 19, p.me ? PixelTheme.Accent : PixelTheme.Text, .06f, .48f, .74f, .98f, TextAnchor.MiddleLeft), 11);
+                string ga = (p.goals > 0 ? " · " + p.goals + "골" : "") + (p.assists > 0 ? " · " + p.assists + "도움" : "") + (p.mvp ? " · MVP" : "");
+                Fit(Label(row, font, Ko.RoleTag((SquadRole)p.role) + ga, 14, PixelTheme.TextDim, .06f, .04f, .76f, .48f, TextAnchor.MiddleLeft), 10);
+                Label(row, font, p.rating.ToString("0.0"), 24, p.rating >= 7.5f ? PixelTheme.Up : p.rating < 6f ? PixelTheme.DangerEdge : PixelTheme.Text, .70f, 0f, .96f, 1f, TextAnchor.MiddleRight);
+            }
+        }
+
+        // 평점 카드: 어두운 바탕에 금빛 테두리 (커리어 탭 선수 카드와 같은 톤) · (MVP면 빨간 표) · 내 선수 그림 · 큰 평점 · '평점'
         static void RatingCard(Transform parent, Font font, MatchResultData v, Sprite me, bool mvp)
         {
             var outer = NewRect("RatingCard", parent);
             var le = outer.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 200; le.minHeight = 264;
-            outer.gameObject.AddComponent<Image>().color = PixelTheme.CardDark;
-            var gold = Img(outer, PixelTheme.CardGold, 0f, 0f, 1f, 1f); gold.rectTransform.offsetMin = new Vector2(5, 5); gold.rectTransform.offsetMax = new Vector2(-5, -5);
-            var mid = Img(gold.rectTransform, PixelTheme.CardMid, 0f, 0f, 1f, 1f); mid.rectTransform.offsetMin = new Vector2(4, 4); mid.rectTransform.offsetMax = new Vector2(-4, -4);
-            var body = Img(mid.rectTransform, PixelTheme.CardLight, 0f, 0f, 1f, 1f); body.rectTransform.offsetMin = new Vector2(4, 4); body.rectTransform.offsetMax = new Vector2(-4, -4);
-            var st = Img(body.rectTransform, Color.white, 0f, 0f, 1f, 1f); st.sprite = PixelUI.Stripes(); st.type = Image.Type.Tiled;
+            outer.gameObject.AddComponent<Image>().color = PixelTheme.CardMid;
+            var body = Img(outer, PixelTheme.RowB, 0f, 0f, 1f, 1f); body.rectTransform.offsetMin = new Vector2(2, 2); body.rectTransform.offsetMax = new Vector2(-2, -2);
             var r = body.rectTransform;
             if (mvp)
             {
@@ -232,8 +282,8 @@ namespace MyFootballCareer
                 pic.rectTransform.sizeDelta = new Vector2(112, 132); pic.rectTransform.anchoredPosition = new Vector2(0, mvp ? -108 : -84);
             }
             string rating = v.bench ? "-" : v.rating.ToString("0.0");
-            Label(r, font, rating, 44, PixelTheme.CardDark, 0f, .16f, 1f, .38f, TextAnchor.MiddleCenter).verticalOverflow = VerticalWrapMode.Overflow;
-            Fit(Label(r, font, (string.IsNullOrEmpty(v.myName) ? "내" : v.myName) + " 평점", 18, PixelTheme.CardDark, .04f, .02f, .96f, .17f, TextAnchor.MiddleCenter), 11);
+            Label(r, font, rating, 44, PixelTheme.Accent, 0f, .16f, 1f, .38f, TextAnchor.MiddleCenter).verticalOverflow = VerticalWrapMode.Overflow;
+            Fit(Label(r, font, (string.IsNullOrEmpty(v.myName) ? "내" : v.myName) + " 평점", 18, PixelTheme.TextDim, .04f, .02f, .96f, .17f, TextAnchor.MiddleCenter), 11);
         }
 
         // 기록 칸 두 개 (오른쪽이 비면 빈 자리)

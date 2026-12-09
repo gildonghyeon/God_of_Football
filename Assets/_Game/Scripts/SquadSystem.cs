@@ -34,6 +34,14 @@ namespace MyFootballCareer
         public float[] attrs;        // 세부 능력치 6개 (AttributeKind 순서). 내 선수·은퇴 선수는 실제 값, 나머지는 능력과 포지션으로 정한 값
         public bool legend;          // 내가 키운 선수
         public int number;           // 등번호 (0이면 모름)
+        public bool hasStyle; public Trait style;   // 내 선수: 고른 플레이 유형 (다른 선수는 능력치로 정함 → Style)
+
+        // 화면에 보일 플레이 유형 (모르면 빈 문자열)
+        public string StyleName()
+        {
+            if (hasStyle) return Ko.TraitName(style);
+            return attrs != null && attrs.Length >= 6 ? Ko.TraitName(SquadSystem.StyleOf(role, attrs)) : "";
+        }
     }
 
     public class SquadView
@@ -414,7 +422,7 @@ namespace MyFootballCareer
                 {
                     float myRating = SeasonSystem.MatchRating(save, ms, career);   // 이번 시즌 뛰는 자리의 평점
                     var mp = save.player;
-                    v.starters.Add(new SquadRowView { role = layout[slot].role, kind = layout[slot].kind, name = mp.playerName, tag = "나", rating = myRating, line = MyLine(save), me = true, number = mp.number,
+                    v.starters.Add(new SquadRowView { role = layout[slot].role, kind = layout[slot].kind, name = mp.playerName, tag = "나", rating = myRating, line = MyLine(save), me = true, number = mp.number, hasStyle = true, style = mp.trait,
                         age = 18 + save.seasonHistory.Count, attrs = AtLeastMin(new[] { mp.shooting, mp.passing, mp.dribbling, mp.defending, mp.stamina, mp.goalkeeping }) });
                     ratingSum += myRating; count++;
                     continue;
@@ -451,6 +459,33 @@ namespace MyFootballCareer
             new[] { -3f, 8f, 2f, -4f, 4f, -40f },      // MF
             new[] { 8f, -4f, 5f, -18f, 0f, -40f },     // FW
         };
+
+        // ---------- 플레이 유형 ----------
+        // 자리마다 고를 수 있는 유형과 그 유형이 보는 능력치 (0 슈팅, 1 패스, 2 드리블, 3 수비, 4 체력, 5 GK)
+        static readonly Trait[][] StyleChoices =
+        {
+            new[] { Trait.ShotStopper, Trait.SweeperKeeper },                 // GK
+            new[] { Trait.Stopper, Trait.BallPlaying, Trait.Overlapping },    // DF
+            new[] { Trait.Playmaker, Trait.BoxToBox, Trait.BallWinner },      // MF
+            new[] { Trait.Finisher, Trait.Dribbler, Trait.Pressing },         // FW
+        };
+        static readonly int[][] StyleKeys = { new[] { 5, 1 }, new[] { 3, 1, 4 }, new[] { 1, 4, 3 }, new[] { 0, 2, 4 } };
+
+        // 내 선수가 아닌 선수의 플레이 유형: 그 포지션 평균보다 가장 두드러진 능력치에 맞는 유형 (능력치가 같으면 늘 같은 유형).
+        // 경기 엔진도 같은 함수로 정하므로 선수 정보에 보이는 유형이 경기에서 그대로 쓰입니다.
+        public static Trait StyleOf(SquadRole role, float[] a)
+        {
+            int r = Mathf.Clamp((int)role, 0, 3);
+            var c = StyleChoices[r]; var k = StyleKeys[r];
+            if (a == null || a.Length < 6) return c[0];
+            int best = 0; float bestV = float.MinValue;
+            for (int i = 0; i < c.Length; i++)
+            {
+                float v = a[k[i]] - RoleBias[r][k[i]];
+                if (v > bestV + 0.01f) { bestV = v; best = i; }
+            }
+            return c[best];
+        }
 
         public static float[] DeriveAttrs(SquadPlayer p)
         {
