@@ -19,6 +19,7 @@ namespace MyFootballCareer
         public List<AwardRow> awards = new List<AwardRow>();
         public bool noTrophy;
         public bool offersReady; public int score = -1; public string grade = ""; public int offers;
+        public bool wageTalk;             // 감독 룸 연봉협상을 기다림
     }
 
     // 새 시즌 팝업에 보여 줄 데이터
@@ -90,6 +91,7 @@ namespace MyFootballCareer
                 PixelUI.Fit(PixelUI.Label(box, f, any ? "이적 제안 " + d.offers + "건 · 커리어 탭에서 확인" : "이적 제안 없음 · 다음 시즌에 더 활약해 보세요",
                     18, any ? PixelTheme.Accent : PixelTheme.TextDim, d.score >= 0 ? .31f : .03f, .06f, .98f, d.score >= 0 ? .52f : .94f,
                     d.score >= 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter), 12);
+                if (d.wageTalk) Note(p, f, "커리어 탭 감독 룸에서 연봉협상을 먼저 하세요", PixelTheme.Accent, 16);
             }
         }
 
@@ -212,6 +214,44 @@ namespace MyFootballCareer
             if (currentWage > 0) items.Add(("지금 주급", SeasonSystem.Money(currentWage), 0));
             Tiles(p, f, items.ToArray());
             Warning(p, f, "확정하면 바꿀 수 없습니다");
+        }
+
+        // 감독 룸 연봉협상: 고른 요구를 한 번 더 확인
+        public static void WageAskConfirm(Transform p, Font f, int ask, int offer, int wage, int chance, int failWage, int currentWage)
+        {
+            Hero(p, f, ManagerRoom.AskName[ask], SeasonSystem.Money(wage), PixelTheme.Accent, ask == 0 ? "감독이 제시한 다음 시즌 주급" : "제시액 " + SeasonSystem.Money(offer) + "에서 +" + Mathf.RoundToInt(ManagerRoom.AskRaise[ask] * 100f) + "%");
+            var items = new List<(string, string, int)> { ("지금 주급", currentWage > 0 ? SeasonSystem.Money(currentWage) : "-", 0) };
+            if (ask > 0) { items.Add(("성공 확률", chance + "%", chance >= 70 ? 2 : chance < 40 ? 3 : 0)); items.Add(("실패하면", SeasonSystem.Money(failWage), 3)); }
+            Tiles(p, f, items.ToArray());
+            Note(p, f, "잔류하면 이 주급으로 다음 시즌을 뜁니다 (이적하면 새 팀 주급)", PixelTheme.TextDim, 15);
+            Warning(p, f, "협상은 시즌마다 한 번, 결과는 바꿀 수 없습니다");
+        }
+
+        // 감독 룸 연봉협상 결과
+        public static void WageResult(Transform p, Font f, bool asked, bool won, int oldWage, int newWage)
+        {
+            Hero(p, f, !asked ? "계약서에 서명했습니다" : won ? "요구가 받아들여졌습니다!" : "감독이 요구를 거절했습니다", SeasonSystem.Money(newWage),
+                 won ? PixelTheme.Accent : PixelTheme.Text, "다음 시즌 주급 (잔류할 때)");
+            if (asked) Pills(p, f, new List<(string, Color, Color)> { won ? ("협상 성공", UpFill, UpText) : ("협상 실패 · 제시액보다 깎임", DownFill, DownText) });
+            Change(p, f, "주급", oldWage > 0 ? SeasonSystem.Money(oldWage) : "-", SeasonSystem.Money(newWage), newWage >= oldWage ? UpText : DownText);
+            Note(p, f, "이제 이적 제안을 고르거나 잔류하세요", PixelTheme.TextDim, 15);
+        }
+
+        // 감독 룸 포지션 면담: 거절하기 전에 확인
+        public static void ConsultDecline(Transform p, Font f, string mainPos, string newPos)
+        {
+            Hero(p, f, "이번 시즌 남은 경기", mainPos, PixelTheme.Text, newPos + " 제안을 거절합니다");
+            Warning(p, f, "거절하면 이번 시즌에는 다시 제안하지 않습니다");
+        }
+
+        // 감독 룸 포지션 면담: 받아들이기 전에 확인
+        public static void ConsultConfirm(Transform p, Font f, string mainPos, string newPos, int ratingNow, int ratingThere, int startNow, int startThere)
+        {
+            Hero(p, f, "이번 시즌 남은 경기", newPos, PixelTheme.Accent, "주 포지션(" + mainPos + ")은 그대로");
+            Tiles(p, f, new[] { ("지금 자리 평점", ratingNow.ToString(), 0), (newPos + " 평점", ratingThere.ToString(), ratingThere > ratingNow ? 2 : 0),
+                                ("선발 확률", startNow + "% → " + startThere + "%", startThere > startNow ? 2 : startThere < startNow ? 3 : 0) });
+            Note(p, f, "감독의 신뢰로 선발 판단 평점 +" + ManagerRoom.TrustBonus.ToString("0"), PixelTheme.TextDim, 15);
+            Warning(p, f, "받아들이면 이번 시즌이 끝날 때까지 바꿀 수 없습니다");
         }
 
         public static void StayConfirm(Transform p, Font f, string team)

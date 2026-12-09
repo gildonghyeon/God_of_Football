@@ -264,7 +264,7 @@ namespace MyFootballCareer
         // 내 팀에서 내가 서는 자리 (팀 포메이션과 내 포지션으로 정함)
         public static int MySlot(SaveData save, MatchSettings ms)
         {
-            return TacticSystem.YouSlot(TacticSystem.Of(ms.FindTeam(save.teamId)).formation, save.player.position);
+            return TacticSystem.YouSlot(TacticSystem.Of(ms.FindTeam(save.teamId)).formation, ManagerRoom.MatchPosition(save));   // 감독 제안을 받아들였으면 그 자리
         }
 
         static string[] NameList(SquadPlayer[] xi)
@@ -288,7 +288,7 @@ namespace MyFootballCareer
 
         public static void PlayLive(MatchRecord m, SaveData save, MatchSettings ms, CareerSettings career, TeamDefinition own, TeamDefinition opp, bool teamOnly = false)
         {
-            var player = save.player;
+            var player = teamOnly ? save.player : ManagerRoom.MatchPlayer(save);   // 감독 제안을 받아들였으면 그 자리로 (저장된 주 포지션은 그대로)
             float cap = career.attributeCap;
             var li = new LiveInputs
             {
@@ -296,7 +296,7 @@ namespace MyFootballCareer
                 own = TacticSystem.Of(own), opp = TacticSystem.Of(opp),
                 ownAttrs = LiveInputs.Copy(TeamAttrs(save, ms, own.id)), oppAttrs = LiveInputs.Copy(TeamAttrs(save, ms, opp.id))
             };
-            MatchSimulation.Play(m, player, own, opp, ms, cap, null, teamOnly, li);   // 출전 여부와 두 팀 전력 배율
+            MatchSimulation.Play(m, player, own, opp, ms, cap, null, teamOnly, li, teamOnly ? 0f : ManagerRoom.StartBonus(save));   // 출전 여부와 두 팀 전력 배율
             li.youSlot = m.playerPlayed ? TacticSystem.YouSlot(li.own.formation, player.position) : -1;
             var e = MatchReplayEngine.CreateLive(li);
             var goals = new List<ReplayEvent>();
@@ -412,7 +412,7 @@ namespace MyFootballCareer
             {
                 if (slot == youSlot)
                 {
-                    float myRating = SeasonSystem.PlayerRating(save, ms, career);
+                    float myRating = SeasonSystem.MatchRating(save, ms, career);   // 이번 시즌 뛰는 자리의 평점
                     var mp = save.player;
                     v.starters.Add(new SquadRowView { role = layout[slot].role, kind = layout[slot].kind, name = mp.playerName, tag = "나", rating = myRating, line = MyLine(save), me = true, number = mp.number,
                         age = 18 + save.seasonHistory.Count, attrs = AtLeastMin(new[] { mp.shooting, mp.passing, mp.dribbling, mp.defending, mp.stamina, mp.goalkeeping }) });

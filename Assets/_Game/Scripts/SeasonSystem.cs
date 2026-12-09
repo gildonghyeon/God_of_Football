@@ -328,7 +328,8 @@ namespace MyFootballCareer
                     foreach (var o in save.offers) if (o.teamId == target.id && o.weeklyWage > 0) newWage = o.weeklyWage;
                 }
             }
-            if (newWage <= 0) newWage = WageFor(save, ms, career, save.teamId);   // 남으면 지금 능력치로 재계약
+            if (newWage <= 0) newWage = ManagerRoom.NegotiatedWage(save);         // 남으면 감독 룸 연봉협상에서 정한 주급
+            if (newWage <= 0) newWage = WageFor(save, ms, career, save.teamId);   // 협상이 없던 경우(나만의 팀 등): 지금 능력치로 재계약
             save.weeklyWage = newWage;
             if (newWage != oldWage) { lines.Add("새 계약: 주급 " + Money(newWage)); info.oldWage = oldWage; info.newWage = newWage; }
             save.pendingTeamId = "";
@@ -517,7 +518,8 @@ namespace MyFootballCareer
         {
             var t = ms.FindTeam(save.teamId);
             if (t == null) return null;
-            float rating = PlayerRating(save, ms, career);
+            // 시즌 중 감독 제안으로 다른 자리에서 뛰면 그 자리 평점(+감독 신뢰), 시즌이 끝나면 이적 제안과 같은 기준인 주 포지션 평점
+            float rating = !IsComplete(save) && ManagerRoom.Moved(save) ? MatchRating(save, ms, career) + ManagerRoom.TrustBonus : PlayerRating(save, ms, career);
             bool started = save.season != null && save.season.matches != null && save.season.matches.Exists(m => m.played);   // 첫 경기 전에는 순위가 없음
             var table = started ? Standings(save, ms) : null;
             int pos = table != null ? table.FindIndex(r => r.id == t.id) + 1 : 0;
@@ -534,6 +536,12 @@ namespace MyFootballCareer
         public static float PlayerRating(SaveData save, MatchSettings ms, CareerSettings career)
         {
             return MatchSimulation.PositionRating(ms.Profile(save.player.position), save.player, career.attributeCap);
+        }
+
+        // 이번 시즌 실제로 뛰는 자리의 평점 (감독 제안을 받아들였으면 그 자리, 아니면 주 포지션과 같음)
+        public static float MatchRating(SaveData save, MatchSettings ms, CareerSettings career)
+        {
+            return MatchSimulation.PositionRating(ms.Profile(ManagerRoom.MatchPosition(save)), save.player, career.attributeCap);
         }
 
         // ---------- 순위표 ----------
@@ -948,6 +956,7 @@ namespace MyFootballCareer
                 d.score = save.offersScore >= 0 ? Mathf.RoundToInt(save.offersScore) : -1;
                 d.grade = save.offersScore >= 0 ? Grade(save.offersScore) : "";
                 d.offers = save.offers != null ? save.offers.Count : 0;
+                d.wageTalk = ManagerRoom.NeedsNegotiation(save);
             }
             return d;
         }

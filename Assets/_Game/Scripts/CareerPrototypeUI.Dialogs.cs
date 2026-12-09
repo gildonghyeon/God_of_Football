@@ -106,14 +106,15 @@ namespace MyFootballCareer
         }
 
         // 카드형 확인 창: 내용 + 실행 버튼 + 취소
-        public void ShowCardsConfirm(string title, Action<Transform, Font> build, string yesLabel, Action onYes)
+        // back: 다른 창(감독 룸 등)에서 열었으면 '◀ 뒤로'를 눌러 그 창으로 돌아감 (없으면 '취소'로 닫기만)
+        public void ShowCardsConfirm(string title, Action<Transform, Font> build, string yesLabel, Action onYes, Action back = null)
         {
             var inner = BuildDialog(title, "", 0f);
             var body = NewRect("CardBody", inner);
             ConfigureStack(body.gameObject, 0, 0, 0, 0, 8);
             build(body, font);
             PixelButton(yesLabel, () => { CloseDialog(); if (onYes != null) onYes(); }, inner, 76f, PixelTheme.PurpleFill, PixelTheme.PurpleEdge);
-            PixelButton("취소", () => CloseDialog(), inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
+            PixelButton(back != null ? "◀ 뒤로" : "취소", () => { CloseDialog(); if (back != null) back(); }, inner, CloseHeight, PixelTheme.QuietFill, PixelTheme.QuietEdge);
         }
 
         // 경기 결과 창: 결과 배지·큰 점수, 골 타임라인, 내 기록 타일, 보상 줄

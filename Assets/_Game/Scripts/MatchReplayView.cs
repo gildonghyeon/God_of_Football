@@ -141,7 +141,7 @@ namespace MyFootballCareer
             if (!Available) return false;
             record = m; onFinished = finished; ownName = ownTeamName; oppName = m.opponentName; playerName = player.playerName;
             ownTactic = ownTactic ?? new TeamTactic(); oppTactic = oppTactic ?? new TeamTactic();
-            youPosition = player.position; defenseShown = 0;
+            youPosition = m.liveInputs != null && m.liveInputs.you != null ? m.liveInputs.you.position : player.position; defenseShown = 0;   // 감독 제안으로 다른 자리에서 뛴 경기면 그 자리
             pitchSprite = StadiumFor(Division);
             if (m.liveInputs == null) return false;   // 이 경기의 입력이 없으면(예전에 계산한 경기) 영상 없이 결과만
             // 결과를 계산한 그 경기를 같은 입력으로 다시 재생 (화면 속 플레이가 곧 결과)

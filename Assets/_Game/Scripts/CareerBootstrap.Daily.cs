@@ -10,6 +10,7 @@ namespace MyFootballCareer
         SaveData LeagueSave { get { return inClub && club != null ? club : current; } }
         MatchSettings LeagueSettings { get { return inClub && club != null ? clubMs : matchSettings; } }
         int leagueShown;   // 팀 목록에서 연 선수단이면 그 목록의 부 (0이면 목록에서 연 선수단이 아님)
+        bool offersShown;  // 이적 제안 창에서 연 선수단 (닫으면 이적 제안 창으로)
         int leagueOpen;    // 마지막으로 연 팀 목록의 부
 
         // 순위표의 '팀 선수단 보기': 내 부부터, 순위 순서로
@@ -49,8 +50,10 @@ namespace MyFootballCareer
             var stats = save.teamMode && teamId == ClubSystem.ClubId ? ClubSystem.SeasonLines(save, ms, settings)   // 나만의 팀: 경기마다 쌓은 기록
                       : AwardSystem.TeamSeasonStats(save, ms, settings, teamId, out division);
             int back = leagueShown; leagueShown = 0;
+            bool fromOffers = offersShown; offersShown = false;
+            System.Action backTo = back > 0 ? (System.Action)(() => OpenLeague(back)) : fromOffers ? (System.Action)ui.OpenTransferDialog : null;   // 리그 목록·이적 제안 창에서 열었으면 그리로
             ui.ShowSquad(team.displayName + (teamId == save.teamId ? "  (내 팀)" : ""),
-                         SquadSystem.View(save, ms, settings, teamId, division, stats), back > 0 ? (System.Action)(() => OpenLeague(back)) : null);
+                         SquadSystem.View(save, ms, settings, teamId, division, stats), backTo);
         }
 
         // 베스트 11에서 누른 선수의 세부 능력치: 그 팀 선수단 창과 같은 정보 (능력치·등번호·이번 시즌 기록). 닫으면 베스트 11로
@@ -187,20 +190,23 @@ namespace MyFootballCareer
                 hasClub = club != null, clubActive = club != null
             };
             if (current.legends != null) { d.legends.AddRange(current.legends); d.legends.Sort((a, b) => b.rating.CompareTo(a.rating)); }
-            foreach (var m in current.season.matches)   // 홈 선수 카드: 이번 시즌 출전 · 골 · 도움
+            float ratingSum = 0f;
+            foreach (var m in current.season.matches)   // 홈 선수 카드·커리어 성적: 이번 시즌 출전 · 골 · 도움 · 수비 · 평점
                 if (m.played && m.playerPlayed)
                 {
                     d.seasonApps++; d.seasonGoals += m.playerGoals; d.seasonAssists += m.playerAssists;
+                    d.seasonDefense += m.defensiveActions; ratingSum += m.rating;
                     d.seasonSaves += m.defensiveActions; d.seasonConceded += m.goalsAgainst;   // 골키퍼: 선방(수비 수) · 실점 → 선방률
                     if (m.goalsAgainst == 0) d.seasonCleanSheets++;
                 }
+            d.seasonRating = d.seasonApps > 0 ? Mathf.Round(ratingSum / d.seasonApps * 10f) / 10f : 0f;
             d.keeper = current.player.position == Position.Goalkeeper;
             if (club != null)
             {
                 var clubTeam = clubMs.FindTeam(ClubSystem.ClubId) ?? ClubSystem.ClubTeam(club, clubMs);
                 d.clubName = club.myClub.name; d.clubKit = TeamKits.Home(ClubSystem.ClubId); d.clubStrength = clubTeam.strength;
                 int free = ClubSystem.FreeAgents(current, club).Count;
-                d.clubTactic = TacticSystem.FormationName(club.myClub.formation) + " · " + TacticSystem.StyleName(club.myClub.style) + " · 선수 " + club.legends.Count + "명"
+                d.clubTactic = TacticSystem.FormationName(club.myClub.formation) + " · " + TacticSystem.StyleName(club.myClub.style)
                              + (free > 0 ? " · 영입 가능 " + free + "명" : "");
                 d.clubDivision = clubMs.DivisionName(SeasonSystem.DivisionOf(club, clubMs, ClubSystem.ClubId)) + " · 시즌 " + club.season.seasonNumber;
             }

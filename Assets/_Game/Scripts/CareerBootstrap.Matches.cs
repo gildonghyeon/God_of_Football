@@ -75,6 +75,7 @@ namespace MyFootballCareer
         {
             if (blocked || current == null) return;
             if (SeasonSystem.TransferDecided(current)) { ui.SetStatus("이번 시즌 선택은 이미 확정되었습니다."); return; }
+            if (NeedTalkFirst()) return;   // 연봉협상 먼저
             var offer = SeasonSystem.FindOffer(current, teamId);
             if (offer == null) return;
             string division = offer.division > 0 ? matchSettings.DivisionName(offer.division) : "";
@@ -87,13 +88,14 @@ namespace MyFootballCareer
                 CloudSoon();
                 RefreshSeasonUI();
                 ui.SetStatus(offer.teamName + " 이적 확정. 다음 시즌부터 뜁니다. " + message);
-            });
+            }, ui.OpenTransferDialog);   // 뒤로: 이적 제안 창으로
         }
 
         void StayWithTeam()
         {
             if (blocked || current == null) return;
             if (SeasonSystem.TransferDecided(current)) { ui.SetStatus("이번 시즌 선택은 이미 확정되었습니다."); return; }
+            if (NeedTalkFirst()) return;   // 연봉협상 먼저
             var team = matchSettings.FindTeam(current.teamId);
             string name = team != null ? team.displayName : current.teamId;
             ui.ShowCardsConfirm("잔류할까요?", (body, font) => PopupCards.StayConfirm(body, font, name),
@@ -103,7 +105,7 @@ namespace MyFootballCareer
                 saves.TrySave(current, out string message);
                 RefreshSeasonUI();
                 ui.SetStatus(name + " 잔류 확정. " + message);
-            });
+            }, ui.OpenTransferDialog);   // 뒤로: 이적 제안 창으로
         }
 
         void PlayMatch()
@@ -112,6 +114,7 @@ namespace MyFootballCareer
 
             if (SeasonSystem.IsComplete(current))
             {
+                if (NeedTalkFirst()) return;   // 시즌이 끝나면 연봉협상을 꼭 해야 다음 시즌
                 string changeMessage = SeasonSystem.StartNextSeason(current, matchSettings, settings, out var newSeason);   // 이적·승강 안내 (바뀐 게 없으면 null)
                 int teamKit = TeamKits.PlayerKit(current.teamId, current.player.position);
                 if (current.player.kitColor != teamKit) { current.player.kitColor = teamKit; ui.ApplyLook(current.player); }   // 이적하면 새 팀 유니폼으로

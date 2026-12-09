@@ -23,7 +23,7 @@ namespace MyFootballCareer
         // kind: 포메이션 속 내 자리 역할 (없으면 팀 포메이션과 포지션으로 정함)
         // live: 실제 경기(경기 영상 엔진)로 결과를 낼 때. 여기서는 출전 여부와 두 팀 전력 배율만 정해 live에 넣음
         public static void Play(MatchRecord m, PlayerData p, TeamDefinition own, TeamDefinition opp,
-            MatchSettings ms, float attributeCap, SlotKind? kind = null, bool teamOnly = false, LiveInputs live = null)
+            MatchSettings ms, float attributeCap, SlotKind? kind = null, bool teamOnly = false, LiveInputs live = null, float startBonus = 0f)
         {
             var ownT = TacticSystem.Of(own); var oppT = TacticSystem.Of(opp);
             var rng = new System.Random(m.seed);
@@ -32,7 +32,7 @@ namespace MyFootballCareer
 
             // 0) 출전 여부: 팀이 요구하는 수준보다 낮으면 벤치에 앉을 수 있습니다.
             float posRating = PositionRating(profile, p, cap);
-            bool started = rng.NextDouble() < StartChance(own, posRating);
+            bool started = rng.NextDouble() < StartChance(own, posRating + startBonus);   // startBonus: 감독 제안을 받아들여 얻은 신뢰
             if (teamOnly) started = false;   // 나만의 팀 모드: 내 선수 없이 팀 전력으로만
             m.playerPlayed = started;
 

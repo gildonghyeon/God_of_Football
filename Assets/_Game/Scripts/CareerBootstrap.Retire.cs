@@ -94,7 +94,7 @@ namespace MyFootballCareer
             var lg = current.legends.Find(x => x.careerNumber == careerNumber);
             if (lg == null) return;
             var record = ClubSystem.LegendRecord(current, lg);
-            ui.ShowCards("내가 키운 선수", (body, font) => PopupCards.CareerRecord(body, font, record, "은퇴 · 마지막 팀 " + lg.lastTeam), null, "닫기");
+            ui.ShowCards("은퇴한 선수", (body, font) => PopupCards.CareerRecord(body, font, record, "은퇴 · 마지막 팀 " + lg.lastTeam), ui.OpenLegends, "◀ 뒤로");   // 닫으면 은퇴한 선수 창으로
         }
 
         // 은퇴: 선수를 '내가 키운 선수'에 남기고 맨 처음 화면으로. 은퇴한 선수의 커리어 카드를 한 번 보여 줍니다.

@@ -97,7 +97,18 @@ namespace MyFootballCareer
 
         public void SetTrophies(string text) { if (trophyText != null) SetLines(trophyText, text, 2); }
 
-        // 커리어 탭 카드 (프로필, 트로피, 시즌 기록, 은퇴, 내가 키운 선수)
+        // 은퇴한 선수 창: 내 팀 카드(또는 창단 진행도)와 선수 목록. 선수를 누르면 커리어 기록 (◀ 뒤로면 이 창으로)
+        public void OpenLegends()
+        {
+            if (careerPage == null) return;
+            var inner = BuildDialog("은퇴한 선수", "", 0f);
+            var body = NewRect("LegendBody", inner);
+            ConfigureStack(body.gameObject, 0, 0, 0, 0, 8);
+            careerPage.FillLegends(body);
+            CloseButton("닫기", () => CloseDialog(), inner);
+        }
+
+        // 커리어 탭 카드 (프로필, 커리어 성적, 트로피, 시즌 기록, 은퇴, 은퇴한 선수)
         public void SetCareer(CareerPageData data)
         {
             if (careerPage != null) careerPage.Set(data);

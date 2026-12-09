@@ -141,6 +141,16 @@ namespace MyFootballCareer
         public int offersScore = -1;                                     // 그 시즌의 성적 점수 (0~100, -1이면 없음)
         public string pendingTeamId = "";                                // 다음 시즌에 합류하기로 한 팀
         public bool transferDecided;                                     // 이번 제안에 대한 선택(이적 또는 잔류)을 확정했는지. 확정하면 바꿀 수 없음
+        // 감독 룸 (ManagerRoom). 어느 시즌 것인지는 시즌 번호 대신 season.seed로 구분 (은퇴 뒤 새 커리어의 같은 시즌 번호와 섞이지 않게)
+        public int wageTalkSeed;                                         // 연봉협상을 마친 시즌의 seed
+        public int wageTalkWage;                                         // 협상으로 정한 다음 시즌 주급 (잔류할 때)
+        public int wageTalkAsk;                                          // 고른 요구 (0 제시액 수락, 1 10% 추가 요구, 2 25% 추가 요구)
+        public bool wageTalkWon;                                         // 요구가 받아들여졌는지
+        public int wageOfferSeed;                                        // 감독 제시액을 정한 시즌의 seed
+        public int wageOffer;                                            // 감독이 제시한 다음 시즌 주급 (시즌이 끝날 때 한 번 정함)
+        public int consultSeed;                                          // 감독이 포지션 상담을 요청한 시즌의 seed
+        public int consultPosition = -1;                                 // 감독이 제안한 자리 (Position, -1이면 없음)
+        public int consultState;                                         // 0 답을 기다림, 1 수락 (그 시즌 남은 경기를 그 자리에서), 2 거절
         public List<TransferRecord> transfers = new List<TransferRecord>();
         public List<CareerSummary> careers = new List<CareerSummary>();    // 지난 커리어 기록 (은퇴로 마친 커리어)
         public List<TeamDivision> league = new List<TeamDivision>();       // 지금 각 팀이 속한 부 (승강제로 바뀜)

@@ -307,6 +307,7 @@ namespace MyFootballCareer
             attendText = attendDetail = attendNote = resetText = bonusText = null; attendButton = bonusButton = null; attendCards = null;
             moneyText = facilityMoneyText = null;
             transferRoot = null; tCurrentKey = null;
+            managerRoot = null; tManagerKey = null;
             SetChrome(false);
             DestroyPreview();
         }

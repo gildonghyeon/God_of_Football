@@ -80,21 +80,22 @@ namespace MyFootballCareer
         {
             if (offerNotice == null || offerButton == null) return;
             int n = tOffers != null ? tOffers.Count : 0;
-            bool show = tSeasonComplete && n > 0 && !tDecided;   // 아직 고르지 않은 제안이 있을 때만
+            bool manager = ManagerNotice;                          // 감독 면담 요청(시즌 중), 연봉협상(시즌 끝)이 먼저
+            bool show = manager || (tSeasonComplete && n > 0 && !tDecided);   // 아직 고르지 않은 제안이 있을 때만
             offerNotice.gameObject.SetActive(show); offerButton.SetActive(show);
-            if (show) offerNotice.text = "이적 제안이 " + n + "건 들어왔습니다!";
+            if (!show) return;
+            offerNotice.text = manager ? (tSeasonComplete ? "감독이 연봉협상을 기다립니다!" : "감독이 면담을 요청했습니다!") : "이적 제안이 " + n + "건 들어왔습니다!";
+            offerButton.GetComponentInChildren<Text>().text = manager ? "감독 룸 입장하기" : "이적 제안 확인하기";
         }
 
-        // 커리어 탭으로 가서 이적 제안이 보이는 곳까지 내림
+        bool ManagerNotice { get { return tSeasonComplete ? tNeedTalk : tConsult; } }
+
+        // 감독이 기다리면 감독 룸 창, 아니면 이적 제안 창
         void OpenTransferOffers()
         {
             SoundFx.Play(Sfx.Click);
-            SetPage(3);
-            if (transferRoot == null) return;
-            Canvas.ForceUpdateCanvases();
-            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
-            float top = content.InverseTransformPoint(transferRoot.position).y + transferRoot.rect.height * (1f - transferRoot.pivot.y);
-            content.anchoredPosition = new Vector2(0f, Mathf.Max(0f, -top - 12f));
+            if (ManagerNotice) { OpenManagerRoom(); return; }
+            OpenTransferDialog();
         }
 
         // 경기 탭: 다음 경기 카드, 지난 경기 카드, 순위표
@@ -176,10 +177,9 @@ namespace MyFootballCareer
                     .GetComponentInChildren<Text>().fontSize = 21;
             }
 
-            var offers = tOffers; string pendingTeamId = tPending, currentTeamName = tTeamName; bool decided = tDecided;
-            bool none = offers == null || offers.Count == 0;
+            // 커리어 탭에는 안내와 '이적 제안 확인하기' 버튼만 (제안 카드는 창에서)
+            bool none = tOffers == null || tOffers.Count == 0;
             if (none && tSummary == null) return;
-
             var body = Section(transferRoot, "이적 제안", true);
             if (tSummary != null)
             {
@@ -187,11 +187,43 @@ namespace MyFootballCareer
                 s.horizontalOverflow = HorizontalWrapMode.Wrap; Height(s.gameObject, 56);
             }
             if (none) return;   // 제안이 없으면 지금 팀에 남습니다
-            string noteText = !decided ? "다음 시즌에 갈 팀을 고르거나 잔류하세요. 선택은 한 번뿐입니다."
-                : string.IsNullOrEmpty(pendingTeamId) ? "결정 완료: " + currentTeamName + "에 잔류합니다."
-                : "결정 완료: 표시된 팀으로 다음 시즌에 이적합니다.";
-            var info = TextNode(noteText, body, 18); info.color = PixelTheme.TextDim; info.alignment = TextAnchor.MiddleCenter;
-            info.horizontalOverflow = HorizontalWrapMode.Wrap; Height(info.gameObject, 30);
+            if (tDecided || !tNeedTalk)   // 연봉협상 전 안내는 창에서만
+            {
+                var info = TextNode(OfferNote(), body, 18); info.color = PixelTheme.TextDim; info.alignment = TextAnchor.MiddleCenter;
+                info.horizontalOverflow = HorizontalWrapMode.Wrap; Height(info.gameObject, 30);
+            }
+            PixelButton("이적 제안 확인하기 (" + tOffers.Count + "건)", () => { SoundFx.Play(Sfx.Click); OpenTransferDialog(); }, body, 64f,
+                tDecided ? PixelTheme.QuietFill : PixelTheme.PurpleFill, tDecided ? PixelTheme.QuietEdge : PixelTheme.PurpleEdge)
+                .GetComponentInChildren<Text>().fontSize = 22;
+        }
+
+        // 이적 제안 안내 한 줄: 결정했는지, 연봉협상이 남았는지
+        string OfferNote()
+        {
+            if (tDecided) return string.IsNullOrEmpty(tPending) ? "결정 완료: " + tTeamName + "에 잔류합니다." : "결정 완료: 표시된 팀으로 다음 시즌에 이적합니다.";
+            if (tNeedTalk) return "감독과 면담을 마쳐야 이적/잔류를 선택할 수 있습니다.";
+            return "다음 시즌에 갈 팀을 고르거나 잔류하세요. 선택은 한 번뿐입니다.";
+        }
+
+        // 이적 제안 창: 제안한 팀 카드들(지금 팀과의 차이), 잔류 버튼. 연봉협상 전이거나 이미 결정했으면 이적·잔류 버튼은 누를 수 없음
+        public void OpenTransferDialog()
+        {
+            var offers = tOffers;
+            if (offers == null || offers.Count == 0) return;
+            var cur = tCurrent;
+            Color good = PixelTheme.Up;
+            string pendingTeamId = tPending, currentTeamName = tTeamName;
+            bool decided = tDecided, locked = tDecided || tNeedTalk;
+            var inner = BuildDialog("이적 제안", "", 0f);
+            var body = NewRect("OfferBody", inner);
+            ConfigureStack(body.gameObject, 0, 0, 0, 0, 10);
+            if (tSummary != null)
+            {
+                var s = TextNode(tSummary, body, 20); s.color = PixelTheme.Accent; s.alignment = TextAnchor.MiddleCenter;
+                s.horizontalOverflow = HorizontalWrapMode.Wrap; Height(s.gameObject, 56);
+            }
+            var info = TextNode(OfferNote(), body, 18); info.color = !decided && tNeedTalk ? PixelTheme.DangerEdge : PixelTheme.TextDim; info.alignment = TextAnchor.MiddleCenter;
+            info.horizontalOverflow = HorizontalWrapMode.Wrap; Height(info.gameObject, 52);
             foreach (var offer in offers)
             {
                 string id = offer.teamId;
@@ -229,18 +261,24 @@ namespace MyFootballCareer
                 var bh = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
                 bh.spacing = 8; bh.childControlWidth = true; bh.childControlHeight = true; bh.childForceExpandWidth = true; bh.childForceExpandHeight = true;
                 var button = PixelButton(agreed ? "이적 확정됨" : "이 팀으로 이적", () => onChooseOffer(id), buttons, 0f,
-                            agreed ? PixelTheme.AccentFill : decided ? PixelTheme.QuietFill : PixelTheme.ButtonFill,
-                            agreed ? PixelTheme.Accent : decided ? PixelTheme.QuietEdge : PixelTheme.ButtonEdge);
+                            agreed ? PixelTheme.AccentFill : locked ? PixelTheme.QuietFill : PixelTheme.ButtonFill,
+                            agreed ? PixelTheme.Accent : locked ? PixelTheme.QuietEdge : PixelTheme.ButtonEdge);
                 button.GetComponentInChildren<Text>().fontSize = 21;
-                if (decided) button.interactable = false;
-                PixelButton("선수단 보기", () => { if (OnShowSquad != null) OnShowSquad(id); }, buttons, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
+                if (locked) button.interactable = false;
+                PixelButton("선수단 보기", () => { if (OnOfferSquad != null) OnOfferSquad(id); }, buttons, 0f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
                     .GetComponentInChildren<Text>().fontSize = 21;
             }
-            var stay = PixelButton((decided && string.IsNullOrEmpty(pendingTeamId) ? "[확정] " : "") + currentTeamName + " 잔류", () => onStay(), body, 68f,
-                decided && string.IsNullOrEmpty(pendingTeamId) ? PixelTheme.AccentFill : PixelTheme.QuietFill,
-                decided && string.IsNullOrEmpty(pendingTeamId) ? PixelTheme.Accent : PixelTheme.QuietEdge);
-            if (decided) stay.interactable = false;
+            bool stayed = decided && string.IsNullOrEmpty(pendingTeamId);
+            var stay = PixelButton((stayed ? "[확정] " : "") + currentTeamName + " 잔류", () => onStay(), body, 68f,
+                stayed ? PixelTheme.AccentFill : PixelTheme.QuietFill, stayed ? PixelTheme.Accent : PixelTheme.QuietEdge);
+            if (locked) stay.interactable = false;
+            if (!decided && tNeedTalk)   // 연봉협상이 남았으면 바로 감독 룸으로
+                PixelButton("감독 룸 입장하기", () => { SoundFx.Play(Sfx.Click); OpenManagerRoom(); }, inner, 64f, PixelTheme.AccentFill, PixelTheme.Accent)
+                    .GetComponentInChildren<Text>().fontSize = 22;
+            CloseButton("닫기", () => CloseDialog(), inner);
         }
+
+        public Action<string> OnOfferSquad;   // 이적 제안 창의 '선수단 보기' (닫으면 이적 제안 창으로 돌아옴)
 
         // 지금 팀과의 차이 글자: 양수 ▲ 초록, 음수 ▼ 빨강, 같으면 "="
         static string Delta(float diff, string format, out Color color)

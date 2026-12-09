@@ -82,6 +82,8 @@ namespace MyFootballCareer
             ui.OnClaimAttendance = ClaimAttendance; ui.OnClaimMission = ClaimMission; ui.OnClaimBonus = ClaimDailyBonus;
             ui.OnOpenSquads = OpenSquads; ui.OnShowSquad = ShowSquad; ui.OnLeagueSquad = id => { leagueShown = leagueOpen; ShowSquad(id); }; ui.OnPickLeague = OpenLeague;
             ui.OnShowLegend = ShowLegend;
+            ui.OnWageAsk = WageAsk; ui.OnConsultAnswer = ConsultAnswer;   // 감독 룸
+            ui.OnOfferSquad = id => { offersShown = true; ShowSquad(id); };   // 이적 제안 창의 선수단 보기
             ui.OnRetire = Retire; ui.OnCancelCreation = CancelRetire; ui.OnFoundClub = FoundClub;
             ui.OnPickCareer = PickCareer; ui.OnPickClub = PickClub; ui.OnExitToMenu = ExitToMenu;
             ui.OnClubTeam = OpenClubTeam; ui.OnClubTeamBack = ShowClubScreen; ui.OnClubTap = ClubTap; ui.OnClubPlayerInfo = ClubPlayerInfo; ui.OnClubCompare = ClubCompare; ui.OnClubSwap = ClubSwap; ui.OnClubClearSelection = ClubClearSelection; ui.OnClubFormation = ClubFormation; ui.OnClubStyle = ClubStyle; ui.OnClubNumber = ClubNumber;
@@ -273,6 +275,7 @@ namespace MyFootballCareer
             var team = matchSettings.FindTeam(current.teamId);
             ui.SetTransfer(current.offers, current.pendingTeamId, team != null ? team.displayName : current.teamId, SeasonSystem.DescribeOffers(current),
                            SeasonSystem.TransferDecided(current));
+            RefreshManagerUI();
             RefreshMoneyUI();
             RefreshCareerUI();
             RefreshFriendlyUI();

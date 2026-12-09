@@ -22,6 +22,7 @@ namespace MyFootballCareer
         public string name, position, trait, team, division;
         public int season, career;
         public int seasonApps, seasonGoals, seasonAssists;   // 이번 시즌 출전 · 골 · 도움 (홈 선수 카드)
+        public int seasonDefense; public float seasonRating;   // 이번 시즌 수비 횟수, 평균 평점 (커리어 성적 칸)
         public bool keeper; public int seasonCleanSheets, seasonSaves, seasonConceded;   // 골키퍼면 카드에 클린시트 · 선방률
         public long money; public int pay, agentPercent, wage;
         public int[] trophyCounts = new int[0]; public int trophyTotal;
@@ -49,7 +50,7 @@ namespace MyFootballCareer
         static readonly Color BarBack = PixelTheme.BarBack;
 
         readonly Font font;
-        RectTransform profileRoot, trophyRoot, historyRoot, retireRoot, legendRoot;
+        RectTransform profileRoot, statsRoot, trophyRoot, historyRoot, retireRoot, legendRoot;
         string lastKey;
 
         public Action<int> OnLegend;   // 내가 키운 선수 줄을 누르면 (커리어 번호)
@@ -57,6 +58,7 @@ namespace MyFootballCareer
         public CareerPageView(Font font) { this.font = font; }
 
         public void BuildProfile(Transform parent) { profileRoot = Stack(parent, "Profile", 8); }
+        public void BuildStats(Transform parent) { statsRoot = Stack(parent, "Stats", 6); }
         public void BuildTrophies(Transform parent) { trophyRoot = Stack(parent, "Trophies", 6); }
         public void BuildHistory(Transform parent) { historyRoot = Stack(parent, "History", 2); }
         public void BuildRetire(Transform parent) { retireRoot = Stack(parent, "Retire", 6); }
@@ -68,9 +70,11 @@ namespace MyFootballCareer
             if (d == null) return;
             string key = JsonUtility.ToJson(d);
             if (key == lastKey) return;
-            lastKey = key;
-            SetProfile(d); SetTrophies(d); SetHistory(d); SetRetire(d); SetLegends(d);
+            lastKey = key; last = d;
+            SetProfile(d); SetStats(d); SetTrophies(d); SetHistory(d); SetRetire(d); SetLegends(d);
         }
+
+        CareerPageData last;   // 은퇴한 선수 창을 열 때 씀
 
         // ---------- 프로필 ----------
         void SetProfile(CareerPageData d)
@@ -89,6 +93,26 @@ namespace MyFootballCareer
                 ("보유 돈", SeasonSystem.Money(d.money), 1),
                 ("경기당 수입" + (d.agentPercent > 0 ? " (+" + d.agentPercent + "%)" : ""), SeasonSystem.Money(d.pay), 0),
                 ("커리어", d.career + "번째", 0) });
+        }
+
+        // ---------- 커리어 성적 (이번 시즌) ----------
+        // 필드 선수: 출전 경기 · 골 · 도움 · 수비 · 평점 / 골키퍼: 출전 경기 · 선방 · 선방률 · 평점
+        void SetStats(CareerPageData d)
+        {
+            if (statsRoot == null) return;
+            Clear(statsRoot);
+            string rating = d.seasonApps > 0 ? d.seasonRating.ToString("0.0") : "-";   // 강조 없이 같은 색으로
+            if (d.keeper)
+            {
+                int shots = d.seasonSaves + d.seasonConceded;
+                Tiles(statsRoot, new[] {
+                    ("출전 경기", d.seasonApps.ToString(), 0), ("선방", d.seasonSaves.ToString(), 0),
+                    ("선방률", shots > 0 ? Mathf.RoundToInt(100f * d.seasonSaves / shots) + "%" : "-", 0), ("평점", rating, 0) });
+            }
+            else
+                Tiles(statsRoot, new[] {
+                    ("출전 경기", d.seasonApps.ToString(), 0), ("골", d.seasonGoals.ToString(), 0),
+                    ("도움", d.seasonAssists.ToString(), 0), ("수비", d.seasonDefense.ToString(), 0), ("평점", rating, 0) });
         }
 
         // ---------- 트로피 룸 ----------
@@ -169,20 +193,22 @@ namespace MyFootballCareer
         }
 
         // ---------- 내가 키운 선수 · 나만의 팀 ----------
+        // 커리어 탭: 은퇴한 선수 수 한 줄만 (목록과 내 팀 창단 안내는 '은퇴한 선수 보기' 창에서)
         void SetLegends(CareerPageData d)
         {
             if (legendRoot == null) return;
             Clear(legendRoot);
-            if (d.hasClub)
-            {
-                var card = Box(legendRoot, GoldFill, 104);
-                TeamKits.PreviewImage(card, d.clubKit, .02f, .06f, .16f, .94f);
-                Fit(Label(card, d.clubName, 26, PixelTheme.Accent, .19f, .52f, .74f, .96f, TextAnchor.MiddleLeft), 14);
-                Fit(Label(card, d.clubTactic, 16, PixelTheme.TextDim, .19f, .06f, .74f, .48f, TextAnchor.MiddleLeft), 11);
-                Fit(Label(card, d.clubActive ? d.clubDivision : "다음 시즌 참가", 18, PixelTheme.Text, .70f, .52f, .97f, .96f, TextAnchor.MiddleRight), 11);
-                Fit(Label(card, "전력 " + d.clubStrength.ToString("0"), 18, PixelTheme.Text, .70f, .06f, .97f, .48f, TextAnchor.MiddleRight), 11);
-            }
-            else
+            int n = d.legends.Count;
+            Note(legendRoot, n == 0 ? "아직 은퇴한 선수가 없습니다." : "은퇴한 선수 " + n + "명", n == 0 ? PixelTheme.TextDim : PixelTheme.Text);
+        }
+
+        // 은퇴한 선수 창의 내용: 창단 전이면 창단 진행도, 선수 목록 (누르면 커리어 기록)
+        public void FillLegends(Transform root)
+        {
+            var d = last;
+            if (d == null) return;
+            var legendRoot = Stack(root, "Legends", 4);
+            if (!d.hasClub)   // 감독 커리어(내 팀) 정보는 여기 안 보여 줌. 창단 전이면 창단 진행도만
             {
                 int n = d.legends.Count;
                 var cap = Block(legendRoot, 30);

@@ -257,6 +257,10 @@ namespace MyFootballCareer
                                                                                                 n => { if (OnChangeNumber != null) OnChangeNumber(n); }),
                                              lookRow, 56f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             numberChangeButton.GetComponentInChildren<Text>().fontSize = 22;
+            currentParent = Section(pages[3], "커리어 성적", true);   // 이번 시즌 내 기록 (외형 바꾸기 칸 바로 아래)
+            careerPage.BuildStats(Parent);
+            managerRoot = NewRect("ManagerRoot", pages[3]);   // 감독 룸: 연봉협상, 포지션 상담 (SetManagerRoom)
+            ConfigureStack(managerRoot.gameObject, 0, 0, 0, 0, 18);
             transferRoot = NewRect("TransferRoot", pages[3]);
             ConfigureStack(transferRoot.gameObject, 0, 0, 0, 0, 18);
             currentParent = Section(pages[3], "트로피 룸", true);
@@ -267,8 +271,10 @@ namespace MyFootballCareer
             careerPage.BuildRetire(Parent);
             var retire = PixelButton("은퇴하기", () => { if (OnRetire != null) OnRetire(); }, Parent, 68f, PixelTheme.QuietFill, PixelTheme.QuietEdge);
             retireFill = (Image)retire.targetGraphic;
-            currentParent = Section(pages[3], "내가 키운 선수 · 감독 커리어", true);   // 은퇴 선수 목록 (누르면 커리어 기록)
+            currentParent = Section(pages[3], "은퇴한 선수", true);   // 은퇴한 선수 수 + '은퇴한 선수 보기' (목록은 창에서)
             careerPage.BuildLegends(Parent);
+            PixelButton("은퇴한 선수 보기", () => { SoundFx.Play(Sfx.Click); OpenLegends(); }, Parent, 60f, PixelTheme.QuietFill, PixelTheme.QuietEdge)
+                .GetComponentInChildren<Text>().fontSize = 22;
 
             // 미션: 출석 보상, 일일 미션
             currentParent = Section(pages[2], "출석 보상", true);
